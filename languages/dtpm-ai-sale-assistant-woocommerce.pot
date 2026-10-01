@@ -1,0 +1,1711 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: DT-PM AI Sale Assistant for WooCommerce 1.0.5\n"
+"Report-Msgid-Bugs-To: \n"
+"Language: en_US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: dtpm-ai-sale-assistant-woocommerce i18n TEIL C\n"
+
+#: admin/availability-sync.php:72
+msgid "Weekly"
+msgstr ""
+
+#: admin/diagnosis-page.php:29
+msgid "Missing taxonomy coverage"
+msgstr ""
+
+#: admin/diagnosis-page.php:34
+msgid "Incomplete data / unknown mix"
+msgstr ""
+
+#: admin/diagnosis-page.php:39
+msgid "Fact vs. perceived impression"
+msgstr ""
+
+#: admin/diagnosis-page.php:44
+msgid "Consistency check for plausibility"
+msgstr ""
+
+#: admin/diagnosis-page.php:49
+msgid "Mixed forms instead of exclusive category"
+msgstr ""
+
+#: admin/diagnosis-page.php:54
+msgid "Additional independent dimension"
+msgstr ""
+
+#: admin/diagnosis-page.php:59
+msgid "Contradictions in raw data"
+msgstr ""
+
+#: admin/diagnosis-page.php:64
+msgid "Inference for unknown instances"
+msgstr ""
+
+#: admin/diagnosis-page.php:69
+msgid "Subjective image/tactile assessment"
+msgstr ""
+
+#: admin/diagnosis-page.php:70 admin/diagnosis-page.php:75
+#: admin/diagnosis-page.php:80
+msgid "Cross-cutting"
+msgstr ""
+
+#: admin/diagnosis-page.php:74
+msgid "Label-reality discrepancy between manufacturers"
+msgstr ""
+
+#: admin/diagnosis-page.php:79
+msgid "Mandatory compatibility conditions"
+msgstr ""
+
+#: admin/diagnosis-page.php:143
+msgid "DT-PM AI Sale Assistant — Diagnosis Wizard"
+msgstr ""
+
+#: admin/diagnosis-page.php:126
+msgid ""
+"Checklist from ARCHITECTURE.md section 5 (problem classes 1-11). Classes 1-8"
+" determine square/rectangle (section 3.2), classes 9-11 are a second, "
+"independent axis (cross-cutting)."
+msgstr ""
+
+#: admin/diagnosis-page.php:131
+msgid "Subcategory:"
+msgstr ""
+
+#: admin/diagnosis-page.php:137 admin/causal-chain-page.php:441
+#: admin/content-page.php:581
+msgid ""
+"No subcategories yet - please run and save the Category Analysis first."
+msgstr ""
+
+#: admin/diagnosis-page.php:144
+msgid "Problem class"
+msgstr ""
+
+#: admin/diagnosis-page.php:145
+msgid "Axis"
+msgstr ""
+
+#: admin/diagnosis-page.php:146
+msgid "Yes"
+msgstr ""
+
+#: admin/diagnosis-page.php:147
+msgid "No"
+msgstr ""
+
+#: admin/diagnosis-page.php:148
+msgid "Unclear"
+msgstr ""
+
+#: admin/diagnosis-page.php:172
+msgid "Progress: 0 of 8 (classes 1-8)."
+msgstr ""
+
+#: admin/dashboard-page.php:161
+msgid "Welcome to DT-PM AI Sale Assistant! 👋"
+msgstr ""
+
+#: admin/dashboard-page.php:134
+msgid ""
+"To get your chat assistant ready for your customers, we recommend going "
+"through these steps in order:"
+msgstr ""
+
+#: admin/dashboard-page.php:137 admin/dashboard-page.php:179
+#: admin/help-page.php:62 admin/help-page.php:99
+#: admin/category-analysis-page.php:260
+msgid "Category Analysis"
+msgstr ""
+
+#: admin/dashboard-page.php:138 admin/dashboard-page.php:186
+#: admin/help-page.php:71 admin/help-page.php:113 admin/help-page.php:122
+#: admin/causal-chain-page.php:416 admin/content-page.php:615
+msgid "Causal Chains"
+msgstr ""
+
+#: admin/dashboard-page.php:139 admin/dashboard-page.php:193
+#: admin/help-page.php:80 admin/help-page.php:144
+#: admin/causal-chain-page.php:554 admin/content-page.php:500
+msgid "Product Coverage"
+msgstr ""
+
+#: admin/dashboard-page.php:145
+msgid "You can find a detailed explanation of each step in the %s."
+msgstr ""
+
+#: admin/dashboard-page.php:147
+msgid "Help tab"
+msgstr ""
+
+#: admin/dashboard-page.php:157 frontend/chat-widget.php:135
+msgid "Got it"
+msgstr ""
+
+#: admin/dashboard-page.php:193
+msgid "DT-PM AI Sale Assistant sections"
+msgstr ""
+
+#: admin/dashboard-page.php:172 admin/help-page.php:90 admin/help-page.php:181
+#: admin/settings-page.php:262
+msgid "Settings"
+msgstr ""
+
+#: admin/dashboard-page.php:200
+msgid "Help"
+msgstr ""
+
+#: admin/help-page.php:47
+msgid "Getting Started"
+msgstr ""
+
+#: admin/help-page.php:52
+msgid ""
+"DT-PM AI Sale Assistant gives your customers a chat assistant that provides "
+"real purchase advice based on your own product catalog - not generic "
+"answers, but logic tailored to your categories that reflects how people "
+"actually decide between products in your store."
+msgstr ""
+
+#: admin/help-page.php:55
+msgid ""
+"The path to your first live use consists of three steps that build on each "
+"other:"
+msgstr ""
+
+#: admin/help-page.php:61
+msgid ""
+"%s – your WooCommerce categories are analyzed and grouped into meaningful "
+"subcategories."
+msgstr ""
+
+#: admin/help-page.php:70
+msgid ""
+"%s – for each subcategory, this defines which questions and criteria "
+"actually drive a purchase decision."
+msgstr ""
+
+#: admin/help-page.php:79
+msgid ""
+"%s – your products are linked to this decision logic so the assistant can "
+"make real recommendations."
+msgstr ""
+
+#: admin/help-page.php:89
+msgid ""
+"The assistant can only really help with a subcategory once these three steps"
+" are complete for it. You can see the current connection status and your "
+"pricing tier at any time on the \"%s\" tab."
+msgstr ""
+
+#: admin/help-page.php:104
+msgid ""
+"This step reviews your existing WooCommerce categories and suggests a "
+"grouping into subcategories - the level at which the assistant later thinks "
+"and decides (e.g. not \"power tools\" as a whole, but \"cordless drills\" as"
+" its own subcategory with its own decision logic)."
+msgstr ""
+
+#: admin/help-page.php:111
+msgid ""
+"%1$s Start the analysis and review the result. The suggested grouping can be"
+" adjusted before it is applied. Only confirmed subcategories are then "
+"available for selection on the \"%2$s\" tab."
+msgstr ""
+
+#: admin/help-page.php:112 admin/help-page.php:135 admin/help-page.php:157
+#: admin/help-page.php:179
+msgid "Use:"
+msgstr ""
+
+#: admin/help-page.php:127
+msgid ""
+"A causal chain shows which considerations actually play a role in a purchase"
+" decision within a subcategory - such as intended use, must-have criteria, "
+"or budget - and in which order the assistant should ask about them."
+msgstr ""
+
+#: admin/help-page.php:134
+msgid ""
+"%s Select a subcategory and review the AI-generated causal chain. You can "
+"adjust questions and criteria before confirming the chain. Only a confirmed "
+"causal chain is used in the chat widget. Hints about possible coverage gaps "
+"(example item numbers not covered by the causal chain) are also shown here."
+msgstr ""
+
+#: admin/help-page.php:149
+msgid ""
+"This checks and prepares how well your product catalog (descriptions, "
+"attributes) matches the relevant causal chain - in other words, whether the "
+"assistant actually finds matching products for the criteria it asks about "
+"there."
+msgstr ""
+
+#: admin/help-page.php:156
+msgid ""
+"%s View coverage per subcategory, identify open gaps, and add or confirm "
+"product candidates. The assistant can only reliably recommend for a "
+"subcategory once coverage is sufficient."
+msgstr ""
+
+#: admin/help-page.php:166
+msgid "Connecting a Purchase / Pricing Tiers"
+msgstr ""
+
+#: admin/help-page.php:171
+msgid ""
+"Every store gets a free usage tier including a one-time trial month. Larger "
+"catalogs or higher usage may require a paid plan."
+msgstr ""
+
+#: admin/help-page.php:178
+msgid ""
+"%1$s Use \"%2$s\" on the \"%3$s\" tab to link a purchased plan to your "
+"store. You can see your current connection and plan status there at any "
+"time."
+msgstr ""
+
+#: admin/help-page.php:180 admin/settings-page.php:410
+msgid "Connect purchase"
+msgstr ""
+
+#: admin/help-page.php:195
+msgid ""
+"Once product coverage is sufficient for a subcategory, the chat widget "
+"automatically appears across your storefront (product pages, homepage, "
+"cart, checkout, and more). Customers can ask the assistant questions and "
+"receive matching product suggestions, including direct \"Add to cart\" "
+"buttons. Recommendations can be rated - negative feedback is summarized "
+"for you so you can improve the causal chain in a targeted way. If the "
+"assistant cannot help, it points to the support contact configured in the "
+"settings."
+msgstr ""
+
+#: admin/help-page.php:203
+msgid "Support"
+msgstr ""
+
+#: admin/help-page.php:206
+msgid "Coming soon."
+msgstr ""
+
+#: admin/settings-page.php:115 admin/settings-page.php:144
+#: admin/category-analysis-page.php:135 admin/causal-chain-page.php:168
+#: admin/causal-chain-page.php:250 admin/content-page.php:86
+#: admin/content-page.php:374
+msgid "You do not have permission to do this."
+msgstr ""
+
+#: admin/settings-page.php:122
+msgid "No secret provided."
+msgstr ""
+
+#: admin/settings-page.php:211
+msgid "Factual and knowledgeable"
+msgstr ""
+
+#: admin/settings-page.php:212
+msgid ""
+"Describe products precisely and with technical terms, avoid marketing fluff,"
+" and address customers formally."
+msgstr ""
+
+#: admin/settings-page.php:213
+msgid "Casual and personal"
+msgstr ""
+
+#: admin/settings-page.php:214
+msgid ""
+"Address customers informally, in a warm, everyday tone with the occasional "
+"wink."
+msgstr ""
+
+#: admin/settings-page.php:215
+msgid "Premium and exclusive"
+msgstr ""
+
+#: admin/settings-page.php:216
+msgid ""
+"Emphasize quality and exclusivity in refined, understated language, always "
+"formal."
+msgstr ""
+
+#: admin/settings-page.php:217
+msgid "Tenant status could not be loaded (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:218
+msgid ""
+"This contract number has already been assigned to another shop - please "
+"check or contact us."
+msgstr ""
+
+#: admin/settings-page.php:219
+msgid ""
+"The amount paid could not be clearly matched to a pricing tier - please "
+"contact support."
+msgstr ""
+
+#: admin/settings-page.php:220
+msgid "Connecting purchase failed (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:226
+msgid "Please enter a contract number or license key."
+msgstr ""
+
+#: admin/settings-page.php:232
+msgid "This license key is not valid - please check for typos."
+msgstr ""
+
+#: admin/settings-page.php:233
+msgid ""
+"This license key is not known to us - please check for typos or contact "
+"support."
+msgstr ""
+
+#: admin/settings-page.php:234
+msgid "This license key belongs to a different product."
+msgstr ""
+
+#: admin/settings-page.php:235
+msgid "This license key has no free seats left for another shop."
+msgstr ""
+
+#: admin/settings-page.php:236
+msgid "This license key exists, but is not currently valid."
+msgstr ""
+
+#: admin/settings-page.php:237
+msgid "The license service is currently unreachable - please try again later."
+msgstr ""
+
+#: admin/settings-page.php:222
+msgid "Connecting..."
+msgstr ""
+
+#: admin/settings-page.php:242 admin/settings-page.php:361
+msgid "Start trial month"
+msgstr ""
+
+#: admin/settings-page.php:243
+msgid "Starting..."
+msgstr ""
+
+#: admin/settings-page.php:244
+msgid "Trial month started - pricing tier upgraded for 30 days."
+msgstr ""
+
+#: admin/settings-page.php:245
+msgid "Starting trial month failed (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:246
+msgid "Starting trial month failed: "
+msgstr ""
+
+#: admin/settings-page.php:247
+msgid "You've already used your one-time trial month."
+msgstr ""
+
+#: admin/settings-page.php:248 admin/settings-page.php:374
+msgid "Trial days remaining"
+msgstr ""
+
+#: admin/settings-page.php:254
+msgid "{uebrig} of {gekauft} conversations remaining"
+msgstr ""
+
+#: admin/settings-page.php:397
+msgid "Conversation credit"
+msgstr ""
+
+#: admin/settings-page.php:406
+msgid "Top up"
+msgstr ""
+
+#: admin/settings-page.php:355
+msgid "One-time trial month"
+msgstr ""
+
+#: admin/settings-page.php:223
+msgid "Purchase connected - pricing tier detected automatically."
+msgstr ""
+
+#: admin/settings-page.php:224
+msgid "Connecting purchase failed: "
+msgstr ""
+
+#: admin/settings-page.php:225
+msgid "A secret is already stored for this tenant - please reload the page."
+msgstr ""
+
+#: admin/settings-page.php:226
+msgid "Setup failed (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:227
+msgid "Saving the credentials failed (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:228
+msgid "Saving the credentials failed."
+msgstr ""
+
+#: admin/settings-page.php:229
+msgid "Setting up..."
+msgstr ""
+
+#: admin/settings-page.php:230
+msgid "Setup failed: "
+msgstr ""
+
+#: admin/settings-page.php:231 admin/causal-chain-page.php:365
+msgid "Saving failed (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:232
+msgid "Tone of voice could not be loaded (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:233
+msgid "Tone-of-voice analysis failed (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:234
+msgid "Active"
+msgstr ""
+
+#: admin/settings-page.php:235
+msgid "Inactive"
+msgstr ""
+
+#: admin/settings-page.php:236
+msgid "(unknown)"
+msgstr ""
+
+#: admin/settings-page.php:237
+msgid "Own key stored ✓"
+msgstr ""
+
+#: admin/settings-page.php:238
+msgid "No own key stored"
+msgstr ""
+
+#: admin/settings-page.php:239
+msgid "Currently active tone of voice: "
+msgstr ""
+
+#: admin/settings-page.php:240 admin/settings-page.php:652
+msgid "No tone of voice set yet - the default tone applies."
+msgstr ""
+
+#: admin/settings-page.php:241
+msgid "Please enter at least one example URL."
+msgstr ""
+
+#: admin/settings-page.php:242 admin/category-analysis-page.php:217
+msgid "Analyzing..."
+msgstr ""
+
+#: admin/settings-page.php:243
+msgid "No tone-of-voice suggestions received."
+msgstr ""
+
+#: admin/settings-page.php:244
+msgid "Tone-of-voice analysis failed: "
+msgstr ""
+
+#: admin/settings-page.php:245
+msgid "Please select a suggestion or enter your own tone of voice."
+msgstr ""
+
+#: admin/settings-page.php:246 admin/category-analysis-page.php:226
+#: admin/causal-chain-page.php:400 admin/content-page.php:467
+msgid "Saving..."
+msgstr ""
+
+#: admin/settings-page.php:247
+msgid "Tone of voice saved."
+msgstr ""
+
+#: admin/settings-page.php:248 admin/category-analysis-page.php:227
+#: admin/causal-chain-page.php:402
+msgid "Saving failed: "
+msgstr ""
+
+#: admin/settings-page.php:249 admin/category-analysis-page.php:228
+#: admin/causal-chain-page.php:386
+msgid "Loading saved status..."
+msgstr ""
+
+#: admin/settings-page.php:250
+msgid "Connection status could not be loaded: "
+msgstr ""
+
+#: admin/settings-page.php:251
+msgid "Settings saved."
+msgstr ""
+
+#: admin/settings-page.php:296
+msgid ""
+"Manage your connection and the knowledge base of DT-PM AI Sale Assistant."
+msgstr ""
+
+#: admin/settings-page.php:286
+msgid "Connection Status"
+msgstr ""
+
+#: admin/settings-page.php:291
+msgid "Status"
+msgstr ""
+
+#: admin/settings-page.php:298
+msgid "Tenant ID"
+msgstr ""
+
+#: admin/settings-page.php:302
+msgid "Shop URL"
+msgstr ""
+
+#: admin/settings-page.php:313
+msgid "Pricing Tier"
+msgstr ""
+
+#: admin/settings-page.php:325
+msgid "Subscription Status"
+msgstr ""
+
+#: admin/settings-page.php:347
+msgid "API Credentials"
+msgstr ""
+
+#: admin/settings-page.php:349
+msgid "Set up ✓"
+msgstr ""
+
+#: admin/settings-page.php:356
+msgid "Set up API credentials"
+msgstr ""
+
+#: admin/settings-page.php:384
+msgid "Connect Purchase"
+msgstr ""
+
+#: admin/settings-page.php:417
+msgid "Contract number or license key"
+msgstr ""
+
+#: admin/settings-page.php:423
+msgid ""
+"e.g. 4733be9c-8d6c-4a78-a4f8-268a64770985 or DTPM-XXXXX-XXXXX-XXXXX-XXXXX"
+msgstr ""
+
+#: admin/settings-page.php:427
+msgid ""
+"A WooCommerce.com contract number is in your purchase confirmation; a dt-"
+"pm.eu license key starts with DTPM-. The format is detected automatically."
+msgstr ""
+
+#: admin/settings-page.php:425
+msgid "AI Model Management"
+msgstr ""
+
+#: admin/settings-page.php:439
+msgid "Standard (billed by usage)"
+msgstr ""
+
+#: admin/settings-page.php:451
+msgid "Own API key (BYOK)"
+msgstr ""
+
+#: admin/settings-page.php:471
+msgid "API key"
+msgstr ""
+
+#: admin/settings-page.php:501
+msgid "Support Contact"
+msgstr ""
+
+#: admin/settings-page.php:515
+msgid "Email"
+msgstr ""
+
+#: admin/settings-page.php:527
+msgid "Custom URL (form, chat, etc.)"
+msgstr ""
+
+#: admin/settings-page.php:535
+msgid "Target address"
+msgstr ""
+
+#: admin/settings-page.php:548
+msgid "Target URL"
+msgstr ""
+
+#: admin/settings-page.php:554
+msgid "https://your-shop.com/contact"
+msgstr ""
+
+#: admin/settings-page.php:574
+msgid "Chat Widget"
+msgstr ""
+
+#: admin/settings-page.php:580
+msgid "Advisory widget title"
+msgstr ""
+
+#: admin/settings-page.php:586
+msgid "Start consultation"
+msgstr ""
+
+#: admin/settings-page.php:589
+msgid ""
+"Appears as a small label next to the closed chat button and as a heading in "
+"the opened consultation window."
+msgstr ""
+
+#: admin/settings-page.php:846
+msgid "Extra spacing above the bottom edge (px)"
+msgstr ""
+
+#: admin/settings-page.php:858
+msgid ""
+"Raises the chat widget above the bottom edge - useful if your own cookie "
+"consent banner uses the same corner. 0 keeps the default position."
+msgstr ""
+
+#: admin/settings-page.php:611
+msgid "Suggested Questions in the Chat Widget"
+msgstr ""
+
+#: admin/settings-page.php:618
+msgid ""
+"Show clickable example questions about your advisory topics when the chat "
+"widget is first opened."
+msgstr ""
+
+#: admin/settings-page.php:637
+msgid "Tone of Voice"
+msgstr ""
+
+#: admin/settings-page.php:657
+msgid "Example pages from your website (up to 3, one URL per line)"
+msgstr ""
+
+#: admin/settings-page.php:663
+msgid "https://your-shop.com/about-us"
+msgstr ""
+
+#: admin/settings-page.php:663
+msgid "https://your-shop.com/blog/example-article"
+msgstr ""
+
+#: admin/settings-page.php:675
+msgid "Analyze tone of voice"
+msgstr ""
+
+#: admin/settings-page.php:692
+msgid "Or set manually"
+msgstr ""
+
+#: admin/settings-page.php:697
+msgid ""
+"e.g. Casual and humorous, addresses customers informally, likes using "
+"emojis."
+msgstr ""
+
+#: admin/settings-page.php:709
+msgid "Save tone of voice"
+msgstr ""
+
+#: admin/settings-page.php:724
+msgid "Knowledge Pool Participation"
+msgstr ""
+
+#: admin/settings-page.php:732
+msgid ""
+"Share anonymized expertise from your confirmed causal chains (category type "
+"and the order of decision factors, with no traceability whatsoever to your "
+"shop) to improve recommendation quality for all merchants."
+msgstr ""
+
+#: admin/settings-page.php:740
+msgid "Mandatory part of the free plan."
+msgstr ""
+
+#: admin/settings-page.php:465
+msgid ""
+"Standard: usage is billed through us. With your own key, you pay your AI "
+"provider directly and keep full control over usage and cost."
+msgstr ""
+
+#: admin/settings-page.php:518
+msgid "Get an API key directly from Anthropic at console.anthropic.com."
+msgstr ""
+
+#: admin/settings-page.php:539
+msgid "Get an API key directly from Mistral at console.mistral.ai."
+msgstr ""
+
+#: admin/settings-page.php:568
+msgid ""
+"Your own key, created directly with Anthropic - not the credentials that "
+"connect this plugin to our service."
+msgstr ""
+
+#: admin/settings-page.php:593
+msgid ""
+"Your own key, created directly with Mistral - not the credentials that "
+"connect this plugin to our service."
+msgstr ""
+
+#: admin/settings-page.php:791 admin/category-analysis-page.php:385
+msgid "Save"
+msgstr ""
+
+#: admin/category-analysis-page.php:275
+msgid "%d WooCommerce category found."
+msgid_plural "%d WooCommerce categories found."
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/category-analysis-page.php:201
+msgid "Do not diagnose (no advice needed)"
+msgstr ""
+
+#: admin/category-analysis-page.php:202
+msgid "Analysis failed (HTTP "
+msgstr ""
+
+#: admin/category-analysis-page.php:203
+msgid "Loading saved status failed (HTTP "
+msgstr ""
+
+#: admin/category-analysis-page.php:204
+msgid "Confirming failed (HTTP "
+msgstr ""
+
+#: admin/category-analysis-page.php:205
+msgid "Category fetch failed (HTTP "
+msgstr ""
+
+#: admin/category-analysis-page.php:206
+msgid "Category fetch failed."
+msgstr ""
+
+#: admin/category-analysis-page.php:207
+msgid "Move to another group..."
+msgstr ""
+
+#: admin/category-analysis-page.php:208
+msgid "Group \""
+msgstr ""
+
+#: admin/category-analysis-page.php:209
+msgid "\" was merged into \""
+msgstr ""
+
+#: admin/category-analysis-page.php:210
+msgid "\"."
+msgstr ""
+
+#: admin/category-analysis-page.php:211
+msgid "(no group)"
+msgstr ""
+
+#: admin/category-analysis-page.php:212
+msgid "Name of the new group:"
+msgstr ""
+
+#: admin/category-analysis-page.php:213
+msgid "manually created"
+msgstr ""
+
+#: admin/category-analysis-page.php:214
+msgid "manually marked"
+msgstr ""
+
+#: admin/category-analysis-page.php:226
+msgid "already saved"
+msgstr ""
+
+#: admin/category-analysis-page.php:227
+msgid "No tenant ID found - please reactivate the plugin."
+msgstr ""
+
+#: admin/category-analysis-page.php:216
+msgid "No WooCommerce categories found."
+msgstr ""
+
+#: admin/category-analysis-page.php:218
+msgid ""
+"Analysis is running, this can take several minutes for all categories..."
+msgstr ""
+
+#: admin/category-analysis-page.php:219
+msgid "Analysis complete."
+msgstr ""
+
+#: admin/category-analysis-page.php:220
+msgid "Analysis failed: "
+msgstr ""
+
+#: admin/category-analysis-page.php:221
+msgid "Really re-analyze? All current assignments will be lost."
+msgstr ""
+
+#: admin/category-analysis-page.php:222
+msgid "Updating..."
+msgstr ""
+
+#: admin/category-analysis-page.php:223
+msgid "No new categories found - the catalog is already up to date."
+msgstr ""
+
+#: admin/category-analysis-page.php:224
+msgid "Updating failed: "
+msgstr ""
+
+#: admin/category-analysis-page.php:225
+msgid ""
+"No group with assigned categories and no \"Do not diagnose\" marking "
+"present."
+msgstr ""
+
+#: admin/category-analysis-page.php:229
+msgid "Loading saved status failed: "
+msgstr ""
+
+#: admin/category-analysis-page.php:230
+msgid ""
+"category is not yet assigned to a group - please assign it in the table "
+"below."
+msgstr ""
+
+#: admin/category-analysis-page.php:231
+msgid ""
+"categories are not yet assigned to a group - please assign them in the table"
+" below."
+msgstr ""
+
+#: admin/category-analysis-page.php:232
+msgid "category"
+msgstr ""
+
+#: admin/category-analysis-page.php:233
+msgid "categories"
+msgstr ""
+
+#: admin/category-analysis-page.php:234
+msgid " without advisory need:"
+msgstr ""
+
+#: admin/category-analysis-page.php:235
+msgid "new category added."
+msgstr ""
+
+#: admin/category-analysis-page.php:236
+msgid "new categories added."
+msgstr ""
+
+#: admin/category-analysis-page.php:237
+msgid " marked as \"do not diagnose\""
+msgstr ""
+
+#: admin/category-analysis-page.php:238
+msgid "subcategory"
+msgstr ""
+
+#: admin/category-analysis-page.php:239
+msgid "subcategories"
+msgstr ""
+
+#: admin/category-analysis-page.php:240
+msgid " saved: "
+msgstr ""
+
+#: admin/category-analysis-page.php:241
+msgid " saved, but the display could not be updated: "
+msgstr ""
+
+#: admin/category-analysis-page.php:242
+msgid " Create this group"
+msgstr ""
+
+#: admin/category-analysis-page.php:243
+msgid "Name (editable):"
+msgstr ""
+
+#: admin/category-analysis-page.php:244
+msgid "Reasoning:"
+msgstr ""
+
+#: admin/category-analysis-page.php:245
+msgid "0 categories - will not be created when saving."
+msgstr ""
+
+#: admin/category-analysis-page.php:246
+msgid "Category"
+msgstr ""
+
+#: admin/category-analysis-page.php:247
+msgid "Group"
+msgstr ""
+
+#: admin/category-analysis-page.php:248
+msgid "+ New group..."
+msgstr ""
+
+#: admin/category-analysis-page.php:263
+msgid ""
+"Shop categories are meant for navigation/marketing, not automatically "
+"identical to meaningful diagnosis subcategories. Claude suggests a grouping "
+"based on common attribute patterns of the sample products - please review, "
+"correct, and confirm."
+msgstr ""
+
+#: admin/category-analysis-page.php:294
+msgid "Analyze"
+msgstr ""
+
+#: admin/category-analysis-page.php:302
+msgid "Re-analyze completely"
+msgstr ""
+
+#: admin/category-analysis-page.php:310
+msgid "Update only"
+msgstr ""
+
+#: admin/category-analysis-page.php:317
+msgid "Groups without categories are automatically removed when saving."
+msgstr ""
+
+#: admin/category-analysis-page.php:328 admin/causal-chain-page.php:453
+msgid "Please set up the API credentials on the settings page first."
+msgstr ""
+
+#: admin/category-analysis-page.php:333 admin/causal-chain-page.php:458
+msgid "Go to settings page"
+msgstr ""
+
+#: admin/category-analysis-page.php:340
+msgid "Groups"
+msgstr ""
+
+#: admin/category-analysis-page.php:360
+msgid "Do not diagnose"
+msgstr ""
+
+#: admin/category-analysis-page.php:212
+msgid ""
+"Use for categories where customers already know exactly what they want and "
+"don't need advice - e.g. accessories, gift vouchers, or spare parts."
+msgstr ""
+
+#: admin/category-analysis-page.php:222
+msgid "Merges all categories from this group into another existing group."
+msgstr ""
+
+#: admin/category-analysis-page.php:373
+msgid "Assign categories"
+msgstr ""
+
+#: admin/causal-chain-page.php:358 admin/content-page.php:449
+msgid "Subcategories could not be loaded (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:359 admin/content-page.php:451
+msgid "Related categories could not be loaded (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:360 admin/content-page.php:450
+msgid "Causal chain status could not be loaded (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:361
+msgid "Coverage check could not be loaded (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:362
+msgid "Customer feedback could not be loaded (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:363
+msgid "Draft failed (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:364
+msgid "Question generation failed (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:366
+msgid "Example products could not be loaded (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:367
+msgid "Example products could not be loaded."
+msgstr ""
+
+#: admin/causal-chain-page.php:368
+msgid "Product search failed (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:369
+msgid "Product search failed."
+msgstr ""
+
+#: admin/causal-chain-page.php:370
+msgid "Product search failed: "
+msgstr ""
+
+#: admin/causal-chain-page.php:371 admin/content-page.php:462
+msgid "Please select..."
+msgstr ""
+
+#: admin/causal-chain-page.php:372
+msgid "Without subcategory"
+msgstr ""
+
+#: admin/causal-chain-page.php:373
+msgid "negative rating"
+msgstr ""
+
+#: admin/causal-chain-page.php:374
+msgid "negative ratings"
+msgstr ""
+
+#: admin/causal-chain-page.php:375
+msgid ""
+"No short summary yet - \"Redraft\" creates one automatically, or enter it "
+"here directly."
+msgstr ""
+
+#: admin/causal-chain-page.php:376
+msgid "What determines the basic character?"
+msgstr ""
+
+#: admin/causal-chain-page.php:377
+msgid "What additionally influences the outcome?"
+msgstr ""
+
+#: admin/causal-chain-page.php:378
+msgid "How does it all work together?"
+msgstr ""
+
+#: admin/causal-chain-page.php:379
+msgid "What do we ultimately recommend to the customer?"
+msgstr ""
+
+#: admin/causal-chain-page.php:380
+msgid "Version "
+msgstr ""
+
+#: admin/causal-chain-page.php:381
+msgid ", last updated on "
+msgstr ""
+
+#: admin/causal-chain-page.php:382
+msgid "an unknown time"
+msgstr ""
+
+#: admin/causal-chain-page.php:383
+msgid "New draft - not saved yet."
+msgstr ""
+
+#: admin/causal-chain-page.php:384
+msgid "No matches."
+msgstr ""
+
+#: admin/causal-chain-page.php:385
+msgid "Searching..."
+msgstr ""
+
+#: admin/causal-chain-page.php:387
+msgid "Status could not be loaded: "
+msgstr ""
+
+#: admin/causal-chain-page.php:388
+msgid "Loading example products..."
+msgstr ""
+
+#: admin/causal-chain-page.php:389 admin/content-page.php:471
+msgid ""
+"No WooCommerce categories assigned to this subcategory - please check the "
+"Category Analysis first."
+msgstr ""
+
+#: admin/causal-chain-page.php:390
+msgid "No example products found in the assigned WooCommerce categories."
+msgstr ""
+
+#: admin/causal-chain-page.php:391
+msgid "Example products could not be loaded: "
+msgstr ""
+
+#: admin/causal-chain-page.php:392
+msgid "Please select at least one example product."
+msgstr ""
+
+#: admin/causal-chain-page.php:393
+msgid "Drafting..."
+msgstr ""
+
+#: admin/causal-chain-page.php:394
+msgid "Creating draft with "
+msgstr ""
+
+#: admin/causal-chain-page.php:395 admin/content-page.php:473
+msgid " of "
+msgstr ""
+
+#: admin/causal-chain-page.php:396
+msgid " selected products..."
+msgstr ""
+
+#: admin/causal-chain-page.php:397
+msgid "Draft failed: "
+msgstr ""
+
+#: admin/causal-chain-page.php:398
+msgid "Really redraft? Unsaved changes to the current view will be lost."
+msgstr ""
+
+#: admin/causal-chain-page.php:399
+msgid "No causal chain available to save."
+msgstr ""
+
+#: admin/causal-chain-page.php:401
+msgid "Causal chain saved (version "
+msgstr ""
+
+#: admin/causal-chain-page.php:403
+msgid "Generating..."
+msgstr ""
+
+#: admin/causal-chain-page.php:404
+msgid "Question generation failed: "
+msgstr ""
+
+#: admin/causal-chain-page.php:405 admin/content-page.php:490
+msgid "Overview could not be loaded (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php:416
+msgid ""
+" example question(s) generated - the suggestions above have been updated."
+msgstr ""
+
+#: admin/causal-chain-page.php:417
+msgid "No example questions saved yet."
+msgstr ""
+
+#: admin/causal-chain-page.php:419
+msgid ""
+"Fuzzy causal chain/weighting per subcategory - independent of the hard "
+"compatibility rules and complementary-product relationships maintained "
+"elsewhere. Only a v1 draft per click, refinable afterwards iteratively over "
+"several versions. Your role is plausibility review (\"does this match the "
+"real products I know?\"), not subject-matter editing - small wording "
+"adjustments are enough."
+msgstr ""
+
+#: admin/causal-chain-page.php:427 admin/content-page.php:567
+msgid "Subcategory"
+msgstr ""
+
+#: admin/causal-chain-page.php:473 admin/content-page.php:522
+msgid "Open"
+msgstr ""
+
+#: admin/causal-chain-page.php:489
+msgid "Customer feedback"
+msgstr ""
+
+#: admin/causal-chain-page.php:493
+msgid ""
+"Recent negatively rated conversations from the last 30 days, grouped by "
+"subcategory - purely informational, no automatic action. Select the affected"
+" subcategory above if needed to review its causal chain."
+msgstr ""
+
+#: admin/causal-chain-page.php:508
+msgid "Fuzzy Causal Chain"
+msgstr ""
+
+#: admin/causal-chain-page.php:518
+msgid "No draft yet."
+msgstr ""
+
+#: admin/causal-chain-page.php:552
+msgid "Causal chain saved - go to the %s page."
+msgstr ""
+
+#: admin/causal-chain-page.php:574
+msgid "Possible coverage gaps detected"
+msgstr ""
+
+#: admin/causal-chain-page.php:578
+msgid ""
+"The last automatic coverage check found product characteristics that this "
+"causal chain does not mention anywhere - purely informational, no automatic "
+"change."
+msgstr ""
+
+#: admin/causal-chain-page.php:604
+msgid "Products affected by the coverage gaps"
+msgstr ""
+
+#: admin/causal-chain-page.php:608
+msgid ""
+"Example products already looked up from the coverage check above - "
+"automatically added to the product candidate list below as soon as you click"
+" \"Redraft\"."
+msgstr ""
+
+#: admin/causal-chain-page.php:616
+msgid "Product candidates"
+msgstr ""
+
+#: admin/causal-chain-page.php:620
+msgid ""
+"All checked products are used for the causal chain draft - remove checkmarks"
+" as needed before clicking \"Create draft\"."
+msgstr ""
+
+#: admin/causal-chain-page.php:631
+msgid "Search for more products"
+msgstr ""
+
+#: admin/causal-chain-page.php:637
+msgid "Enter product name (min. 3 characters)..."
+msgstr ""
+
+#: admin/causal-chain-page.php:650
+msgid "Create draft"
+msgstr ""
+
+#: admin/causal-chain-page.php:658
+msgid "Redraft"
+msgstr ""
+
+#: admin/causal-chain-page.php:679
+msgid "Price tolerance below in %"
+msgstr ""
+
+#: admin/causal-chain-page.php:693
+msgid "Price tolerance above in %"
+msgstr ""
+
+#: admin/causal-chain-page.php:724
+msgid "%s - it only becomes active once you click \"Save\"."
+msgstr ""
+
+#: admin/causal-chain-page.php:725
+msgid "This is a draft"
+msgstr ""
+
+#: admin/causal-chain-page.php:739
+msgid "Save causal chain"
+msgstr ""
+
+#: admin/causal-chain-page.php:760
+msgid "Generate questions now"
+msgstr ""
+
+#: admin/causal-chain-page.php:785
+msgid "Example questions shown proactively in the chat widget"
+msgstr ""
+
+#: admin/causal-chain-page.php:796
+msgid ""
+"Generates new clickable example questions for this subcategory, suggested in"
+" the chat widget when first opened - replaces the suggestions shown above."
+msgstr ""
+
+#: admin/causal-chain-page.php:688
+msgid ""
+"How far below the price the customer had in mind a recommended product may "
+"still be, in percent."
+msgstr ""
+
+#: admin/causal-chain-page.php:709
+msgid ""
+"How far above the price the customer had in mind a recommended product may "
+"still be, in percent."
+msgstr ""
+
+#: admin/causal-chain-page.php:769
+msgid "Sources:"
+msgstr ""
+
+#: admin/content-page.php:452
+msgid "Processing status could not be loaded (HTTP "
+msgstr ""
+
+#: admin/content-page.php:453
+msgid "Variation attributes could not be loaded (HTTP "
+msgstr ""
+
+#: admin/content-page.php:454
+msgid "Variation attributes could not be loaded."
+msgstr ""
+
+#: admin/content-page.php:455
+msgid "Classification status could not be loaded (HTTP "
+msgstr ""
+
+#: admin/content-page.php:456
+msgid "Analysis could not be started (HTTP "
+msgstr ""
+
+#: admin/content-page.php:457
+msgid "Confirmation could not be saved (HTTP "
+msgstr ""
+
+#: admin/content-page.php:458
+msgid "Products could not be loaded (HTTP "
+msgstr ""
+
+#: admin/content-page.php:459
+msgid "Products could not be loaded."
+msgstr ""
+
+#: admin/content-page.php:460
+msgid "Processing could not be started (HTTP "
+msgstr ""
+
+#: admin/content-page.php:461
+msgid "Reset failed (HTTP "
+msgstr ""
+
+#: admin/content-page.php:463
+msgid "Standalone variant (recommended individually)"
+msgstr ""
+
+#: admin/content-page.php:464
+msgid "Order option only (customer chooses at checkout)"
+msgstr ""
+
+#: admin/content-page.php:465
+msgid "Creating suggestion..."
+msgstr ""
+
+#: admin/content-page.php:466
+msgid "Suggestion could not be created: "
+msgstr ""
+
+#: admin/content-page.php:468
+msgid "Confirmation failed: "
+msgstr ""
+
+#: admin/content-page.php:469
+msgid "Products could not be loaded: "
+msgstr ""
+
+#: admin/content-page.php:470
+msgid "Loading products..."
+msgstr ""
+
+#: admin/content-page.php:472
+msgid "Processing complete ("
+msgstr ""
+
+#: admin/content-page.php:474
+msgid "Processing..."
+msgstr ""
+
+#: admin/content-page.php:475
+msgid "Processing continues in the background - you can leave this page."
+msgstr ""
+
+#: admin/content-page.php:476
+msgid "Processing could not be started: "
+msgstr ""
+
+#: admin/content-page.php:477
+msgid "All products have already been processed."
+msgstr ""
+
+#: admin/content-page.php:478
+msgid ""
+"Really reprocess all products? Existing embedding texts for this subcategory"
+" will be deleted and all products reprocessed with AI."
+msgstr ""
+
+#: admin/content-page.php:479
+msgid "Resetting..."
+msgstr ""
+
+#: admin/content-page.php:480
+msgid "Resetting existing data..."
+msgstr ""
+
+#: admin/content-page.php:481
+msgid "Reset failed: "
+msgstr ""
+
+#: admin/content-page.php:482
+msgid "Checking causal chain status..."
+msgstr ""
+
+#: admin/content-page.php:483
+msgid "Causal chain status could not be loaded: "
+msgstr ""
+
+#: admin/content-page.php:484
+msgid ""
+": currently processed products date from before version tracking or from a "
+"since-outdated causal chain (currently: version "
+msgstr ""
+
+#: admin/content-page.php:485
+msgid ")."
+msgstr ""
+
+#: admin/content-page.php:486
+msgid ": causal chain was updated (version "
+msgstr ""
+
+#: admin/content-page.php:487
+msgid " -> "
+msgstr ""
+
+#: admin/content-page.php:488
+msgid ") - "
+msgstr ""
+
+#: admin/content-page.php:489
+msgid " products are still based on the old version."
+msgstr ""
+
+#: admin/content-page.php:503
+msgid ""
+"Embedding basis per subcategory - processes all assigned products in "
+"batches, each batch is saved immediately. Requires an already confirmed "
+"causal chain."
+msgstr ""
+
+#: admin/content-page.php:546
+msgid "Causal chain updated - product coverage outdated"
+msgstr ""
+
+#: admin/content-page.php:555
+msgid "Coverage by Subcategory"
+msgstr ""
+
+#: admin/content-page.php:557
+msgid "Choose a subcategory to start processing."
+msgstr ""
+
+#: admin/content-page.php:598
+msgid ""
+"No subcategory has a confirmed causal chain yet - please create and save a "
+"draft on the Causal Chains page first."
+msgstr ""
+
+#: admin/content-page.php:614
+msgid "A causal chain must be created for this subcategory first (see \"%s\")."
+msgstr ""
+
+#: admin/content-page.php:636
+msgid ""
+"This subcategory contains variation products. Please first decide for each "
+"variation attribute: does it affect taste, quality, or character of the "
+"product (a standalone variant) - or is it just a quantity, packaging, or "
+"ordering choice (an order option only)? Only then can the product coverage "
+"be processed."
+msgstr ""
+
+#: admin/content-page.php:651
+msgid "Suggest again"
+msgstr ""
+
+#: admin/content-page.php:658
+msgid "Confirm classification"
+msgstr ""
+
+#: admin/content-page.php:672
+msgid "Process remaining"
+msgstr ""
+
+#: admin/content-page.php:467
+msgid ""
+"Choose \"Standalone variant\" if the values are different enough to "
+"recommend separately in the chat (e.g. different scents or materials). "
+"Choose \"Order option only\" if it's just a checkout choice with no advisory"
+" relevance (e.g. a color option or package size that doesn't change which "
+"product fits the customer)."
+msgstr ""
+
+#: admin/content-page.php:679
+msgid "Reprocess all"
+msgstr ""
+
+#: frontend/chat-widget.php:120
+msgid "Advisor request failed (HTTP "
+msgstr ""
+
+#: frontend/chat-widget.php:121
+msgid "The response stream ended without a completion event."
+msgstr ""
+
+#: frontend/chat-widget.php:122
+msgid "Feedback could not be sent (HTTP "
+msgstr ""
+
+#: frontend/chat-widget.php:123
+msgid "Feedback context could not be sent (HTTP "
+msgstr ""
+
+#: frontend/chat-widget.php:124
+msgid "Tenant configuration could not be loaded (HTTP "
+msgstr ""
+
+#: frontend/chat-widget.php:125
+msgid "Greeting could not be loaded (HTTP "
+msgstr ""
+
+#: frontend/chat-widget.php:131
+msgid "Nice that you're here! How can I help you today?"
+msgstr ""
+
+#: frontend/chat-widget.php:126
+msgid "Product lookup failed (HTTP "
+msgstr ""
+
+#: frontend/chat-widget.php:127
+msgid "Product lookup failed."
+msgstr ""
+
+#: frontend/chat-widget.php:128
+msgid "Adding to cart failed (HTTP "
+msgstr ""
+
+#: frontend/chat-widget.php:129
+msgid "Adding to cart failed."
+msgstr ""
+
+#: frontend/chat-widget.php:130
+msgid "Open consultation"
+msgstr ""
+
+#: frontend/chat-widget.php:131
+msgid "Close"
+msgstr ""
+
+#: frontend/chat-widget.php:132
+msgid "Your messages are sent to an AI service to generate a reply. "
+msgstr ""
+
+#: frontend/chat-widget.php:133
+msgid "Privacy Policy"
+msgstr ""
+
+#: frontend/chat-widget.php:134
+msgid ""
+"If you rate a recommendation as not helpful, an anonymized summary of your "
+"request may be stored for improvement."
+msgstr ""
+
+#: frontend/chat-widget.php:136
+msgid "Your message..."
+msgstr ""
+
+#: frontend/chat-widget.php:137
+msgid "Send"
+msgstr ""
+
+#: frontend/chat-widget.php:138
+msgid "Contact us by email"
+msgstr ""
+
+#: frontend/chat-widget.php:139
+msgid "More help"
+msgstr ""
+
+#: frontend/chat-widget.php:140
+msgid "You: "
+msgstr ""
+
+#: frontend/chat-widget.php:141
+msgid "Loading greeting"
+msgstr ""
+
+#: frontend/chat-widget.php:142
+msgid "Loading response"
+msgstr ""
+
+#: frontend/chat-widget.php:143
+msgid "Please reload the page"
+msgstr ""
+
+#: frontend/chat-widget.php:144
+msgid "Adding..."
+msgstr ""
+
+#: frontend/chat-widget.php:145
+msgid "Added ✓"
+msgstr ""
+
+#: frontend/chat-widget.php:146
+msgid "Error - try again"
+msgstr ""
+
+#: frontend/chat-widget.php:147
+msgid "View product details"
+msgstr ""
+
+#: frontend/chat-widget.php:148
+msgid "Add to cart"
+msgstr ""
+
+#: frontend/chat-widget.php:149
+msgid "Helpful"
+msgstr ""
+
+#: frontend/chat-widget.php:150
+msgid "Not helpful"
+msgstr ""
+
+#: frontend/chat-widget.php:151
+msgid "Thanks for your feedback!"
+msgstr ""
+
+#: frontend/chat-widget.php:152
+msgid "Too many consecutive live-data requests."
+msgstr ""
+
+#: frontend/chat-widget.php:153
+msgid "Something went wrong - please try again."
+msgstr ""
+
+#: ki-berater.php:378
+msgid ""
+"DT-PM AI Sale Assistant is not connected yet. Connecting sends your store's "
+"web address and store name to our service to set up your account - nothing "
+"else, and nothing is sent until you click below."
+msgstr ""
+
+#: ki-berater.php:382
+msgid "Connect this store"
+msgstr ""
+
+#: ki-berater.php:370
+msgid "Connecting…"
+msgstr ""
+
+#: ki-berater.php:371
+msgid "Connecting failed - please try again in a moment."
+msgstr ""
+
+#: ki-berater.php:196 ki-berater.php:201
+msgid ""
+"Connecting to the DT-PM AI Sale Assistant service failed - please try again "
+"in a moment."
+msgstr ""

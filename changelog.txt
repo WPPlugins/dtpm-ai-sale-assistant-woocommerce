@@ -1,0 +1,184 @@
+DT-PM AI Sale Assistant for WooCommerce - Full Changelog
+
+This file holds the complete version history. See readme.txt for the current
+and previous version - only those two are kept there, per WordPress.org's
+guidance to keep the readme.txt changelog short.
+
+= 1.0.13 =
+* Fixed: `readme.txt`'s `== Screenshots ==` section still carried only three outdated captions from a much earlier, smaller screenshot set (the files on the actual WordPress.org listing had since grown to eight, through several unrelated updates, without ever updating this section) - no longer matching the files in order or count. Replaced with eight captions (connection/purchase, AI model/support/widget settings, tone of voice, category analysis, causal chain coverage check, causal chain decision model, open chat widget, closed chat button) matching `screenshot-1.png` through `screenshot-8.png` 1:1. Also renamed the staged screenshot files themselves from an inconsistent `screenshot-1a.png`/`screenshot-1b.png`/`screenshot-chat-1.png`/`screenshot-chat-2.png` scheme to the required plain numeric `screenshot-<N>.png` scheme WordPress.org expects (content unchanged, verified image-by-image against Dirk's proposed caption order).
+
+= 1.0.12 =
+* Changed: refreshed the WordPress.org/WooCommerce.com store banner artwork (`admin/assets/banner-source.svg`, `banner-1544x500.png`, `banner-772x250.png`) - the "DT-PM AI Sale Assistant" title lettering is now larger and more legible, icon artwork unchanged. The same adjustment (title font-size 42px -> 46px) was applied to the separate, narrower banner shown at the top of every plugin admin page (`admin/assets/banner-dashboard.svg`) for visual consistency, even though that file does not share markup with the store banner.
+
+= 1.0.11 =
+* Added: "Switch to dt-pm.eu" button in the Status tab's "Your Plan" card for stores activated via a WooCommerce Marketplace contract number (`POST /tenants/{id}/kanalwechsel-zu-dtpm`) - re-reads the current subscription from the WooCommerce Billing API, computes the remaining days in the current billing period, and requests a one-time, time-limited voucher from a new internal dt-pm.eu endpoint (HMAC-SHA256 signed) covering that remaining time, shown inline as a code and redemption link. The actual channel switch in our records still only happens later, when the merchant enters the new dt-pm.eu license key received after redeeming the voucher - this button only requests the voucher.
+* Fixed: entering a dt-pm.eu license key for a store already activated via a WooCommerce Marketplace contract number is now rejected by default, closing a gap where this could silently switch the store's purchase channel away from the Marketplace without any deliberate action. It is only accepted immediately after using the new "Switch to dt-pm.eu" button above (a short-lived, one-time authorization, matching the voucher's own validity window) - this is now the one deliberate way to switch, with no cheaper side path. If a channel switch happens, a dismissible notice appears in the Status tab confirming it ("Your account now runs via dt-pm.eu instead of the WooCommerce Marketplace").
+
+= 1.0.10 =
+* Added: "Cancel subscription" button in the Status tab's "Your Plan" card, next to "Upgrade plan" - only shown while a paid subscription is actually active. Stores activated via a WooCommerce Marketplace contract number cancel through a new Kern-API endpoint (`POST /tenants/{id}/abo-kuendigen`) that calls `DELETE /subscriptions/{contractID}` against the WooCommerce Billing API (sandbox/production via the existing `WOOCOMMERCE_BILLING_API_ENV` switch); stores activated via a dt-pm.eu license key are linked out to the existing cancellation option in their dt-pm.eu customer account (new `DTPM_KUENDIGEN_URL` environment variable, falls back to the dt-pm.eu homepage) - neither path is new functionality on dt-pm.eu's side, just a new entry point in the plugin. A cancellation takes effect at the end of the already paid period (same behavior on both channels); the plugin does not change the tier/subscription status itself when cancelling - that still happens, as before, only once WooCommerce's `saas_billing_contract.prepaid_term_ended` webhook event actually arrives at the end of the term. A confirmation prompt is shown before cancelling, and the result is shown inline on the Status page.
+
+= 1.0.9 =
+* Fixed: BEFUND-antwortsprache-deutsch-trotz-englischer-widget-sprache.md - the first reply of a conversation (e.g. right after clicking a suggested starter question, before any free-text message exists) could come back in German even when the store's language was set to something else, because the assistant had no signal at all about the store's configured language and fell back to whatever language dominated the mostly-German system prompt/causal-chain content. The chat widget now sends the store's WordPress language code (`get_locale()`) as `seiten_sprache` with every `POST /agent/turn`/`POST /agent/continue-with-live-data` request (`dtpm-ai-sale-assistant-woocommerce/frontend/chat-widget.php`/`frontend/js/chat-widget.js`, new optional field on `admin/agent.py` `AgentTurnRequest`/`AgentContinueRequest`). `core/tracking/agent.py` `_build_system_prompt()` uses it as an explicit fallback/reinforcement for the response language - stated both right after the role definition (before the large German causal-chain data block) and again in the existing, unchanged relative language rule near the end of the prompt. Live-verified against the real Anthropic API: a thin-signal first message ("Hi") on an English-configured store now correctly answers in English (previously German), while a clearly English customer message on a German-configured store still correctly answers in English - the new fallback never overrides an actually detectable customer language. Entirely additive/optional: a request without `seiten_sprache` (older cached JS) behaves exactly as before.
+* Fixed: the two status messages shown while the assistant is searching for products/checking prices ("Ich suche passende Produkte...", "Ich prüfe aktuelle Preise und Verfügbarkeit...") were hardcoded German `core/tracking/agent.py` constants, completely bypassing the plugin's own translation system - a shopper on an English-configured store would see these in German regardless. Now looked up per `seiten_sprache` (English + the plugin's four bundled German locale variants, which are textually identical to each other for these two sentences); an unrecognized store language falls back to English rather than German. A request without `seiten_sprache` keeps the previous unconditional German text. Also corrected the German wording to use proper umlauts ("prüfe"/"Verfügbarkeit" instead of the ASCII "pruefe"/"Verfuegbarkeit" - real customer-facing text, not a code comment, so the project's ASCII-comment convention didn't apply here).
+
+= 1.0.8 =
+* Changed: the real USD price list for the Marketplace Billing API channel is now configured (Dirk decision "Variante B", 01.10.2026, see NACHTRAG-usd-preisliste-billing-api-umstellung.md) - all eight subscription-tier environment variables and the four conversation-credit-package variables introduced (but deliberately left empty) in 1.0.7 now have real values in the deployment environment. The controlled 503 error path for a missing price stays in place as a regression guard for any future deployment where a variable is still unset.
+* Changed: "Top up conversation credit" now offers all four package sizes for the Marketplace channel (250/1,000/5,000/20,000 conversations, `POST /tenants/{id}/guthaben-aufladen-link` now takes an `anzahl_gespraeche` field) - previously a single provisional package. Matches the existing dt-pm.eu package structure. An unknown package size is rejected with a clear 400 (no guessing), same principle as the "Upgrade plan" auto-next-tier logic. The dt-pm.eu/no-purchase-yet path is completely unaffected (ignores the new field, same static link as before).
+
+= 1.0.7 =
+* Changed: "Upgrade plan" and "Top up conversation credit" (Status tab) now call the WooCommerce Billing API (`POST /subscriptions/{contractID}`/`POST /charges`) for stores activated via a WooCommerce Marketplace contract number (`woocommerce_vertrags_id`), instead of linking to dt-pm.eu - avoids an external-upsell-link/foregone-revenue-share Marketplace policy risk for this group of stores. Stores activated via a dt-pm.eu license key (`dtpm_lizenzschluessel`) are completely unaffected, same links as before, no mixing of the two paths. The sandbox/production Billing API base URL (previously hardcoded to production) is now configurable (`WOOCOMMERCE_BILLING_API_ENV`, defaults to sandbox). The target plan for "Upgrade plan" is always the next tier up (no manual selection, same principle used everywhere else in this codebase) and the USD price is read from a dedicated environment variable per tier/billing period - deliberately not guessed from the existing EUR prices (the Billing API only supports USD), so the call fails with a clear error until a real, confirmed USD price list is configured. Cancellation (`DELETE`) was intentionally not implemented - whether it's needed at all is an open question (see Bestaetigungsbericht of this order).
+
+= 1.0.6 =
+* Added: `WC requires at least: 8.0`/`WC tested up to: 11.1` headers in ki-berater.php and readme.txt - WooCommerce Marketplace submission requirement (checked against the current WooCommerce major release, 11.1.x as of 01.10.2026). 8.0 as the floor because that is the oldest version conservatively covered by the plugin's actual code (no newer WooCommerce-only APIs are used beyond the HPOS Features API added below, which is itself guarded with `class_exists()`).
+* Added: High-Performance Order Storage (HPOS/`custom_order_tables`) compatibility declaration via `FeaturesUtil::declare_compatibility()` on `before_woocommerce_init`, guarded with `class_exists()` for older WooCommerce installs - WooCommerce Marketplace submission requirement. No structural change needed: this plugin never reads/writes order data directly (confirmed by code audit, see RUECKMELDUNG-pruefung-woocommerce-marketplace-voraussetzungen.md Punkt 2), it only touches products (`wc_get_product()` et al.) and the standard `wc-ajax=add_to_cart` cart path, both unaffected by HPOS. Functionally verified with HPOS enabled in the local Docker test twin (dashboard/diagnosis pages render without errors).
+* Changed: corrected the readme.txt description of where the chat widget appears - previous wording claimed "product pages or the homepage" only; in fact the widget is enqueued on every storefront frontend page (via `wp_enqueue_scripts`/`wp_footer`, unconditionally once a store is connected), including cart and checkout. This was already the actual behavior before this release - only the documentation was inaccurate, not the code. Also corrected the identical wording in the plugin's own in-admin Help page (`admin/help-page.php`, found while verifying the readme.txt fix) and updated all four bundled translations accordingly. No functional change.
+* Added: `woocommerce/qit-cli` as a dev dependency (Quality Insights Toolkit, Marketplace submission requirement) plus a new `qit-test` CI job covering all 7 mandatory categories (Activation, Security, PHPCompatibility, Malware, Validation, API, End-to-End). The job skips itself with a clear reason until the one-time, necessarily human `vendor/bin/qit connect` login (real `dtdtpmde` partner account) has been done and its resulting `QIT_PARTNER_USER`/`QIT_PARTNER_TOKEN` are stored as repository secrets - that step cannot be performed by an AI assistant. The one QIT check that *can* run without that login (`qit woo:validate-zip`, local ZIP structure check) was run against this release's submission ZIP: passed ("ZIP file content is valid").
+
+= 1.0.5 =
+* Changed: reverted the plugin slug/text domain to "dtpm-ai-sale-assistant-woocommerce" (was "dtpm-ai-sale-assistant-for-woocommerce" in 1.0.4). While preparing the 1.0.4 package for submission, a local Plugin Check run flagged the bare "-woocommerce" suffix as a trademark violation, so it was changed to "-for-woocommerce" before submitting. The human WordPress.org reviewer then reserved the slug as "dtpm-ai-sale-assistant-woocommerce" (without "for-") during review (Review-ID dtpm-ai-sale-assistant-woocommerce/dtpm/28Sep26/T2 30Sep26/4.3) and noted that automated trademark hints can be false positives - the reviewer's own slug assignment is authoritative here, so the plugin now matches it. The display name stays "DT-PM AI Sale Assistant for WooCommerce". Renamed 497 occurrences of the string across the codebase (plugin folder, Text Domain header, .pot/.po/.mo filenames, docs, tests, build scripts); language file headers and code comments updated accordingly. No functional change. Lesson for future products (e.g. DT-PM Compliance for WooCommerce): keep taking the local Plugin Check trademark hint on "-woocommerce" suffixes seriously, but no longer treat it as binding without WordPress.org's own reviewer feedback.
+* Added: `Requires Plugins: woocommerce` header (in both ki-berater.php and readme.txt), as recommended by the WordPress.org reviewer - since WordPress 6.5, Core automatically checks that WooCommerce is active before this plugin, instead of the plugin having to check that itself.
+
+= 1.0.4 =
+* Changed: corrected the plugin slug/text domain to "dtpm-ai-sale-assistant-for-woocommerce" (was "dtpm-ai-sale-assistant-woocommerce" in 1.0.3) to comply with the WooCommerce trademark policy for plugin slugs (allowed only as "for-"/"with-"/"using-"/"and-woocommerce", not as a bare suffix) - confirmed via a real WordPress.org Plugin Check run. No functional change.
+
+= 1.0.3 =
+* Changed: renamed the plugin from "DT AI Sale Assistant" to "DT-PM AI Sale Assistant for WooCommerce" (slug: dtpm-ai-sale-assistant-woocommerce, text domain updated to match) - purely a name/slug change, no functional change. Internal option/hook names are unaffected, so existing connections and settings carry over automatically.
+
+= 1.0.2 =
+* Changed: activating the plugin no longer automatically registers your store with our backend service (WordPress.org review, Guideline 7 - "automatically contact external servers without explicit and authorized consent") - it now waits for an explicit "Connect this store" click on the plugin's admin page. Sending shop URL/name to set up your account now only happens after that click, never on activation itself.
+* Changed: the WordPress.org-submitted package no longer bundles the German translation files (`languages/*.po`/`*.mo`) - WordPress.org manages translations for listed plugins itself via translate.wordpress.org. The dt-pm.eu and WooCommerce Marketplace packages are unaffected and keep shipping the bundled translations.
+
+= 1.0.1 =
+* Fixed: the German store-language variants "Deutsch (Sie)" (de_DE_formal), "Deutsch (Österreich)" (de_AT), and "Deutsch (Schweiz)" (de_CH) now show the German admin interface and chat widget - previously only "Deutsch" (de_DE) was bundled, so WordPress silently fell back to English for the other three (WordPress does not automatically fall back from a locale variant to its base locale for plugin translations).
+* Changed: added justified `phpcs:ignore` annotations for four Plugin Check warnings confirmed as false positives/non-issues on inspection (array-based input sanitization not recognized by the sniff; standard WooCommerce `tax_query` usage flagged as a generic possible-slow-query hint) - no behavior change.
+
+= 1.0.0 =
+* First official public release.
+
+= 0.2.14 =
+* Changed: the Status tab now clearly states when a paid plan's product limit has been reached (with a link to upgrade) - your plan's catalog limit is now actually enforced for new products, not just a pricing-page promise. Products already processed remain fully usable either way.
+
+= 0.2.13 =
+* Added: a new "Status" tab showing your current pricing tier, catalog usage against your plan's limit, and (on the free tier) remaining purchased conversation credit - with direct links to upgrade your plan or top up conversation credit.
+
+= 0.2.12 =
+* Added: on the Product Coverage tab, a specific notice when part of a catalog is queued because it exceeds the current plan's processing limit - it explains that those products will be processed automatically as capacity allows, instead of leaving the progress display looking stuck.
+
+= 0.2.11 =
+* Added: a "high demand" notice on the Product Coverage tab's processing progress if it hasn't advanced for a few minutes, so a long wait during busy periods no longer looks like a stuck or broken process.
+
+= 0.2.10 =
+* Fixed: several remaining German text fragments on the Product Coverage and Causal Chains tabs (the "still open" overview, the processing progress text, and the coverage-gap example SKUs list) now go through the same translation system as the rest of the admin UI.
+* Fixed: the entire Diagnosis Wizard page, which had been missed by the previous English-conversion pass, is now fully translatable.
+
+= 0.2.9 =
+* Fixed: the Kern-API base URL now falls back to the production address (https://api.dt-pm.eu) instead of a local development address if the site's configuration is somehow missing - this only ever affected an edge case, not normal operation.
+* Changed: removed a leftover development-only HTTP header from all API requests (had no effect on the production API).
+
+= 0.2.8 =
+* Added: a clear notice on the Settings tab when your dt-pm.eu license domain slot was released in your customer account and this shop is no longer connected to your license - previously this fell back to the free tier silently, with no explanation of what happened or how to reconnect.
+
+= 0.2.7 =
+* Changed: renamed the Product Coverage tab's "Reprocess all"/"Force: reprocess all from scratch" buttons to "Update changed products"/"Reprocess everything (ignore changes)" for clarity, since the former no longer means a full rebuild - added an explanatory tooltip to each.
+
+= 0.2.6 =
+* Changed: "Reprocess all" on the Product Coverage tab no longer deletes and rebuilds every product's AI-generated text - it now only reprocesses products that are new or have actually changed in WooCommerce since they were last processed, leaving unchanged products untouched.
+* Added: a new "Force: reprocess all from scratch" button for the previous behavior (deletes and rebuilds everything, regardless of what changed) - useful after updating the causal chain itself.
+
+= 0.2.5 =
+* Added: the Causal Chains tab now shows the currently saved example questions (proactively suggested in the chat widget) as a simple list.
+* Changed: the "Generate questions now" button is now always available for a confirmed causal chain, not just when none exist yet - clicking it replaces the current suggestions with newly generated ones.
+
+= 0.2.4 =
+* Fixed: the causal chain builder's friendly stage headings (e.g. "What determines the basic character?") only ever appeared for German-language stores - for any other store language they silently fell back to the raw internal stage name, because the matching relied on the (now translated) stage name itself instead of a language-independent marker.
+
+= 0.2.3 =
+* Fixed: proactive example questions shown when the chat widget first opens were always generated in German, regardless of the store's language - now uses the same site-language setting as the causal chain drafting and coverage checks.
+* Added: optional extra spacing (px) between the chat widget and the bottom edge, for stores whose own cookie consent banner uses the same corner.
+* Added: the product title in a recommended product card is now a link to the product's own page, opening in a new tab.
+
+= 0.2.2 =
+* Added: conversation credit (Gesprächsguthaben) - stores can now top up extra conversations beyond the free tier, with a "X of Y conversations remaining" display and a top-up link on the Settings tab for free-tier stores.
+
+= 0.2.1 =
+* Added: a "Start trial month" button on the Settings tab for free-tier stores, with the remaining trial days shown once started - the underlying one-time trial month feature already existed but had no way to actually start it from the store.
+
+= 0.2.0 =
+* Fixed: the chat widget's very first proactive greeting was a hardcoded German sentence, shown to every customer regardless of the store's language - it's now translated the same way as the rest of the widget.
+
+= 0.1.99 =
+* Fixed: same one-line sanitization form applied to the `relevant_attributes` request parameter in the same AJAX handler (Plugin Check submission warning).
+
+= 0.1.98 =
+* Fixed: sanitize the `category_ids` request parameter directly at the point of use in the product-coverage AJAX handlers (Plugin Check submission warning).
+* Removed: the manual `load_plugin_textdomain()` call - unnecessary for a plugin listed on WordPress.org since WordPress 4.6, translations continue to work via the bundled `languages/` files.
+
+= 0.1.97 =
+* Fixed: every scheduled background check (license, trial-month, availability, coverage, and catalog-processing resume) now skips the network request entirely when the store isn't fully connected yet, instead of sending it and having it rejected by the server.
+
+= 0.1.96 =
+* Added: "Connect Purchase" now also accepts a dt-pm.eu license key (format `DTPM-XXXXX-XXXXX-XXXXX-XXXXX`) alongside the existing WooCommerce.com contract number - the format is detected automatically, no extra selection needed.
+
+= 0.1.95 =
+* Fixed: missing vertical spacing between stacked cards on several tabs (e.g. the "Open"/"outdated coverage" hints and the subcategory card on Product Coverage) - a used `mb-6` spacing utility was missing from the compiled admin CSS.
+
+= 0.1.94 =
+* Added: a full-width brand banner above the tab navigation on the dashboard, shown on all 5 tabs.
+
+= 0.1.93 =
+* Added: explanatory tooltips (hover/focus info icons) for harder-to-understand settings - AI model cost/control tradeoff, where to get a BYOK provider key, price tolerance below/above, variant classification, and the category-analysis "merge group"/"do not diagnose" controls.
+
+= 0.1.92 =
+* Added: the "Possible coverage gaps detected" hint on the Causal Chain page now updates immediately after saving, without a page reload - it reflects whether the automatic self-healing check (already run in the background on every save) actually resolved the gap.
+
+= 0.1.91 =
+* Added: the store's configured Site Language (Settings > General) is now passed to the AI for admin-triggered generation steps (causal chain draft, coverage check, tonality analysis, category analysis) - suggestions now come back in your store's language instead of always German. Falls back to German if the value can't be determined.
+* Fixed: a false-positive Plugin Check warning about unsanitized input in the chat widget's product-lookup handler.
+
+= 0.1.90 =
+* Fixed: product catalog processing (Product Coverage step) no longer silently stops for good if a single product fails partway through a batch (e.g. a temporary AI service hiccup) - that one product is now skipped and logged, the rest of the batch/run continues.
+* Added: an hourly automatic check that resumes catalog processing you already started if it looks like it stopped partway through unexpectedly (e.g. after a backend service restart) - see "External services" in readme.txt.
+
+= 0.1.89 =
+* Added: BYOK (bring-your-own-key) now supports Mistral as an alternative to Anthropic (Claude) - the settings page lets paid-tier stores choose which provider their own key is for, storing and encrypting whichever key matches the current selection. The free-tier BYOK restriction applies equally to both providers.
+
+= 0.1.88 =
+* Changed: BYOK (bring-your-own-key) is now a paid-tier feature - the free tier can no longer switch to a self-provided Anthropic API key; the settings page disables that option for free-tier stores with an explanatory note. Existing free-tier stores that had already set up BYOK keep it working (no forced reset).
+* Changed: the chat widget now detects the WooCommerce category of the product page a conversation starts on and passes it to the advisor backend, so a conversation that begins on a specific product page gets more focused, faster answers.
+
+= 0.1.87 =
+* Added: translation infrastructure (languages/ folder with a .pot template and a complete German de_DE translation) - completing the conversion to English as the source language with German as the first full translation. The plugin now loads its bundled translation via load_plugin_textdomain().
+
+= 0.1.86 =
+* Changed: converted all visible admin-side JavaScript text (settings, category analysis, causal chains, product coverage) and the customer-facing chat widget to English source strings passed in from PHP, replacing hardcoded German - completing the TEIL A backend conversion with the same approach for JS.
+
+= 0.1.85 =
+* Changed: converted all visible wp-admin backend text (dashboard, settings, category analysis, causal chains, product coverage, help, diagnosis) to English source strings wrapped for translation, replacing hardcoded German. German remains fully supported as a translation (see languages/) once TEIL C of this conversion adds the .po/.mo files.
+
+= 0.1.84 =
+* Changed: the "Wissenspool" (shared knowledge pool) participation checkbox on the settings page now actually controls whether anonymized causal-chain patterns are contributed - previously cosmetic only. Mandatory (checked, locked) on the free tier; freely togglable on paid tiers. Removed the outdated mention of a discount that no longer applies.
+
+= 0.1.83 =
+* Added: one-time welcome notice after finishing initial setup (API credentials or connecting a purchase), with a quick 3-step guide and a link to the new Help tab.
+
+= 0.1.82 =
+* Added: new "Hilfe" tab on the dashboard with a short guide to every feature (Category Analysis, Causal Chains, Product Coverage, connecting a purchase, and the customer-facing chat widget).
+
+= 0.1.81 =
+* Fixed: the coverage-check example-product lookup now also matches by exact SKU, not just by product name/content - real products with a numeric or code-style SKU (e.g. "192433") were previously never found.
+
+= 0.1.80 =
+* Fixed: coverage-check example products now appear in a dedicated, always-visible section, so they're no longer silently missing when a subcategory already has a confirmed causal chain (the most common case in practice). Automatically carried over into the regular candidate list if you later click "Redraft".
+
+= 0.1.79 =
+* Replaced the remaining ae/oe/ue/ss transliteration with real German umlauts in visible admin and storefront text (headings, hints, button labels, status messages).
+* Coverage-check hints on the Causal Chains tab now automatically add their example SKUs to the product candidate list (pre-checked, no duplicates) instead of only mentioning them in text.
+
+= 0.1.78 =
+* Added visible spacing between the subcategory dropdown and the card below it on the Causal Chains and Product Coverage tabs.
+
+= 0.1.77 =
+* Security: added tenant ownership checks to the remaining API endpoints that take a subcategory ID, so a valid tenant secret can no longer be used to read or modify another store's data via a guessed ID.
+
+= 0.1.76 =
+* Initial WordPress.org-ready release, used only by test/internal stores at this point - see 1.0.0 for the first official public release.
