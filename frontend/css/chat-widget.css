@@ -1,13 +1,28 @@
 /*
  * Chat-Widget-Stil (ARCHITECTURE.md Abschnitt 4.8, Punkt 2) - lebt
  * innerhalb eines Shadow-DOM-Containers (siehe frontend/js/chat-widget.js),
- * bekommt daher NIE Theme-CSS ueber normale Selektoren. Nutzt nur die drei
- * per JS gesetzten CSS-Variablen (--kb-widget-primary/-radius/-font) fuer
- * die Theme-Anpassung, der Rest ist fest im eigenen Stil (siehe Auftrag).
+ * bekommt daher NIE Theme-CSS ueber normale Selektoren. Theme-Anpassung NUR
+ * ueber die vom Theme abgeleiteten CSS-Variablen (siehe chat-widget.js
+ * readThemeDesignValues()): --kb-widget-primary/-radius/-font sowie, seit
+ * Auftrag "Widget Phase 2" (06.10.2026, Mockup-Umbau), die DARAUS
+ * ABGELEITETEN --kb-widget-on-primary (Kontrastfarbe fuer Text auf der
+ * Hauptflaeche) und --kb-widget-primary-tint (helle Toenung) - der Rest ist
+ * fest im eigenen Stil.
  * FIX 4 (4. Folgeauftrag): EINE bewusste Ausnahme - .kb-input uebernimmt
  * --kb-widget-font NICHT (siehe dort), eine vom Theme abgeleitete
  * Ueberschriften-/Logo-Schrift war dort auffaellig gross/dekorativ und
  * kaum lesbar, waehrend der Nachrichtenverlauf unveraendert gut aussieht.
+ *
+ * GESTAFFELTE RADIEN (Auftrag "Widget Phase 2" Punkt 1, V1): drei Stufen,
+ * aus EINEM Theme-Wert (--kb-widget-radius) abgeleitet, keine zusaetzliche
+ * JS-Berechnung noetig:
+ *   - Pillen (Buttons, Chips, Eingabefeld, "Mensch fragen"): IMMER voll
+ *     gerundet (999px), unabhaengig vom Theme-Radius - siehe Mockup
+ *     (BEITRAG-widget-mockup-v2-quelltext-2026-10-05.html, alle drei
+ *     Themes zeigen hier durchgehend volle Pillenform).
+ *   - Karten/Thumbnails: direkt --kb-widget-radius.
+ *   - Panel: --kb-widget-radius * 1.5 (sichtbar staerker gerundet als die
+ *     Karten darin, wie im Mockup).
  */
 
 *,
@@ -22,23 +37,6 @@
 	color: #1a1a1a;
 }
 
-/*
- * Folgeauftrag "Konfigurierbarer Widget-Titel" (TEIL B): gemeinsamer
- * fixierter Flex-Container fuer Titel-Label + Bubble (siehe
- * chat-widget.js buildWidget() - bubbleRow enthaelt [bubbleLabel, bubble]
- * in dieser Reihenfolge) - traegt jetzt die Positionierung, die vorher
- * direkt auf .kb-bubble sass, damit das Label als Geschwister-Element
- * links davon erscheint, ohne eigene Positions-/Breitenberechnung.
- */
-/*
- * Folgeauftrag "Diagnose Chat-Widget/Fragevorschlaege/Cookie-Banner" TEIL B:
- * --kb-widget-bottom-offset wird von chat-widget.js updateBottomOffset()
- * auf .kb-wrapper gesetzt (sobald die Tenant-Konfiguration eintrifft,
- * gleicher Zeitpunkt wie updateWidgetTitle()) - Default 0px ueber die
- * calc()-Fallback-Syntax, falls die Variable (noch) nicht gesetzt ist.
- * ADDIERT sich zum bisherigen festen Basisabstand, verschiebt also NUR nach
- * oben, nie unter den bisherigen Wert.
- */
 .kb-bubble-row {
 	position: fixed;
 	right: 20px;
@@ -55,7 +53,7 @@
 	border-radius: 50%;
 	border: none;
 	background: var( --kb-widget-primary, #2c3e50 );
-	color: #fff;
+	color: var( --kb-widget-on-primary, #fff );
 	cursor: pointer;
 	display: flex;
 	align-items: center;
@@ -72,19 +70,24 @@
 }
 
 /*
- * Titel-Label (TEIL B, siehe Auftrag Punkt 5) - bewusst DEZENT (helle
- * Flaeche, nur Rahmen/Schrift in --kb-widget-primary), NICHT ein zweiter
- * voll gefuellter Button wie .kb-bubble selbst - gleiches "Umriss statt
- * Flaeche"-Prinzip wie .kb-greeting-suggestion oben. Sofort beim Laden
- * sichtbar (kein [hidden] im Ausgangszustand), chat-widget.js setzt
- * bubbleLabel.hidden, sobald das Panel geoeffnet wird.
+ * Titel-Label (Folgeauftrag "Konfigurierbarer Widget-Titel" TEIL B) -
+ * bewusst DEZENT (helle Flaeche, nur Rahmen/Schrift in --kb-widget-primary),
+ * NICHT ein zweiter voll gefuellter Button wie .kb-bubble selbst. Sofort
+ * beim Laden sichtbar (kein [hidden] im Ausgangszustand), chat-widget.js
+ * setzt bubbleLabel.hidden, sobald das Panel geoeffnet wird.
+ *
+ * KORREKTUR Auftrag "Nachbesserung: Kontrast der Chips..." (07.10.2026)
+ * Teil A: Text/Rahmen auf diesem WEISSEN Grund verwenden jetzt die
+ * eigens dafuer abgeleiteten --kb-widget-text-on-light/-border-on-light
+ * (mindestens 4,5:1 bzw. 3:1 garantiert, siehe chat-widget.js
+ * readThemeDesignValues()) statt der rohen, ungeprueften Hauptfarbe.
  */
 .kb-bubble-label {
 	padding: 6px 12px;
 	border-radius: 999px;
-	border: 1px solid var( --kb-widget-primary, #2c3e50 );
+	border: 1px solid var( --kb-widget-border-on-light, #2c3e50 );
 	background: #fff;
-	color: var( --kb-widget-primary, #2c3e50 );
+	color: var( --kb-widget-text-on-light, #2c3e50 );
 	font-size: 13px;
 	font-weight: 500;
 	white-space: nowrap;
@@ -95,12 +98,6 @@
 	display: none;
 }
 
-/*
- * FIX 2 (Folgeauftrag, Panel-Groesse erhoehen): 380px/66vh waren spuerbar
- * knapp fuer laengere Antworten samt Karten - 500px/80vh grosszuegiger,
- * max-width bleibt calc(100vw - 24px) (siehe @media unten fuer schmale
- * Viewports: dort weiterhin nahezu Vollbreite, unveraendert).
- */
 .kb-panel {
 	position: fixed;
 	right: 20px;
@@ -108,9 +105,26 @@
 	z-index: 2147483000;
 	width: 500px;
 	max-width: calc( 100vw - 24px );
-	max-height: 80vh;
+	/*
+	 * KORREKTUR Auftrag "Widget Phase 2" Punkt 3 (06.10.2026): war 80vh
+	 * (FIX 2, Folgeauftrag "Panel-Groesse erhoehen", vorher 66vh) - der
+	 * Auftrag vom 05.10.2026 ("Offene Abweichung") haelt ausdruecklich an
+	 * MAXIMAL 2/3 Fensterhoehe fest, bis DT ausdruecklich anders
+	 * entscheidet ("bis dahin gilt 2/3") - das war seit FIX 2 unbemerkt
+	 * nicht mehr der Fall. calc(100vh / 3 * 2) statt 66.67vh - exakt 2/3,
+	 * kein gerundeter Dezimalwert.
+	 */
+	max-height: calc( 100vh / 3 * 2 );
 	background: #fff;
-	border-radius: var( --kb-widget-radius, 8px );
+	/*
+	 * KORREKTUR Auftrag "Nachbesserung..." (07.10.2026) Teil B: Deckel
+	 * 32px - ein extrem grosser/missratener Theme-Radius (gemessen real
+	 * vorgekommen: 9999px bei Twenty Twenty-Five .add_to_cart_button,
+	 * siehe Rueckmeldung Nachtrag 2) liesse die Panel-Ecke sonst bis zur
+	 * Haelfte der kuerzeren Panel-Seite aufrunden und in Kopf-/Fusszeilen-
+	 * Padding hineinlaufen.
+	 */
+	border-radius: min( calc( var( --kb-widget-radius, 8px ) * 1.5 ), 32px );
 	box-shadow: 0 8px 30px rgba( 0, 0, 0, 0.3 );
 	display: flex;
 	flex-direction: column;
@@ -121,18 +135,82 @@
 	display: none;
 }
 
+/*
+ * Kopfzeile (Auftrag "Widget Phase 2" Punkt 1, siehe Mockup): Titel +
+ * Untertitel (KI-Kennzeichnung, V5) LINKS, "Mensch fragen" (bisheriger
+ * Eskalationslink, siehe .kb-escalation unten - NUR hierher verschoben,
+ * Verhalten/href-Logik in chat-widget.js unveraendert) + Schliessen-Button
+ * RECHTS. Vorher nur Titel + Schliessen-Button, keine Untertitel-Zeile,
+ * "Mensch fragen" lag im Fusstext.
+ */
 .kb-panel-header {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: space-between;
-	padding: 12px 16px;
+	gap: 8px;
+	padding: 14px 16px;
 	background: var( --kb-widget-primary, #2c3e50 );
-	color: #fff;
+	color: var( --kb-widget-on-primary, #fff );
 	flex: none;
 }
 
+.kb-panel-header-text {
+	min-width: 0;
+}
+
+/*
+ * AUFTRAG "DT-27" (08.10.2026) Befund 1, Entscheidung DT: war 15px, Mockup
+ * v2 nennt 14px.
+ */
 .kb-panel-title {
 	font-weight: 600;
+	font-size: 14px;
+}
+
+/*
+ * Untertitel (NEU, Auftrag "Widget Phase 2"): staerkt die KI-Kennzeichnung
+ * (V5 "sichtbare KI-Kennzeichnung bleibt") strukturell, zusaetzlich zum
+ * bestehenden Fusstext - siehe chat-widget.php STR_PANEL_SUBTITLE.
+ */
+.kb-panel-subtitle {
+	margin-top: 2px;
+	font-size: 12px;
+	opacity: 0.85;
+}
+
+.kb-panel-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: none;
+}
+
+/*
+ * Eskalationslink (ARCHITECTURE.md Abschnitt 4.9, Punkt 1; TEIL B
+ * "Konfigurierbares Eskalationsziel") - seit Auftrag "Widget Phase 2" im
+ * Kopfbereich statt im Fusstext (siehe .kb-panel-header-actions oben),
+ * jetzt als umrandete Pille auf der Hauptflaeche (--kb-widget-on-primary
+ * fuer Rahmen UND Schrift, da der Hintergrund hier --kb-widget-primary
+ * ist - nicht #fff wie der Rest des Panels).
+ */
+/*
+ * KORREKTUR Auftrag "Nachbesserung..." (07.10.2026) Teil B: "white-space:
+ * nowrap" verhindert heute bereits einen Umbruch auf mehrere Zeilen (ein
+ * laengerer uebersetzter Linktext wird stattdessen schmaler umbrochen
+ * durch das umgebende Flex-Layout nie zweizeilig innerhalb DIESES
+ * Elements) - geprueft, kein Deckel hier noetig, Padding trotzdem auf
+ * 8px/12px angehoben (Faustregel-Mindestwerte aus dem Auftrag, bisher
+ * 5px/10px).
+ */
+.kb-escalation {
+	padding: 8px 12px;
+	border-radius: 999px;
+	border: 1px solid var( --kb-widget-on-primary, #fff );
+	color: var( --kb-widget-on-primary, #fff );
+	font-size: 12px;
+	font-weight: 500;
+	text-decoration: none;
+	white-space: nowrap;
 }
 
 .kb-panel-close {
@@ -143,6 +221,7 @@
 	line-height: 1;
 	cursor: pointer;
 	padding: 0;
+	flex: none;
 }
 
 .kb-consent {
@@ -156,17 +235,22 @@
 	display: none;
 }
 
+/*
+ * KORREKTUR Auftrag "Nachbesserung..." (07.10.2026) Teil A: Link-Text auf
+ * dem weissen Panel-Grund - --kb-widget-text-on-light statt der rohen
+ * Hauptfarbe (siehe .kb-bubble-label oben fuer die Begruendung).
+ */
 .kb-consent a {
-	color: var( --kb-widget-primary, #2c3e50 );
+	color: var( --kb-widget-text-on-light, #2c3e50 );
 }
 
 .kb-consent-accept {
 	margin-top: 10px;
-	padding: 8px 14px;
+	padding: 8px 16px;
 	border: none;
-	border-radius: var( --kb-widget-radius, 8px );
+	border-radius: 999px;
 	background: var( --kb-widget-primary, #2c3e50 );
-	color: #fff;
+	color: var( --kb-widget-on-primary, #fff );
 	cursor: pointer;
 }
 
@@ -186,16 +270,70 @@
 	color: #1a1a1a;
 }
 
+/*
+ * Auftrag "Widget Phase 2" (06.10.2026) - Standard-"sr-only"-Technik:
+ * bleibt im Accessibility-Tree (anders als display:none), aber visuell
+ * unsichtbar. Siehe chat-widget.js renderMessageElement() (STR_YOU_PREFIX
+ * vor Kundennachrichten).
+ */
+.kb-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect( 0, 0, 0, 0 );
+	white-space: nowrap;
+	border: 0;
+}
+
+/*
+ * Sprechblase fuer Kundennachrichten (Auftrag "Widget Phase 2", siehe
+ * Mockup) - vorher reiner rechtsbuendiger Text ohne Flaeche. Volle
+ * Hauptfarbe + abgeleitete Kontrastfarbe, wie die uebrigen Aktions-
+ * Flaechen (.kb-bubble/.kb-send/...). inline-block + margin-left: auto
+ * (statt text-align: right auf dem Block selbst) haelt die Blase auf
+ * ihre tatsaechliche Textbreite begrenzt, nicht auf volle Zeilenbreite.
+ */
 .kb-message-user {
-	color: #444;
+	display: block;
 	text-align: right;
 }
 
 /*
- * Folgeauftrag ("rotierendes Symbol statt 'tippt...'", siehe
- * chat-widget.js appendTypingIndicator()): .kb-typing selbst traegt nur
- * noch das Layout (kein Text mehr) - Kreis + rotierendes Segment sind
- * reines Inline-SVG, keine externe Bibliothek/kein Bild.
+ * KORREKTUR Auftrag "Nachbesserung..." (07.10.2026) Teil B: radius war
+ * ungedeckelt theme-abhaengig (calc(--kb-widget-radius + 6px)) - bei
+ * einem grossen Theme-Radius UND einer mehrzeiligen Kundennachricht lief
+ * derselbe "Pillen waechst mit der Boxhoehe"-Effekt wie bei den Chips
+ * oben auf. Deckel 18px (Schriftgroesse 14px * Zeilenhoehe 1.4 ≈ 19,6px +
+ * 2*8px Padding ≈ 35,6px einzeilige Boxhoehe, halbe Boxhoehe ≈ 17,8px,
+ * aufgerundet) - fuer eine einzeilige Nachricht bleibt die automatische
+ * Halbe-Boxhoehe-Regel unter 18px, voller "Sprechblasen"-Rundung bleibt
+ * erhalten, ab zwei Zeilen greift der Deckel. Padding 8px/12px erfuellt
+ * die Faustregel (0,3*18=5,4px) bereits unveraendert.
+ */
+.kb-message-user-bubble {
+	display: inline-block;
+	max-width: 85%;
+	padding: 8px 12px;
+	border-radius: min( calc( var( --kb-widget-radius, 8px ) + 6px ), 18px );
+	border-bottom-right-radius: 4px;
+	background: var( --kb-widget-primary, #2c3e50 );
+	color: var( --kb-widget-on-primary, #fff );
+	text-align: left;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+/*
+ * AUFTRAG "DT-27" Befund 2, Entscheidung DT (08.10.2026, Option B): die
+ * nach Abschluss stehen bleibende "Denkspur"-Zusammenfassung (.kb-denkspur/
+ * .kb-denkspur-check, Auftrag "Widget Phase 2" Punkt 1) entfiel - zwei
+ * echte Live-Daten-Runden derselben Kundenfrage erzeugten darin denselben
+ * Text zweimal (siehe chat-widget.js finalizeTypingIndicator()). Nur noch
+ * .kb-typing/.kb-typing-status unten (waehrend der Verarbeitung, aktueller
+ * Schritt ERSETZT den vorherigen, komplett entfernt nach Abschluss).
  */
 .kb-typing {
 	display: flex;
@@ -203,8 +341,9 @@
 }
 
 .kb-spinner {
-	width: 20px;
-	height: 20px;
+	width: 18px;
+	height: 18px;
+	flex: none;
 	transform-origin: center;
 	animation: kb-spinner-rotate 0.9s linear infinite;
 }
@@ -215,12 +354,6 @@
 	opacity: 0.2;
 }
 
-/*
- * Farbiges Segment - uebernimmt --kb-widget-primary (siehe
- * frontend/js/chat-widget.js readThemeDesignValues()/init()), damit sich
- * die Ladeanzeige an das jeweilige Shop-Theme anpasst, gleiches Muster wie
- * .kb-bubble/.kb-send/.kb-add-to-cart oben.
- */
 .kb-spinner-arc {
 	stroke: var( --kb-widget-primary, #2c3e50 );
 	stroke-dasharray: 25 75;
@@ -232,29 +365,10 @@
 	}
 }
 
-/*
- * Folgeauftrag ("Server-Sent Events statt fertiger JSON-Antwort", Punkt 4):
- * Statustext NEBEN dem weiterhin rotierenden Spinner (siehe
- * chat-widget.js updateTypingStatus()) - .kb-typing ist bereits flex
- * (siehe oben), das reicht fuer die Nebeneinander-Anordnung. Leer (noch
- * kein "status"-Ereignis empfangen), bis das erste Ereignis eintrifft -
- * nimmt dann natuerlich keinen sichtbaren Platz ein.
- */
 .kb-typing-status {
-	margin-left: 8px;
-	font-size: 0.85em;
-	color: #666;
+	font-size: 1em;
 }
 
-/*
- * Proaktive Begruessung mit Themenvorschlaegen (Folgeauftrag, siehe
- * chat-widget.js appendGreetingLoadingIndicator()) - kleineres, gedaempfteres
- * Gegenstueck zu .kb-typing (dort 20px/volle Deckkraft): hier hat noch keine
- * echte Nutzeraktion stattgefunden, der Ladezustand soll entsprechend
- * unaufdringlicher wirken. Wiederverwendet .kb-spinner/.kb-spinner-track/
- * .kb-spinner-arc UNVERAENDERT (gleiche Animation/Farblogik), nur Groesse/
- * Deckkraft werden hier ueberschrieben.
- */
 .kb-greeting-loading {
 	display: flex;
 	align-items: center;
@@ -269,12 +383,10 @@
 
 /*
  * Vorschlags-"Chips" (Folgeauftrag, siehe chat-widget.js
- * renderGreetingSuggestions()) - bewusst DEUTLICH dezenter/heller als die
- * echten Aktions-Buttons (.kb-send/.kb-add-to-cart/.kb-consent-accept: alle
- * mit voll gefuellter --kb-widget-primary-Flaeche + weisser Schrift): hier
- * nur ein duenner Rahmen + eingefaerbte Schrift in --kb-widget-primary auf
- * weissem Grund, zusaetzlich per opacity gedaempft (volle Deckkraft erst bei
- * :hover) - klar als Vorschlag, nicht als Hauptaktion erkennbar.
+ * renderGreetingSuggestions()) - seit Auftrag "Widget Phase 2" volle
+ * Pillenform (siehe Modul-Docstring oben), sonst unveraendertes "Umriss
+ * statt Flaeche"-Prinzip (dezenter als .kb-send/.kb-add-to-cart/
+ * .kb-consent-accept).
  */
 .kb-greeting-suggestions {
 	display: flex;
@@ -283,32 +395,111 @@
 	margin: 0 0 10px;
 }
 
+/*
+ * KORREKTUR Auftrag "Nachbesserung: Kontrast der Chips, Abstand zu den
+ * runden Ecken..." (07.10.2026):
+ *
+ * Teil A (Kontrast): Rahmen/Text auf diesem WEISSEN Grund verwenden jetzt
+ * --kb-widget-border-on-light/-text-on-light (mindestens 3:1 bzw. 4,5:1
+ * garantiert) statt der rohen, ungeprueften Hauptfarbe - siehe
+ * chat-widget.js readThemeDesignValues(). Das bisherige opacity:0.75 (als
+ * "gedaempft bis Hover") ist dabei ENTFERNT: eine auf GENAU 4,5:1/3:1
+ * abgeleitete Farbe verliert durch eine zusaetzliche Element-Opacity
+ * sofort wieder Kontrast gegen den Seitenhintergrund darunter - das
+ * widerspraeche dem gerade erst erreichten Minimum. Bleibt stattdessen
+ * durchgehend voll sichtbar, :hover unten dient nur noch der
+ * Hintergrundflaeche.
+ *
+ * Teil B (Abstand/Radius): border-radius war fest 999px (Pille), UNABHAENGIG
+ * vom Theme-Radius - der eigentliche Fehler lag NICHT an einem "zu
+ * grossen" Theme-Radius (geprueft: diese Chips lesen --kb-widget-radius
+ * ueberhaupt nicht), sondern daran, dass 999px bei einem MEHRZEILIGEN
+ * Chip (laengerer Vorschlag, umbricht) weiterhin automatisch auf die
+ * HALBE (jetzt groessere) Boxhoehe aufloest - ein echter Pillen-Bogen
+ * ueber zwei/drei Zeilen, der bei schmalem Padding in den Text laeuft.
+ * Jetzt fester Deckel 16px statt 999px: bei einer einzeiligen Box
+ * (Schriftgroesse 13px * Zeilenhoehe 1.3 ≈ 16,9px + 2*8px Padding ≈
+ * 32,9px) loest der Browser dieselbe automatische Halbe-Boxhoehe-Regel
+ * auf ≈16,4px auf (16px > 16,4px greift also noch NICHT, voller
+ * Pilleneindruck bleibt) - bei zwei/drei Zeilen (Boxhoehe > 32px) bleibt
+ * der Bogen dagegen bei fixen 16px stehen, waechst nicht weiter mit.
+ * Padding zusaetzlich von 6px auf 8px vertikal angehoben (Faustregel aus
+ * dem Auftrag: ≥ 0,3 * Radius je Achse UND mindestens 12px horizontal/8px
+ * vertikal - bei 16px Radius waere 0,3*16=4,8px zwar bereits von den
+ * bisherigen 6px/12px gedeckt, die absoluten Mindestwerte selbst
+ * verlangen aber 8px vertikal).
+ */
+/*
+ * KORREKTUR Auftrag "Nachbesserung..." (07.10.2026) Teil C Punkt 6: NUR
+ * eine Notbremse (die eigentliche Laengenbegrenzung passiert serverseitig,
+ * siehe core/tracking/causal_chain.py generate_sample_questions()) -
+ * -webkit-line-clamp:2 kappt visuell NIE mitten im Wort auf einen
+ * abgeschnittenen Satz ohne jede Kennzeichnung, Standard-Browserverhalten
+ * ist eine Ellipse ("…") am Kappungspunkt. Vollstaendiger Text bleibt
+ * ALLER accessible (title-Tooltip, siehe chat-widget.js), geklickt wird
+ * immer der volle String.
+ */
 .kb-greeting-suggestion {
-	padding: 6px 10px;
-	border: 1px solid var( --kb-widget-primary, #2c3e50 );
-	border-radius: var( --kb-widget-radius, 8px );
+	padding: 8px 12px;
+	border: 1px solid var( --kb-widget-border-on-light, #2c3e50 );
+	border-radius: 16px;
 	background: #fff;
-	color: var( --kb-widget-primary, #2c3e50 );
-	opacity: 0.75;
+	color: var( --kb-widget-text-on-light, #2c3e50 );
 	font-size: 13px;
 	line-height: 1.3;
 	text-align: left;
 	cursor: pointer;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
 }
 
 .kb-greeting-suggestion:hover {
-	opacity: 1;
+	background: var( --kb-widget-primary-tint, #eef1f0 );
 }
 
 /*
- * FIX 1 (Folgeauftrag, Markdown korrekt rendern): .kb-message-bot ist seit
- * FIX 1 ein <div>, das die von chat-widget.js markdownToHtml() erzeugten
- * <p>/<ul>/<li>/<strong>-Elemente enthaelt (siehe dort) - ohne diese Regeln
- * wuerden die Browser-Standardabstaende der inneren <p>/<ul> zusaetzlich
- * zum .kb-message-Abstand oben stapeln (sichtbar zu grosser Leerraum).
- * Letztes Kind ohne Abstand nach unten, da .kb-message selbst schon einen
- * Abstand zur naechsten Nachricht traegt.
+ * "Das habe ich verstanden"-Chipbox (Auftrag "Widget Phase 3a" Punkt 3a,
+ * 06.10.2026, Mockup) - reine Anzeige, bewusst NICHT klickbar/kein
+ * Entfernen-Button (Punkt 3b zurueckgestellt): kein cursor:pointer, kein
+ * :hover, keine button/a-Elemente. Gleiche helle Toenung der Hauptfarbe wie
+ * andernorts im Widget (V1 "helle Toenung"), Chips selbst volle Pillenform wie
+ * .kb-greeting-suggestion, aber ausgefuellt statt Umriss (unterscheidet sie
+ * optisch von den klickbaren Vorschlag-Chips).
  */
+.kb-wishes {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 10px;
+	padding: 8px 10px;
+	border-radius: calc( var( --kb-widget-radius, 8px ) + 6px );
+	background: var( --kb-widget-primary-tint, #eef1f0 );
+}
+
+.kb-wishes-label {
+	font-size: 12px;
+	color: #666;
+}
+
+/*
+ * KORREKTUR Auftrag "Nachbesserung..." (07.10.2026): gleiches Prinzip wie
+ * .kb-greeting-suggestion oben - Text-on-light-Ableitung (Teil A) + fester
+ * Radius-Deckel 16px statt 999px, Padding 8px/12px statt 4px/11px (Teil B,
+ * identische Rechnung wie dort, nur 1px kleinere Schrift).
+ */
+.kb-wishes-chip {
+	padding: 8px 12px;
+	border-radius: 16px;
+	background: #fff;
+	color: var( --kb-widget-text-on-light, #2c3e50 );
+	font-size: 12px;
+	line-height: 1.3;
+}
+
 .kb-message-bot p,
 .kb-message-bot ul {
 	margin: 0 0 6px;
@@ -323,20 +514,30 @@
 	padding-left: 18px;
 }
 
+/*
+ * Produktkarte (Auftrag "Widget Phase 2" Punkt 5: "Produktkarten
+ * gleichwertig darstellen, kein Rang-Feld, Reihenfolge ist kein belegter
+ * Rang, nichts vortaeuschen") - BEWUSST EIN einziger Kartenstil fuer JEDE
+ * Empfehlung, KEINE zweite, groesser gestaltete "Meine Empfehlung"-Karte
+ * wie im Mockup (das Mockup zeigt dort eine optische Rangfolge, fuer die
+ * es in den tatsaechlichen Antwortdaten - core/tracking/agent.py
+ * _build_empfehlungen_liste() - kein Rang-/Score-Feld gibt, nur eine
+ * Reihenfolge ohne belegte Bedeutung) - siehe Rueckmeldung.
+ */
+/*
+ * KORREKTUR Auftrag "Nachbesserung..." (07.10.2026) Teil B: gleicher
+ * Deckel-Grund wie .kb-panel oben (ein extremer Theme-Radius wie real
+ * gemessen 9999px wuerde sonst bis zur halben Kartenhoehe aufrunden und
+ * bei duennem 12px-Padding in Bild/Text in der Ecke hineinlaufen).
+ */
 .kb-product-card {
 	margin: 0 0 10px;
-	padding: 10px 12px;
+	padding: 12px;
 	border: 1px solid #e2e2e2;
-	border-radius: var( --kb-widget-radius, 8px );
+	border-radius: min( var( --kb-widget-radius, 8px ), 24px );
+	background: #fff;
 }
 
-/*
- * FIX 3 (Folgeauftrag, Thumbnail-Layout): klassisches Karten-Layout -
- * Bild links, Name/Preis/Begruendung (.kb-product-info) rechts daneben in
- * einer flex-row (chat-widget.js renderProductCard() baut .kb-product-main
- * als gemeinsamen Container fuer beide). "In den Warenkorb" bleibt
- * AUSSERHALB von .kb-product-main, volle Kartenbreite darunter.
- */
 .kb-product-main {
 	display: flex;
 	align-items: flex-start;
@@ -349,33 +550,24 @@
 	min-width: 0;
 }
 
-/*
- * Thumbnail (Folgeauftrag, TEIL B; Layout seit FIX 3 siehe .kb-product-main
- * oben) - feste Groesse, object-fit: cover verhindert Verzerrung
- * unabhaengig vom Originalseitenverhaeltnis. Fehlt product.image_url,
- * wird dieses Element gar nicht erst erzeugt - kein kaputtes Bild-Icon.
- */
 .kb-product-image {
 	flex: none;
 	display: block;
 	width: 64px;
 	height: 64px;
-	border-radius: var( --kb-widget-radius, 8px );
+	border-radius: min( var( --kb-widget-radius, 8px ), 24px );
 	object-fit: cover;
 }
 
 /*
- * Folgeauftrag "Produkttitel als Link auf die Artikeldetailseite": .kb-
- * product-name ist jetzt ein <a> statt eines reinen <p> (siehe chat-
- * widget.js renderProductCard()) - color: inherit/text-decoration: none
- * halten die Optik gegenueber vorher unveraendert (kein Standard-Blau/
- * keine Unterstreichung), :hover blendet eine Unterstreichung ein als
- * dezenten Hinweis, dass der Titel klickbar ist.
+ * AUFTRAG "DT-27" (08.10.2026) Befund 1, Entscheidung DT (Variante a - NUR
+ * tatsaechliche Abweichungen zum Mockup v2 beheben, keine allgemeine
+ * Vergroesserung): war 14px, Mockup v2 nennt 15px.
  */
 .kb-product-name {
 	display: inline-block;
 	margin: 0 0 4px;
-	font-size: 14px;
+	font-size: 15px;
 	font-weight: 600;
 	color: inherit;
 	text-decoration: none;
@@ -385,10 +577,28 @@
 	text-decoration: underline;
 }
 
+/*
+ * AUFTRAG "DT-27" Befund 1: war 13px, Mockup v2 nennt 17px fett - font-weight
+ * stand hier bereits auf 600 (halbfett), unveraendert gelassen (DT-27-
+ * Rueckmeldung nennt nur die Groesse als gemessene Abweichung).
+ */
 .kb-product-price {
 	margin: 0 0 4px;
-	font-size: 13px;
-	color: #444;
+	font-size: 17px;
+	font-weight: 600;
+	color: #1a1a1a;
+}
+
+/*
+ * Auftrag "Widget Phase 3a" Punkt 1 (06.10.2026) - JEDE gerenderte Karte ist
+ * zum Abrufzeitpunkt tatsaechlich lagernd (siehe chat-widget.js
+ * renderProductCard()), deshalb bewusst dezent statt wie eine Warnung/ein
+ * Badge gestaltet.
+ */
+.kb-product-availability {
+	margin: 0 0 4px;
+	font-size: 12px;
+	color: #3a7d44;
 }
 
 .kb-product-reasoning {
@@ -399,13 +609,14 @@
 
 .kb-add-to-cart {
 	width: 100%;
-	padding: 8px 14px;
+	padding: 9px 14px;
 	border: none;
-	border-radius: var( --kb-widget-radius, 8px );
+	border-radius: 999px;
 	background: var( --kb-widget-primary, #2c3e50 );
-	color: #fff;
+	color: var( --kb-widget-on-primary, #fff );
 	cursor: pointer;
 	font-size: 13px;
+	font-weight: 500;
 }
 
 .kb-add-to-cart:disabled {
@@ -413,15 +624,6 @@
 	cursor: default;
 }
 
-/*
- * Folgeauftrag "Varianten-Attribut-Klassifizierung als Onboarding-Schritt"
- * (TEIL D): renderProductCard() setzt bei einem variablen Vaterprodukt ohne
- * aufgeloeste Variante einen <a>-Link statt eines <button> ein, teilt sich
- * aber die Klasse .kb-add-to-cart oben fuer Farbe/Radius/Groesse - <a> ist
- * anders als <button> standardmaessig ein Inline-Element, box-sizing/
- * display/text-align/text-decoration muessen deshalb hier ergaenzt werden,
- * damit width:100%/padding aus .kb-add-to-cart genauso wirken wie beim Button.
- */
 .kb-product-details-link {
 	display: block;
 	box-sizing: border-box;
@@ -430,31 +632,38 @@
 }
 
 /*
- * KVP Mechanismus 2 "Kunden-Feedback im Chat-Widget" (Folgeauftrag, siehe
- * frontend/js/chat-widget.js renderFeedbackPrompt()) - bewusst DEZENT
- * gehalten (kleine, gedaempfte Symbole, kein auffaelliger Rahmen/
- * Hintergrund), siehe Auftrag: "NICHT als aufdringlicher Dialog".
+ * KVP Mechanismus 2 "Kunden-Feedback im Chat-Widget" - seit Auftrag
+ * "Widget Phase 2" als kleine umrandete Kreis-Buttons (siehe Mockup)
+ * statt reiner, nur per opacity gedaempfter Emoji-Zeichen. Emoji-Inhalt
+ * selbst (STR_THUMBS_UP_LABEL/STR_THUMBS_DOWN_LABEL-begleitete Zeichen in
+ * chat-widget.js) bleibt unveraendert - nur der Button-RAHMEN ist neu,
+ * keine neue Bild-/Icon-Ressource (V4).
  */
 .kb-feedback {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	margin: -4px 0 10px;
+	margin: -2px 0 10px;
 }
 
 .kb-feedback-button {
-	background: none;
-	border: none;
-	padding: 2px 4px;
-	font-size: 15px;
+	width: 28px;
+	height: 28px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #fff;
+	border: 1px solid #ccc;
+	border-radius: 999px;
+	font-size: 13px;
 	line-height: 1;
 	cursor: pointer;
-	opacity: 0.55;
-	border-radius: var( --kb-widget-radius, 8px );
+	opacity: 0.7;
 }
 
 .kb-feedback-button:hover {
 	opacity: 1;
+	border-color: var( --kb-widget-border-on-light, #2c3e50 );
 }
 
 .kb-feedback-thanks {
@@ -466,12 +675,6 @@
 
 .kb-input-row {
 	display: flex;
-	/*
-	 * TEIL C (Folgeauftrag "Eingabefeld vergroessern"): flex-end statt des
-	 * Flex-Defaults "stretch" - .kb-input ist jetzt ein mehrzeiliges
-	 * <textarea> (3 Zeilen), .kb-send soll dabei unten buendig sitzen statt
-	 * auf dieselbe Hoehe gestreckt zu werden.
-	 */
 	align-items: flex-end;
 	gap: 8px;
 	padding: 12px 16px;
@@ -479,43 +682,53 @@
 	flex: none;
 }
 
+/*
+ * KORREKTUR Auftrag "Nachbesserung..." (07.10.2026) Teil B: .kb-input ist
+ * ein <textarea> mit 3 sichtbaren Zeilen (Folgeauftrag TEIL C) - war
+ * trotzdem fest auf 999px (Pille), die automatische Halbe-Boxhoehe-Regel
+ * loeste das bei der tatsaechlichen 3-Zeilen-Hoehe (≈79px) auf ca. 39,5px
+ * Eckradius auf, deutlich mehr als das 10px/14px-Padding vertraegt -
+ * jetzt fester Deckel 20px (Schriftgroesse 14px * Zeilenhoehe 1.4 ≈
+ * 19,6px + 2*10px vertikales Padding ≈ 39,6px einzeilige Boxhoehe, halbe
+ * Boxhoehe ≈ 19,8px aufgerundet).
+ */
 .kb-input {
 	flex: 1 1 auto;
 	min-width: 0;
-	padding: 8px 10px;
+	padding: 10px 14px;
 	border: 1px solid #ccc;
-	border-radius: var( --kb-widget-radius, 8px );
-	/*
-	 * FIX 4 (4. Folgeauftrag): bewusst NICHT `font: inherit` - das wuerde
-	 * ungefiltert die vom Theme abgeleitete --kb-widget-font uebernehmen
-	 * (siehe frontend/js/chat-widget.js, readThemeDesignValues() liest
-	 * document.body's Font 1:1 durch). Ueberschriften-/Logo-Schriften
-	 * mancher Themes sind fuer ein Eingabefeld ungeeignet (auffaellig
-	 * gross/dekorativ) - der Nachrichtenverlauf (.kb-message) hat bereits
-	 * eine eigene, feste font-size (14px) und bleibt unveraendert, das
-	 * Eingabefeld bekommt hier zusaetzlich eine eigene, IMMER lesbare
-	 * Standardschrift, unabhaengig vom Theme.
-	 */
+	border-radius: 20px;
 	font-family: system-ui, sans-serif;
 	font-size: 14px;
-	/*
-	 * TEIL C: .kb-input ist jetzt ein <textarea> (rows=3, siehe
-	 * chat-widget.js) - resize:none haelt die Panel-Breite/-Hoehe
-	 * konsistent mit dem Rest des fest dimensionierten Layouts, kein vom
-	 * Kunden ziehbarer Rand.
-	 */
 	resize: none;
 	line-height: 1.4;
 }
 
+/*
+ * Senden-Button (Auftrag "Widget Phase 2", siehe Mockup) - rund statt
+ * Textbutton, Pfeil-Icon statt STR_SEND_BUTTON-Text (der Text bleibt als
+ * aria-label erhalten, siehe chat-widget.js - weiterhin fuer Screenreader
+ * verfuegbar, nicht entfernt, nur visuell durch das Icon ersetzt).
+ */
 .kb-send {
 	flex: none;
-	padding: 8px 14px;
+	width: 38px;
+	height: 38px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
 	border: none;
-	border-radius: var( --kb-widget-radius, 8px );
+	border-radius: 50%;
 	background: var( --kb-widget-primary, #2c3e50 );
-	color: #fff;
+	color: var( --kb-widget-on-primary, #fff );
 	cursor: pointer;
+}
+
+.kb-send svg {
+	width: 18px;
+	height: 18px;
+	fill: currentColor;
 }
 
 .kb-input:disabled,
@@ -524,16 +737,32 @@
 	cursor: not-allowed;
 }
 
+/*
+ * AUFTRAG "DT-27" (08.10.2026) Befund 1, Entscheidung DT: war 12px, Mockup
+ * v2 nennt 11px.
+ */
 .kb-footer {
 	padding: 8px 16px;
 	border-top: 1px solid #e2e2e2;
-	font-size: 12px;
+	font-size: 11px;
 	text-align: center;
 	flex: none;
 }
 
-.kb-escalation {
-	color: var( --kb-widget-primary, #2c3e50 );
+/*
+ * Mobiler Griff (Auftrag "Widget Phase 2" Punkt 7, "Mobil: Blatt vom
+ * unteren Rand" - V3 "Mobil optional Griffleiste") - rein dekorativ
+ * (aria-hidden, siehe chat-widget.js), nur unterhalb von 420px sichtbar
+ * (siehe @media-Block unten).
+ */
+.kb-panel-grip {
+	display: none;
+	flex: none;
+	width: 36px;
+	height: 4px;
+	margin: 8px auto 0;
+	border-radius: 999px;
+	background: #d8d8d8;
 }
 
 @media ( max-width: 420px ) {
@@ -543,6 +772,19 @@
 		bottom: calc( 84px + var( --kb-widget-bottom-offset, 0px ) );
 		width: auto;
 		max-width: none;
+		/*
+		 * Blatt vom unteren Rand (Auftrag Punkt 7): nur die OBEREN Ecken
+		 * gerundet, die unteren Ecken sitzen flaechenbuendig am Bildschirm-
+		 * rand - 2/3-Hoehenobergrenze (max-height: calc(100vh / 3 * 2),
+		 * siehe oben) bleibt unveraendert bestehen, siehe Rueckmeldung fuer
+		 * die tatsaechliche gemessene Hoehe.
+		 */
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+
+	.kb-panel-grip {
+		display: block;
 	}
 
 	.kb-bubble-row {

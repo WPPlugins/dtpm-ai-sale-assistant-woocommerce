@@ -178,6 +178,32 @@ function ki_berater_enqueue_chat_widget() {
 			// Ersatz fuer die eigentliche, aus der tatsaechlichen
 			// Kundennachricht erkannte Sprache - siehe dortige Begruendung.
 			'seitenSprache'            => get_locale(),
+			// Auftrag "Widget Phase 1" Teil A Punkt 3 (06.10.2026, V2 "Zahlen
+			// und Preise nach Shop-/WooCommerce-Einstellung, nicht nach
+			// Widget-Sprache"): chat-widget.js haengte Preise bisher IMMER mit
+			// hartem " €" an (toFixed(2) + ' €') - falsch sowohl fuer eine
+			// andere Shop-Waehrung (z. B. USD) als auch fuer eine andere
+			// Symbolposition/Dezimaltrennzeichen. Jetzt reicht WooCommerce's
+			// EIGENE, bereits konfigurierte Formatierung durch (dieselben vier
+			// Werte, aus denen wc_price() selbst sein Ergebnis baut) -
+			// function_exists()-Checks defensiv, falls WooCommerce ausnahmsweise
+			// nicht aktiv ist (ki_berater_chat_widget_is_active() gated bereits
+			// auf einen verbundenen Tenant, nicht explizit auf WooCommerce
+			// selbst).
+			'currencySymbol'           => function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol() : '€',
+			'currencyPosition'         => get_option( 'woocommerce_currency_pos', 'right_space' ),
+			'currencyDecimalSeparator' => function_exists( 'wc_get_price_decimal_separator' ) ? wc_get_price_decimal_separator() : ',',
+			'currencyThousandSeparator' => function_exists( 'wc_get_price_thousand_separator' ) ? wc_get_price_thousand_separator() : '.',
+			'currencyDecimals'         => function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2,
+			// Auftrag "Widget Phase 1" Teil A Punkt 2 (06.10.2026, V6 a): der
+			// Einwilligungshinweis-Link zeigte bisher auf den hartcodierten,
+			// deutschen Slug '/datenschutzerklaerung/' - jetzt die tatsaechlich
+			// in Einstellungen > Datenschutz hinterlegte Seite. Leerer String,
+			// wenn keine gesetzt ist (get_privacy_policy_url() liefert dann
+			// selbst '') - chat-widget.js blendet den Link in diesem Fall aus,
+			// KEIN Rueckfall auf den alten festen Slug (der koennte auf einer
+			// anderen Website ins Leere laufen).
+			'privacyPolicyUrl'         => function_exists( 'get_privacy_policy_url' ) ? get_privacy_policy_url() : '',
 			// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache"
 			// TEIL B: ALLE sichtbaren Text-Literale aus frontend/js/chat-widget.js
 			// extrahiert - JS selbst kann WordPress-Uebersetzungsfunktionen
@@ -188,15 +214,26 @@ function ki_berater_enqueue_chat_widget() {
 			// Fallbacks fuer den unwahrscheinlichen Fall eines leeren/fehlenden
 			// Objekts), keine eigenen Text-Literale mehr.
 			//
-			// BEWUSST AUSGENOMMEN: DEFAULT_WIDGET_TITEL ('Beratung starten')
-			// bleibt unveraendert deutsch - das ist keine reine Anzeige-
-			// Konvenienz, sondern muss exakt den echten Datenbank-Default
-			// (tenants.chat_widget_titel, db/schema.sql) widerspiegeln. Ob
-			// dieser Standardwert kuenftig je Website-Sprache unterschiedlich
-			// sein soll oder ein bewusst freier, vom Haendler editierbarer
-			// Vorschlag bleibt, ist eine eigene, noch offene Entscheidung
-			// (siehe Chatverlauf) - hier NICHT vorweggenommen.
+			// KORREKTUR Auftrag "Widget Phase 1" Teil A Punkt 1 (06.10.2026):
+			// die vorherige Ausnahme oben (DEFAULT_WIDGET_TITEL bleibt
+			// hartcodiert deutsch, um exakt den Datenbank-Default zu
+			// spiegeln) entfaellt - der JS-Anfangsstandard ist jetzt
+			// 'defaultWidgetTitle' unten (uebersetzbarer englischer
+			// Quelltext).
+			//
+			// KORREKTUR Auftrag "Widget Phase 1 Teil 1" (06.10.2026, Dirks
+			// Entscheidung 19:40): der vorherige Wortlaut "Start consultation"
+			// wird durch "Start assistant" ersetzt. Der Datenbank-Default
+			// selbst (tenants.chat_widget_titel) liefert seit der zugehoerigen
+			// Migration NULL statt eines hartcodierten Strings, wenn der
+			// Haendler nichts gesetzt hat (admin/tenant_registration.py) -
+			// dieser Wert HIER greift dadurch jetzt tatsaechlich auf JEDEM
+			// Shop ohne eigenen Titel, nicht mehr nur ganz kurz beim ersten
+			// Rendern. Bestehende Zeilen mit dem ALTEN deutschen Wert bleiben
+			// unveraendert (keine Datenmigration in diesem Auftrag, siehe
+			// Rueckmeldung).
 			'strings'                   => array(
+				'defaultWidgetTitle'        => __( 'Start assistant', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'agentRequestFailed'        => __( 'Advisor request failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'streamEndedWithoutFinish'  => __( 'The response stream ended without a completion event.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'feedbackSendFailed'        => __( 'Feedback could not be sent (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -237,6 +274,37 @@ function ki_berater_enqueue_chat_widget() {
 				'feedbackThanks'            => __( 'Thanks for your feedback!', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'tooManyLiveDataRequests'   => __( 'Too many consecutive live-data requests.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'genericErrorRetry'         => __( 'Something went wrong - please try again.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// Auftrag "Widget Phase 2" (06.10.2026, V5 "sichtbare KI-
+				// Kennzeichnung bleibt") - NEU: Untertitel im Kopfbereich +
+				// Fusstext, beide verstaerken die KI-Kennzeichnung strukturell
+				// (zusaetzlich zum bestehenden Einwilligungshinweis), siehe
+				// Mockup.
+				'panelSubtitle'             => __( 'AI assistant for this catalog', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'footerAiDisclosure'        => __( 'Responses are generated by an AI.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// Auftrag "Widget Phase 3a" Punkt 1 (06.10.2026): Aussage zum
+				// LAGERSTATUS zum Zeitpunkt des Abrufs - KEINE Lieferzeitangabe
+				// (siehe frontend/js/chat-widget.js renderProductCard()).
+				/* translators: Shown on a recommended product card. States stock
+				status only, not delivery time. */
+				'inStock'                   => __( 'In stock', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// Punkt 2: echte produkte_suchen-Trefferzahl in der Denkspur -
+				// zwei getrennte Formen (Mehrzahlregeln EN/DE sind hier
+				// identisch: 1 -> Singular, sonst Plural, auch fuer 0), die
+				// Auswahl passiert in JS (formatSearchHitsLabel()), nicht hier -
+				// _n() kann zur Renderzeit dieser Seite die spaetere Laufzeit-
+				// Zahl noch nicht kennen.
+				'searchHitsOne'             => __( '1 match checked', 'dtpm-ai-sale-assistant-woocommerce' ),
+				/* translators: %d: number of product candidates checked during the search (0 or more than 1). */
+				'searchHitsOther'           => __( '%d matches checked', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// Punkt 3a: "Das habe ich verstanden"-Chipbox, reine Anzeige
+				// (kein Entfernen, Punkt 3b zurueckgestellt).
+				'wishesBoxLabel'            => __( 'What I understood:', 'dtpm-ai-sale-assistant-woocommerce' ),
+				/* translators: %s: a formatted price, e.g. "40.00 €" - shown as "up to 40.00 €". */
+				'priceUpTo'                 => __( 'up to %s', 'dtpm-ai-sale-assistant-woocommerce' ),
+				/* translators: %s: a formatted price, e.g. "15.00 €" - shown as "from 15.00 €". */
+				'priceFrom'                 => __( 'from %s', 'dtpm-ai-sale-assistant-woocommerce' ),
+				/* translators: 1: lower formatted price, e.g. "15.00 €". 2: upper formatted price, e.g. "40.00 €" - shown as "15.00 €–40.00 €". */
+				'priceBetween'              => __( '%1$s–%2$s', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
 	);

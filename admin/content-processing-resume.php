@@ -287,9 +287,18 @@ function ki_berater_resume_content_processing_for_subcategory( $subcategory_id, 
 			),
 			'body'    => wp_json_encode(
 				array(
-					'subcategory_id' => $subcategory_id,
-					'tenant_id'      => $tenant_id,
-					'products'       => array_values( $remaining ),
+					'subcategory_id'         => $subcategory_id,
+					'tenant_id'              => $tenant_id,
+					'products'               => array_values( $remaining ),
+					// AUFTRAG "DT-28" (08.10.2026): $remaining ist NUR die noch
+					// fehlenden Produkte, NICHT der vollstaendige Katalog -
+					// explizit false, auch wenn das bereits der serverseitige
+					// Default ist (admin/content.py, ContentProcessSubcategoryRequest).
+					// Explizit statt implizit, damit eine spaetere Aenderung des
+					// Defaults diesen Aufruf nicht versehentlich wieder
+					// gefaehrdet (echter Vorfall, siehe js/content.js
+					// handleProcessRemainingButtonClick()).
+					'vollstaendiger_katalog' => false,
 				)
 			),
 			// Wie die uebrigen process-subcategory-/availability-Aufrufe in

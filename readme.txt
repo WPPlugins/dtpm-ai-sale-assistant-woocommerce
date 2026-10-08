@@ -7,7 +7,7 @@ Requires PHP: 8.2
 WC requires at least: 8.0
 WC tested up to: 11.1
 Requires Plugins: woocommerce
-Stable tag: 1.0.13
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,7 +46,7 @@ This plugin relies on our own hosted backend service ("DT-PM AI Sale Assistant s
 
 4. **Only after you have started processing your product catalog for a subcategory yourself (the Product Coverage step) and that run appears to have stopped partway through:** the plugin automatically checks once an hour whether previously started catalog processing is still incomplete and, if so, resumes it by resending the full data (name, attributes, price, date last modified) for the still-missing products only - the same data already sent when you click "Process remaining products" or "Update changed products" yourself. This never starts processing for a subcategory you have not already begun yourself.
 
-5. **Every time one of your shoppers uses the chat widget:** their typed messages (and, where relevant, the product page they are viewing) are sent to our service in order to generate a reply. Our service forwards that message to a third-party AI provider - by default Anthropic (Claude); if your store uses its own AI provider key (BYOK, available on paid plans), your configured provider (Anthropic or Mistral AI) is used instead, under your own account with that provider. Separately, finding matching products for that reply uses Mistral AI's embedding service on our account, regardless of your BYOK setting. This only happens while a shopper is actively using the chat widget on your site - no shopper data is sent at any other time.
+5. **Every time one of your shoppers uses the chat widget:** their typed messages (and, where relevant, the product page they are viewing and your store's configured language) are sent to our service in order to generate a reply. Our service forwards that message to a third-party AI provider - by default Anthropic (Claude); if your store uses its own AI provider key (BYOK, available on paid plans), your configured provider (Anthropic or Mistral AI) is used instead, under your own account with that provider. Separately, finding matching products for that reply uses Mistral AI's embedding service on our account, regardless of your BYOK setting. This only happens while a shopper is actively using the chat widget on your site - no shopper data is sent at any other time.
 
 By using this plugin you agree to our [Terms of Service](https://dt-pm.eu/en/agb/).
 
@@ -92,6 +92,24 @@ Use the support contact configured in the plugin's settings page (email or a lin
 8. A conversation in the chat widget: the assistant asks about budget and taste, then recommends matching products with an add-to-cart button.
 
 == Changelog ==
+
+= 1.1.1 =
+* Fixed: an automatic catch-up run for a handful of still-missing products (the hourly background check, or clicking "Process remaining" right after a few products failed to process) could wipe out the rest of an already-processed subcategory's recommendations - the run now only clears out genuinely removed products when it actually has the complete, current product list, not a partial one.
+* Fixed: the product name, price, panel title and footer text in the chat widget now match the intended design sizes (price in particular was noticeably too small).
+* Changed: the short "thinking trace" line during a search now shows only the current step and disappears once the answer arrives, instead of staying visible afterwards as a summary.
+* Fixed: a rare layout glitch where the widget's header could scroll out of view, leaving empty space at the bottom of the panel.
+* Fixed: several backoffice screens (status/plan, settings, catalog diagnosis, product coverage, causal chains) had untranslated text in the bundled German translations; also made the informal/formal address consistent throughout (previously mixed within the same file) and corrected a few translation errors and missing umlauts. Austrian and Swiss German now match the informal German translation.
+
+= 1.1.0 =
+* Added: the chat widget's look now matches the current design, with a readable color contrast guaranteed against the shop's own theme and corner rounding that no longer overlaps longer, wrapped text.
+* Added: a recommended product card now states "In stock"; the assistant's short progress line names the real number of matching products found and shows which of the customer's own stated preferences it picked up on.
+* Added: the widget now picks up the shop's color/corner-radius/font from more sources (a real button, the theme's own design settings, or a generic page element) instead of only the product page's "Add to cart" button, so it matches the theme consistently on every page, not just product pages.
+* Changed: the widget's default title is now the English "Start assistant" instead of a hardcoded German phrase, shown in the merchant's own configured language if they haven't set a custom title.
+* Fixed: proactively suggested starter questions are now kept short enough to read as one concrete question and fit on at most two lines, instead of a long message with backstory.
+
+= 1.0.14 =
+* Changed: screenshot 8 now shows an actual conversation in the chat widget (budget/taste question, matching product recommendation with an "Add to cart" button) instead of just the closed chat button.
+* Changed: noted in "External services" that the store's configured language is sent along with each shopper's chat message (added with the language-matching improvement in 1.0.9, not previously listed here).
 
 = 1.0.13 =
 * Fixed: the "Screenshots" section in this readme listed only three outdated captions that no longer matched the screenshots actually on the plugin's listing - replaced with eight captions matching the current screenshots in order.

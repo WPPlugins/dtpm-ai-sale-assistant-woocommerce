@@ -508,6 +508,16 @@
 	/**
 	 * Folgeauftrag "Zugriffsschutz-Luecke ... uebertragen": tenant_id im
 	 * Body + X-Tenant-Secret-Header ergaenzt.
+	 *
+	 * Bugfix "Modellnamen-Anomalie" Punkt 4 (05.10.2026): bei einem
+	 * KI-Dienst-Ausfall liefert admin/variation_attributes.py jetzt
+	 * HTTPException(502, detail="...") statt eines unbehandelten 500 (siehe
+	 * dort) - gleiches Auslesemuster wie settings.js analyzeTonality() fuer
+	 * POST /tonality/analyze: response.json() wird versucht, body.detail
+	 * bei Erfolg ANSTELLE der generischen STR_ANALYSIS_START_FAILED-Meldung
+	 * geworfen. Der .catch() faengt den Fall ab, dass response.json()
+	 * selbst fehlschlaegt (z. B. bei einem nicht-JSON-Fehlerkoerper), dann
+	 * bleibt es bei der alten, generischen Meldung.
 	 */
 	function analyzeVariationAttributes( subcategoryId, attributeSamples ) {
 		return fetch( apiUrl + '/variation-attributes/analyze', {
@@ -523,7 +533,15 @@
 			} ),
 		} ).then( function ( response ) {
 			if ( ! response.ok ) {
-				throw new Error( STR_ANALYSIS_START_FAILED + response.status + ').' );
+				return response
+					.json()
+					.catch( function () {
+						return null;
+					} )
+					.then( function ( body ) {
+						var detail = body && body.detail;
+						throw new Error( detail || STR_ANALYSIS_START_FAILED + response.status + ').' );
+					} );
 			}
 			return response.json();
 		} );
@@ -596,15 +614,29 @@
 	 * Fertigstellung zu warten (siehe admin/content.py,
 	 * POST /process-subcategory). Die eigentliche Paeckchen-Verarbeitung
 	 * laeuft danach serverseitig unabhaengig von dieser Seite weiter.
+	 *
+	 * AUFTRAG "DT-28" (08.10.2026): vollstaendigerKatalog MUSS exakt angeben,
+	 * ob products der VOLLSTAENDIGE aktuelle Katalog dieser Subkategorie ist
+	 * (true, "Alle neu verarbeiten"/"Force") oder nur eine Teilliste (false,
+	 * "Verbleibende verarbeiten") - process_all_products() bereinigt sonst
+	 * faelschlich alles, was NICHT in products steht, als vermeintlich
+	 * verwaist (siehe admin/content.py, ContentProcessSubcategoryRequest.
+	 * vollstaendiger_katalog - echter Produktions-Beinahvorfall DT-28, von
+	 * dessen eigener Sicherheitsschwelle aufgehalten).
 	 */
-	function processSubcategory( subcategoryId, tenantIdValue, products ) {
+	function processSubcategory( subcategoryId, tenantIdValue, products, vollstaendigerKatalog ) {
 		return fetch( apiUrl + '/content/process-subcategory', {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
 				'X-Tenant-Secret': apiSecret,
 			},
-			body: JSON.stringify( { subcategory_id: subcategoryId, tenant_id: tenantIdValue, products: products } ),
+			body: JSON.stringify( {
+				subcategory_id: subcategoryId,
+				tenant_id: tenantIdValue,
+				products: products,
+				vollstaendiger_katalog: vollstaendigerKatalog,
+			} ),
 		} ).then( function ( response ) {
 			if ( ! response.ok ) {
 				throw new Error( STR_PROCESSING_START_FAILED + response.status + ').' );
@@ -1535,9 +1567,11 @@
 	 * geklickte Button (bekommt den Ladetext), otherButtons (Array) werden
 	 * waehrenddessen nur deaktiviert (siehe setButtonDisabled()) -
 	 * verhindert einen zweiten, parallel gestarteten Verarbeitungsversuch
-	 * ueber einen der jeweils anderen Buttons.
+	 * ueber einen der jeweils anderen Buttons. vollstaendigerKatalog siehe
+	 * processSubcategory() - von jedem der drei Aufrufer unten explizit
+	 * gesetzt, kein Default hier (AUFTRAG "DT-28").
 	 */
-	function startProcessing( products, activeButton, otherButtons ) {
+	function startProcessing( products, activeButton, otherButtons, vollstaendigerKatalog ) {
 		isProcessing = true;
 		setButtonLoading( activeButton, true, STR_PROCESSING );
 		otherButtons.forEach( function ( button ) {
@@ -1545,7 +1579,7 @@
 		} );
 		renderProgress();
 
-		processSubcategory( selectedSubcategoryId, tenantId, products )
+		processSubcategory( selectedSubcategoryId, tenantId, products, vollstaendigerKatalog )
 			.then( function () {
 				showStatusMessage(
 					STR_PROCESSING_CONTINUES_IN_BACKGROUND,
@@ -1578,7 +1612,9 @@
 		var processRemainingButton = document.getElementById( 'ki-berater-content-process-remaining-button' );
 		var reprocessAllButton = document.getElementById( 'ki-berater-content-reprocess-all-button' );
 		var forceReprocessAllButton = document.getElementById( 'ki-berater-content-force-reprocess-all-button' );
-		startProcessing( remaining, processRemainingButton, [ reprocessAllButton, forceReprocessAllButton ] );
+		// remaining ist NUR die noch nicht verarbeiteten Produkte, NICHT der
+		// vollstaendige Katalog (AUFTRAG "DT-28").
+		startProcessing( remaining, processRemainingButton, [ reprocessAllButton, forceReprocessAllButton ], false );
 	}
 
 	/**
@@ -1597,7 +1633,8 @@
 		var processRemainingButton = document.getElementById( 'ki-berater-content-process-remaining-button' );
 		var reprocessAllButton = document.getElementById( 'ki-berater-content-reprocess-all-button' );
 		var forceReprocessAllButton = document.getElementById( 'ki-berater-content-force-reprocess-all-button' );
-		startProcessing( currentAllProducts, reprocessAllButton, [ processRemainingButton, forceReprocessAllButton ] );
+		// currentAllProducts ist der VOLLSTAENDIGE Katalog (AUFTRAG "DT-28").
+		startProcessing( currentAllProducts, reprocessAllButton, [ processRemainingButton, forceReprocessAllButton ], true );
 	}
 
 	/**
@@ -1624,10 +1661,11 @@
 		resetContent( selectedSubcategoryId )
 			.then( function () {
 				processedSkuLookup = {};
+				// currentAllProducts ist der VOLLSTAENDIGE Katalog (AUFTRAG "DT-28").
 				startProcessing( currentAllProducts, forceReprocessAllButton, [
 					processRemainingButton,
 					reprocessAllButton,
-				] );
+				], true );
 			} )
 			.catch( function ( error ) {
 				showStatusMessage( STR_RESET_FAILED_PREFIX + error.message, 'error', false );
