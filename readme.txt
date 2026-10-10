@@ -7,7 +7,7 @@ Requires PHP: 8.2
 WC requires at least: 8.0
 WC tested up to: 11.1
 Requires Plugins: woocommerce
-Stable tag: 1.1.1
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,12 @@ Use the support contact configured in the plugin's settings page (email or a lin
 8. A conversation in the chat widget: the assistant asks about budget and taste, then recommends matching products with an add-to-cart button.
 
 == Changelog ==
+
+= 1.1.3 =
+* Fixed: after confirming a Category Analysis, the Causal Chains tab (and, after confirming a Causal Chain, the Product Coverage tab) still said "not done yet" for it until the page was reloaded - switching tabs without reloading now refreshes that status correctly.
+
+= 1.1.2 =
+* Fixed: the hourly catch-up check for incomplete product processing could report the wrong price/SKU for a product with multiple customer-relevant option combinations (e.g. several colors), using the overall product's own (often blank) price/SKU instead of the matching option's - the manual "Process remaining" button already handled this correctly; the hourly check now uses the same logic.
 
 = 1.1.1 =
 * Fixed: an automatic catch-up run for a handful of still-missing products (the hourly background check, or clicking "Process remaining" right after a few products failed to process) could wipe out the rest of an already-processed subcategory's recommendations - the run now only clears out genuinely removed products when it actually has the complete, current product list, not a partial one.

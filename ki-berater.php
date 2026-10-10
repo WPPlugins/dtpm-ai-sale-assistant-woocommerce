@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DT-PM AI Sale Assistant for WooCommerce
  * Description: Thin wp-admin interface for the AI product advisor (ARCHITECTURE.md section 2.1). Renders no business logic itself, only calls the Kern-API.
- * Version: 1.1.1
+ * Version: 1.1.3
  * Author: KI-Produktberater-Team
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -63,7 +63,7 @@ define( 'KI_BERATER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 // Header oben halten, bei jeder Aenderung an admin/js/*.js ODER admin/css/*.css
 // BEIDE hochzaehlen (war zuletzt auseinandergelaufen - 0.1.13 im Header,
 // 0.1.12 hier - hiermit wieder angeglichen).
-define( 'KI_BERATER_VERSION', '1.1.1' );
+define( 'KI_BERATER_VERSION', '1.1.3' );
 
 require_once KI_BERATER_PLUGIN_DIR . 'admin/diagnosis-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/category-analysis-page.php';

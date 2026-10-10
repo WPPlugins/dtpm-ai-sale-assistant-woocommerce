@@ -725,6 +725,17 @@
 	function loadSubcategories() {
 		var picker = document.getElementById( 'ki-berater-causal-chain-subcategory-picker' );
 		var hint = document.getElementById( 'ki-berater-causal-chain-no-subcategories-hint' );
+		// BUGFIX (Fund 10.10.2026, siehe js/tabs.js "ki-berater-tab-activated"):
+		// dieser Aufruf laeuft jetzt bei JEDEM Wechsel zu diesem Tab erneut,
+		// nicht mehr nur einmal beim Seitenaufbau - populateSubcategorySelect()
+		// baut die <select>-Optionen dabei komplett neu auf UND wuerde ohne
+		// diese Zwischenspeicherung die Auswahl stillschweigend auf "Bitte
+		// auswaehlen" zuruecksetzen, selbst wenn der Haendler mitten in der
+		// Bearbeitung GENAU dieser Subkategorie war (selectedSubcategoryId
+		// selbst bleibt davon unberuehrt, nur die sichtbare <select>-Anzeige
+		// wuerde sonst davon abweichen).
+		var select = document.getElementById( 'ki-berater-causal-chain-subcategory-select' );
+		var previouslySelectedId = select ? select.value : '';
 
 		hideApiSecretHint();
 
@@ -747,7 +758,31 @@
 						hint.style.display = 'block';
 					}
 				} else {
+					// BUGFIX (Fund 10.10.2026): dieser Zweig setzte picker/hint
+					// bisher NIE explizit zurueck - unschaedlich, SOLANGE
+					// loadSubcategories() nur einmal pro Seitenaufbau lief (der
+					// server-seitige HTML-Ausgangszustand zeigt den picker
+					// bereits/versteckt den hint bereits, siehe
+					// causal-chain-page.php). Seit dem erneuten Aufruf bei jedem
+					// Tab-Wechsel (siehe js/tabs.js) MUSS dieser Zweig den
+					// "keine Subkategorien"-Zustand eines fruehen Aufrufs
+					// explizit wieder aufheben koennen, sonst bleiben picker/hint
+					// auf dem letzten "leer"-Stand haengen, obwohl die neue
+					// Antwort bereits Subkategorien enthaelt.
+					if ( picker ) {
+						picker.style.display = 'block';
+					}
+					if ( hint ) {
+						hint.style.display = 'none';
+					}
 					populateSubcategorySelect( subcategories );
+					// Nur wiederherstellen, wenn diese Subkategorie in der
+					// FRISCHEN Liste tatsaechlich noch vorkommt - sonst bleibt
+					// bewusst der Platzhalter stehen (z. B. tatsaechlich
+					// geloescht).
+					if ( previouslySelectedId && subcategoryNameById[ previouslySelectedId ] ) {
+						select.value = previouslySelectedId;
+					}
 				}
 
 				loadNegativeFeedback();
@@ -2159,6 +2194,24 @@
 
 			loadSubcategories();
 			loadOpenOverview();
+
+			// BUGFIX (Fund 10.10.2026, Dirk, siehe js/tabs.js fuer die volle
+			// Begruendung): ohne Seiten-Reload zeigte dieser Tab nach einem
+			// rein client-seitigen Wechsel weiterhin den Stand von VOR einer
+			// zwischenzeitlich in "Kategorien-Analyse" bestaetigten Analyse
+			// ("Kategorie-Analyse noch nicht gemacht"). loadSubcategories()/
+			// loadOpenOverview() sind beide bereits vollstaendig
+			// idempotent (bauen Auswahl/Uebersicht jedes Mal komplett neu
+			// aus der Server-Antwort auf) - ein erneuter Aufruf bei JEDEM
+			// Wechsel zu diesem Tab ist deshalb gefahrlos.
+			if ( typeof document.addEventListener === 'function' ) {
+				document.addEventListener( 'ki-berater-tab-activated', function ( event ) {
+					if ( event.detail && event.detail.panelId === 'ki-berater-tab-panel-causal-chain' ) {
+						loadSubcategories();
+						loadOpenOverview();
+					}
+				} );
+			}
 		} );
 	}
 

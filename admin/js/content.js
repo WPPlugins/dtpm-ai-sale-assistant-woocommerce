@@ -725,6 +725,15 @@
 		var picker = document.getElementById( 'ki-berater-content-subcategory-picker' );
 		var noSubcategoriesHint = document.getElementById( 'ki-berater-content-no-subcategories-hint' );
 		var noCausalChainsHint = document.getElementById( 'ki-berater-content-no-causal-chains-hint' );
+		// BUGFIX (Fund 10.10.2026, siehe js/tabs.js "ki-berater-tab-activated"):
+		// dieser Aufruf laeuft jetzt bei JEDEM Wechsel zu diesem Tab erneut -
+		// populateSubcategorySelect() baut die <select>-Optionen dabei
+		// komplett neu auf und wuerde ohne diese Zwischenspeicherung die
+		// Auswahl stillschweigend auf "Bitte auswaehlen" zuruecksetzen, selbst
+		// wenn der Haendler mitten in der Bearbeitung GENAU dieser
+		// Subkategorie war.
+		var select = document.getElementById( 'ki-berater-content-subcategory-select' );
+		var previouslySelectedId = select ? select.value : '';
 
 		if ( picker ) {
 			picker.style.display = 'none';
@@ -767,6 +776,14 @@
 						picker.style.display = 'block';
 					}
 					populateSubcategorySelect( subcategoriesWithCausalChain );
+					// Nur wiederherstellen, wenn diese Subkategorie in der
+					// FRISCHEN, gefilterten Liste tatsaechlich noch vorkommt.
+					var bleibtGueltig = subcategoriesWithCausalChain.some( function ( subcategory ) {
+						return subcategory.id === previouslySelectedId;
+					} );
+					if ( previouslySelectedId && bleibtGueltig ) {
+						select.value = previouslySelectedId;
+					}
 				} );
 			} )
 			.catch( function ( error ) {
@@ -1757,6 +1774,23 @@
 
 			loadSubcategories();
 			loadOpenOverview();
+
+			// BUGFIX (Fund 10.10.2026, Dirk, siehe js/tabs.js fuer die volle
+			// Begruendung): ohne Seiten-Reload zeigte dieser Tab nach einem
+			// rein client-seitigen Wechsel weiterhin den Stand von VOR einer
+			// zwischenzeitlich in "Kausalketten" bestaetigten Kausalkette
+			// ("noch keine Kausalkette bestaetigt"). loadSubcategories()/
+			// loadOpenOverview() sind beide bereits vollstaendig idempotent -
+			// ein erneuter Aufruf bei JEDEM Wechsel zu diesem Tab ist deshalb
+			// gefahrlos.
+			if ( typeof document.addEventListener === 'function' ) {
+				document.addEventListener( 'ki-berater-tab-activated', function ( event ) {
+					if ( event.detail && event.detail.panelId === 'ki-berater-tab-panel-content' ) {
+						loadSubcategories();
+						loadOpenOverview();
+					}
+				} );
+			}
 		} );
 	}
 } )();
