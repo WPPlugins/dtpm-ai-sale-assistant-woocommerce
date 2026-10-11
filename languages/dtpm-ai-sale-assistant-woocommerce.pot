@@ -1689,10 +1689,15 @@ msgstr ""
 msgid "Connecting failed - please try again in a moment."
 msgstr ""
 
-#: ki-berater.php:196 ki-berater.php:201
+#: ki-berater.php:196 ki-berater.php:201 frontend/chat-widget.php:504
+#: frontend/chat-widget.php:509
 msgid ""
 "Connecting to the DT-PM AI Sale Assistant service failed - please try again "
 "in a moment."
+msgstr ""
+
+#: frontend/chat-widget.php:491
+msgid "Not connected."
 msgstr ""
 
 #: frontend/chat-widget.php:236

@@ -13,10 +13,41 @@
  * kein gemeinsamer Code, kein gemeinsames CSS/JS-Bundle, siehe Auftrag.
  *
  * Empfehlungs-Anbindung (Folgeauftrag): ki_berater_ajax_fetch_products_by_skus()
- * unten ist der EINZIGE AJAX-Handler in diesem Plugin, der zusaetzlich zu
- * wp_ajax_ auch wp_ajax_nopriv_ registriert - alle anderen (admin/*.php)
- * sind current_user_can('manage_options')-geschuetzte wp-admin-Werkzeuge,
- * dieser hier bedient dagegen anonyme Shop-Kunden im Chat-Widget.
+ * unten war bisher der EINZIGE AJAX-Handler in diesem Plugin, der
+ * zusaetzlich zu wp_ajax_ auch wp_ajax_nopriv_ registriert - alle anderen
+ * (admin/*.php) sind current_user_can('manage_options')-geschuetzte
+ * wp-admin-Werkzeuge. ki_berater_ajax_fetch_storefront_token() unten
+ * (DT-45) ist jetzt der ZWEITE - beide bedienen anonyme Shop-Kunden im
+ * Chat-Widget.
+ *
+ * DT-45 (Folgeauftrag "WooCommerce-Plugin: Mandanten-Secret nicht mehr im
+ * Quelltext, Token serverseitig beziehen"): das dauerhafte Mandanten-
+ * Secret (ki_berater_api_secret) wird NICHT MEHR per wp_localize_script()
+ * in den Seitenquelltext eingebettet (vorher 'apiSecret' => get_option(...)
+ * HIER in ki_berater_enqueue_chat_widget(), siehe Git-Historie dieser
+ * Zeile) - chat-widget.js fordert statt des Secrets selbst ein
+ * kurzlebiges Storefront-Token ueber ki_berater_ajax_fetch_storefront_token()
+ * unten an (admin-ajax.php-Antworten werden von JEDEM gaengigen
+ * Seiten-Cache-Plugin/CDN grundsaetzlich NICHT mitgecacht, anders als der
+ * server-gerenderte Seitenquelltext selbst). Das Secret selbst bleibt dabei
+ * vollstaendig serverseitig (ki_berater_auth_headers(), ki-berater.php) -
+ * identisches Prinzip wie ki_berater_ajax_connect_store() dort.
+ *
+ * BUGFIX (Befund Infrastruktur 11.10.2026, S2): der urspruengliche Entwurf
+ * schuetzte ki_berater_ajax_fetch_storefront_token() zusaetzlich per
+ * check_ajax_referer()-Nonce - die Antwort selbst wird zwar nie gecacht
+ * (siehe oben), die Nonce DAFUER stand aber im server-gerenderten
+ * Seitenquelltext und ist wie jeder andere Teil davon 12-24 Stunden gueltig.
+ * Eine aus einem Seiten-Cache/CDN ausgelieferte, aeltere Seite lieferte
+ * dadurch eine abgelaufene Nonce aus - der Token-Abruf schlug mit 403 fehl,
+ * das Widget startete gar nicht. Genau DAS wollte DT-45 eigentlich
+ * vermeiden. Die Nonce schuetzte hier zudem ohnehin nichts: sie ist fuer
+ * ALLE anonymen Besucher identisch und oeffentlich im Quelltext sichtbar,
+ * keine besucherspezifische Berechtigung. Der Endpunkt ist deshalb jetzt
+ * bewusst OHNE Nonce - die eigentliche Berechtigung liegt wie beschrieben
+ * ausschliesslich im serverseitig gespeicherten Mandanten-Secret, Missbrauch
+ * begrenzen die Ratenbremse der Kern-API und die kurze Lebensdauer des
+ * ausgestellten Tokens selbst (15 Minuten, core/tenant/storefront_token.py).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -27,6 +58,8 @@ add_action( 'wp_enqueue_scripts', 'ki_berater_enqueue_chat_widget' );
 add_action( 'wp_footer', 'ki_berater_render_chat_widget_root' );
 add_action( 'wp_ajax_ki_berater_fetch_products_by_skus', 'ki_berater_ajax_fetch_products_by_skus' );
 add_action( 'wp_ajax_nopriv_ki_berater_fetch_products_by_skus', 'ki_berater_ajax_fetch_products_by_skus' );
+add_action( 'wp_ajax_ki_berater_fetch_storefront_token', 'ki_berater_ajax_fetch_storefront_token' );
+add_action( 'wp_ajax_nopriv_ki_berater_fetch_storefront_token', 'ki_berater_ajax_fetch_storefront_token' );
 
 /**
  * Nur aktiv, wenn der Shop tatsaechlich verbunden ist (Tenant-
@@ -131,24 +164,18 @@ function ki_berater_enqueue_chat_widget() {
 			// (apiUrl+tenantId).
 			'apiUrl'                    => KI_BERATER_API_URL,
 			'tenantId'                  => $tenant_id,
-			// Folgeauftrag "Zugriffsschutz" TEIL A - siehe admin/settings-page.php
-			// fuer dieselbe Begruendung. Shop-Frontend statt wp-admin, aber
-			// dasselbe Prinzip: server-seitig aus der WordPress-Options-Tabelle,
-			// nicht im Klartext im JS-Quelltext eingebettet.
-			//
-			// OFFENER PUNKT (unabhaengiges Sicherheits-Review, Punkt 4
-			// "Mandantentrennung", 2026-09-26 - BEWUSST NICHT Teil dieses
-			// Auftrags, nur zur Kenntnis): dieser Wert landet trotzdem im
-			// gerenderten Seitenquelltext jedes Besuchers (wp_localize_script()
-			// gibt ihn als window.kiBeraterConfig.apiSecret aus) - X-Tenant-Secret
-			// war urspruenglich fuer einen Server-zu-Server-Kontext gedacht
-			// (verify_tenant_secret(), admin/diagnosis_wizard.py), ist aber
-			// dadurch fuer JEDEN Shop-Besucher im Browser einsehbar, nicht nur
-			// fuer den Haendler. Grundsaetzliche Architekturfrage (z. B. ein
-			// kurzlebiges, pro-Session ausgestelltes Token statt eines
-			// dauerhaften, mandantenweiten Secrets), kein kleiner Fix - eigener
-			// Auftrag noetig.
-			'apiSecret'                 => get_option( 'ki_berater_api_secret' ),
+			// DT-45: KEIN Secret mehr hier (siehe Datei-Docblock oben fuer die
+			// volle Begruendung - frueher 'apiSecret' => get_option(...), landete
+			// damit im gerenderten Seitenquelltext JEDES Besuchers). chat-widget.js
+			// fordert sich selbst ein kurzlebiges Storefront-Token ueber diese
+			// Aktion an (ki_berater_ajax_fetch_storefront_token() unten) - BEWUSST
+			// OHNE Nonce (siehe dortiger Docblock/BUGFIX-Kommentar, Befund
+			// Infrastruktur 11.10.2026 S2): eine Nonce ist 12-24 Stunden gueltig
+			// und steht hier im Seitenquelltext - genau der Wert, der bei einer
+			// aelteren, aus einem Seiten-Cache/CDN ausgelieferten Seite veraltet
+			// waere und den Token-Abruf mit 403 scheitern liesse, exakt das
+			// Caching-Problem, das DT-45 eigentlich vermeiden sollte.
+			'storefrontTokenAction'     => 'ki_berater_fetch_storefront_token',
 			'ajaxUrl'                   => admin_url( 'admin-ajax.php' ),
 			'fetchProductsBySkusAction' => 'ki_berater_fetch_products_by_skus',
 			'fetchProductsBySkusNonce'  => wp_create_nonce( 'ki_berater_fetch_products_by_skus' ),
@@ -448,6 +475,77 @@ function ki_berater_ajax_fetch_products_by_skus() {
 	}
 
 	wp_send_json_success( array( 'products' => $products ) );
+}
+
+/**
+ * DT-45 (Folgeauftrag "WooCommerce-Plugin: Mandanten-Secret nicht mehr im
+ * Quelltext, Token serverseitig beziehen"): liefert ein frisches,
+ * kurzlebiges Storefront-Token (admin/tenant_registration.py POST
+ * /tenants/{tenant_id}/storefront-token, core/tenant/storefront_token.py,
+ * 15 Minuten gueltig) an chat-widget.js - das dauerhafte Mandanten-Secret
+ * (ki_berater_auth_headers(), ki-berater.php) wird dafuer HIER,
+ * SERVERSEITIG verwendet und verlaesst diesen Aufruf nie, der Browser
+ * bekommt ausschliesslich das Ausstellungsergebnis. Gleiches
+ * Fehlerbehandlungs-Muster wie ki_berater_ajax_connect_store()
+ * (ki-berater.php): dieselbe, bewusst generische Fehlermeldung bei
+ * Nichterreichbarkeit - der Kern-API-Dienst unterscheidet ohnehin nicht
+ * zwischen "Netzwerkfehler" und "falscher Status", und chat-widget.js
+ * braucht fuer seine bereits bestehenden Fallbacks (siehe dortiger
+ * Modul-Docstring, STR_GENERIC_ERROR_RETRY/stille Catches) keine
+ * granularere Unterscheidung.
+ *
+ * BUGFIX (Befund Infrastruktur 11.10.2026, S2): urspruenglich zusaetzlich
+ * per check_ajax_referer()-Nonce geschuetzt - bewusst entfernt, siehe
+ * Datei-Docblock oben fuer die volle Begruendung (machte den Abruf vom
+ * Seiten-Cache abhaengig, ohne echten Schutzgewinn fuer anonyme Besucher).
+ * Die eigentliche Berechtigung ("dieser Shop darf ein Token fuer SEINEN
+ * Mandanten bekommen") liegt ausschliesslich im serverseitig gespeicherten
+ * Secret, das dieser Aufruf verwendet - anders als bei
+ * ki_berater_ajax_fetch_products_by_skus() oben, das weiterhin per Nonce
+ * geschuetzt ist (dort unveraendert, kein Caching-Problem: der WooCommerce-
+ * Warenkorb selbst ist pro Besucher ohnehin nie Teil einer gecachten Seite).
+ */
+function ki_berater_ajax_fetch_storefront_token() {
+	if ( ! ki_berater_hat_eingerichtete_verbindung() ) {
+		wp_send_json_error( array( 'message' => __( 'Not connected.', 'dtpm-ai-sale-assistant-woocommerce' ) ), 401 );
+	}
+
+	$tenant_id = get_option( 'ki_berater_tenant_id' );
+	$response  = wp_remote_post(
+		trailingslashit( KI_BERATER_API_URL ) . 'tenants/' . $tenant_id . '/storefront-token',
+		array(
+			'headers' => ki_berater_auth_headers(),
+			'timeout' => 10,
+		)
+	);
+
+	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+		wp_send_json_error( array( 'message' => __( 'Connecting to the DT-PM AI Sale Assistant service failed - please try again in a moment.', 'dtpm-ai-sale-assistant-woocommerce' ) ), 502 );
+	}
+
+	// BUGFIX (Befund Infrastruktur 11.10.2026, Plugin 1.2.0 nicht
+	// auslieferbar, B1 blockierend): die Kern-API antwortet mit
+	// storefront_token/gueltig_sekunden (admin/tenant_registration.py
+	// StorefrontTokenResponse), nicht mit token/gueltig_bis - dieser Aufruf
+	// las bisher IMMER ein leeres token, das Widget bekam dadurch NIE ein
+	// gueltiges Token (jeder der sechs Kern-API-Aufrufe des Widgets ging
+	// ins Leere, siehe BEFUND-plugin-1.2.0-storefront-token-2026-10-11.md).
+	// gueltigBis wird hier aus gueltig_sekunden berechnet (absoluter
+	// ISO-8601-Zeitpunkt in UTC, siehe frontend/js/chat-widget.js
+	// ensureStorefrontToken(), das gueltigBis per "new Date(...)" parst) -
+	// die Kern-API liefert bewusst eine Dauer, keinen Zeitpunkt (sie kennt
+	// die Browser-Uhrzeit nicht).
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( empty( $body['storefront_token'] ) || empty( $body['gueltig_sekunden'] ) ) {
+		wp_send_json_error( array( 'message' => __( 'Connecting to the DT-PM AI Sale Assistant service failed - please try again in a moment.', 'dtpm-ai-sale-assistant-woocommerce' ) ), 502 );
+	}
+
+	wp_send_json_success(
+		array(
+			'token'      => $body['storefront_token'],
+			'gueltigBis' => gmdate( 'c', time() + (int) $body['gueltig_sekunden'] ),
+		)
+	);
 }
 
 /**

@@ -62,7 +62,7 @@
  * einzelnen JSON-Antwort - streamAgentEndpoint()/readSseStream() unten
  * lesen response.body manuell ueber die Streams-API (BEWUSST NICHT
  * EventSource: das kann weder POST mit JSON-Body noch eigene Header wie
- * 'X-Tenant-Secret' setzen, siehe dortiger Docblock). Vier
+ * 'X-Storefront-Token' setzen, siehe dortiger Docblock). Vier
  * Ereignistypen (siehe core/tracking/agent.py run_agent_turn_stream()):
  * "status" (Phasenwechsel-Text, siehe updateTypingStatus()), "text_chunk"
  * (progressiver Antwortaufbau NUR bei reinem Fliesstext ohne
@@ -258,12 +258,18 @@
 	var cssUrl = config.cssUrl || '';
 	var apiUrl = config.apiUrl || 'https://api.dt-pm.eu';
 	var tenantId = config.tenantId || '';
-	// Folgeauftrag "Zugriffsschutz" TEIL A: X-Tenant-Secret-Header fuer
-	// JEDEN Kern-API-Aufruf dieser Datei (siehe
-	// admin/diagnosis_wizard.py verify_tenant_secret()) - liegt
-	// server-seitig in der WordPress-Options-Tabelle (siehe
-	// frontend/chat-widget.php), hier nur zur Laufzeit im Speicher.
-	var apiSecret = config.apiSecret || '';
+	// DT-45 (Folgeauftrag "WooCommerce-Plugin: Mandanten-Secret nicht mehr
+	// im Quelltext, Token serverseitig beziehen"): ersetzt das frühere
+	// apiSecret (dauerhaftes Mandanten-Secret, stand bis hierhin im
+	// gerenderten Seitenquelltext JEDES Besuchers) - siehe
+	// ensureStorefrontToken()/fetchKernApi() unten fuer die eigentliche
+	// Verwendung, und frontend/chat-widget.php
+	// ki_berater_ajax_fetch_storefront_token() fuer die serverseitige
+	// Ausstellung (das Secret selbst bleibt dort, verlaesst den Server nie).
+	// BUGFIX (Befund Infrastruktur 11.10.2026, S2): bewusst KEINE Nonce mehr
+	// (siehe dortiger Docblock) - machte den Abruf vom Seiten-Cache abhaengig,
+	// ohne echten Schutzgewinn fuer anonyme Besucher.
+	var storefrontTokenAction = config.storefrontTokenAction || 'ki_berater_fetch_storefront_token';
 	var ajaxUrl = config.ajaxUrl || '';
 	var fetchProductsBySkusAction = config.fetchProductsBySkusAction || 'ki_berater_fetch_products_by_skus';
 	var fetchProductsBySkusNonce = config.fetchProductsBySkusNonce || '';
@@ -522,8 +528,8 @@
 	 * StreamingResponse, "data: {...}\n\n" je Zeile) - BEWUSST NICHT
 	 * EventSource: EventSource kann weder eine POST-Anfrage mit JSON-Body
 	 * schicken noch eigene Header setzen (wir brauchen
-	 * 'X-Tenant-Secret' fuer die Authentifizierung,
-	 * siehe apiUrl/alle uebrigen fetch()-Aufrufe hier in dieser Datei) -
+	 * 'X-Storefront-Token' fuer die Authentifizierung, siehe
+	 * fetchKernApi()/alle uebrigen Kern-API-Aufrufe hier in dieser Datei) -
 	 * manuelles Lesen von response.body ueber die Streams-API ist damit die
 	 * einzig zuverlaessige Option, kein Kompromiss.
 	 *
@@ -565,6 +571,96 @@
 		return pump();
 	}
 
+	// DT-45: zwischengespeichertes Storefront-Token + Ablaufzeitpunkt (ms
+	// seit Epoche) - siehe ensureStorefrontToken()/fetchKernApi() unten.
+	var storefrontToken = null;
+	var storefrontTokenExpiresAtMs = 0;
+	// Laufender Abruf-Promise, falls gerade einer unterwegs ist - verhindert,
+	// dass zwei nahezu gleichzeitige Aufrufer (z. B. fetchTenantConfig() beim
+	// Widget-Aufbau UND ein kurz danach folgender fetchGreeting()-Aufruf)
+	// zwei parallele admin-ajax.php-Anfragen fuer dasselbe Token ausloesen.
+	var storefrontTokenFetchPromise = null;
+	// Vorlauf, ab dem ein eigentlich noch gueltiges Token vorsorglich erneuert
+	// wird, BEVOR es tatsaechlich abgelaufen ist (TTL serverseitig 15 Minuten,
+	// siehe core/tenant/storefront_token.py) - Vorschlag ohne belegte
+	// Notwendigkeit, wie die TTL selbst, siehe VORSCHLAG-DT-45-plugin-
+	// storefront-token-2026-10-10.md.
+	var STOREFRONT_TOKEN_VORLAUF_MS = 30000;
+
+	/**
+	 * DT-45: liefert ein gueltiges Storefront-Token als Promise - aus dem
+	 * Zwischenspeicher, falls dieser noch genug Vorlauf hat (siehe
+	 * STOREFRONT_TOKEN_VORLAUF_MS oben), sonst per frischem Abruf ueber
+	 * frontend/chat-widget.php ki_berater_ajax_fetch_storefront_token()
+	 * (admin-ajax.php-Antworten werden von keinem Seiten-Cache-Plugin/CDN
+	 * mitgecacht, loest damit das im Auftrag benannte Caching-Problem
+	 * strukturell). forceRefresh=true (siehe fetchKernApi() unten) ignoriert
+	 * einen eigentlich noch als gueltig geltenden Zwischenspeicher - fuer den
+	 * Fall, dass die Kern-API ein lokal noch "gueltig" geglaubtes Token
+	 * trotzdem ablehnt (Uhrzeit-Abweichung, ein lange im Hintergrund
+	 * liegender Tab).
+	 */
+	function ensureStorefrontToken( forceRefresh ) {
+		var hatGenugVorlauf = storefrontToken && ( storefrontTokenExpiresAtMs - Date.now() ) > STOREFRONT_TOKEN_VORLAUF_MS;
+		if ( hatGenugVorlauf && ! forceRefresh ) {
+			return Promise.resolve( storefrontToken );
+		}
+		if ( storefrontTokenFetchPromise && ! forceRefresh ) {
+			return storefrontTokenFetchPromise;
+		}
+
+		storefrontTokenFetchPromise = fetch(
+			ajaxUrl + '?action=' + storefrontTokenAction
+		).then( function ( response ) {
+			return response.json();
+		} ).then( function ( result ) {
+			storefrontTokenFetchPromise = null;
+			if ( ! result.success ) {
+				throw new Error( 'Storefront token fetch failed.' );
+			}
+			storefrontToken = result.data.token;
+			storefrontTokenExpiresAtMs = new Date( result.data.gueltigBis ).getTime();
+			return storefrontToken;
+		}, function ( error ) {
+			storefrontTokenFetchPromise = null;
+			throw error;
+		} );
+		return storefrontTokenFetchPromise;
+	}
+
+	/**
+	 * DT-45: gemeinsame Grundlage fuer JEDEN der sechs Kern-API-Aufrufe
+	 * dieser Datei (ersetzt den bisherigen, an jeder Stelle wiederholten
+	 * 'X-Tenant-Secret': apiSecret-Header). Holt zuerst ein gueltiges
+	 * Storefront-Token (siehe ensureStorefrontToken() oben), fuehrt dann den
+	 * eigentlichen fetch() aus - bei einer 401-Antwort GENAU EIN erneuter
+	 * Versuch mit einem zwangsweise frisch geholten Token (kein Zaehler, kein
+	 * weiterer Versuch danach: ein zweites 401 laeuft normal in die jeweils
+	 * schon bestehende Fehlerbehandlung des Aufrufers, siehe Modul-Docstring
+	 * "SERVER-SENT EVENTS"/handleSendMessage()). Deckt sowohl ein lokal zu
+	 * optimistisch gehaltenes Token (Uhrzeit-Abweichung) als auch einen
+	 * lange im Hintergrund liegenden Tab ab, OHNE einen eigenen Hintergrund-
+	 * Timer verwalten zu muessen.
+	 */
+	function fetchKernApi( url, method, body ) {
+		function performFetch( token ) {
+			var headers = { 'X-Storefront-Token': token };
+			var init = { method: method || 'GET', headers: headers };
+			if ( body !== undefined ) {
+				headers[ 'Content-Type' ] = 'application/json';
+				init.body = JSON.stringify( body );
+			}
+			return fetch( url, init );
+		}
+
+		return ensureStorefrontToken( false ).then( performFetch ).then( function ( response ) {
+			if ( response.status !== 401 ) {
+				return response;
+			}
+			return ensureStorefrontToken( true ).then( performFetch );
+		} );
+	}
+
 	/**
 	 * Gemeinsame Grundlage fuer callAgentTurn()/callAgentContinueWithLiveData()
 	 * unten - POSTet body an url, liest die StreamingResponse per
@@ -577,14 +673,7 @@
 	 * unveraendert damit weiterarbeiten koennen.
 	 */
 	function streamAgentEndpoint( url, body, onEvent ) {
-		return fetch( url, {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				'X-Tenant-Secret': apiSecret,
-			},
-			body: JSON.stringify( body ),
-		} ).then( function ( response ) {
+		return fetchKernApi( url, 'POST', body ).then( function ( response ) {
 			if ( ! response.ok ) {
 				throw new Error( STR_AGENT_REQUEST_FAILED + response.status + ').' );
 			}
@@ -667,17 +756,10 @@
 	 * Umweg - der Endpunkt braucht kein WooCommerce-Wissen.
 	 */
 	function sendAgentFeedback( subcategoryIds, hilfreich ) {
-		return fetch( apiUrl + '/agent/feedback', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				'X-Tenant-Secret': apiSecret,
-			},
-			body: JSON.stringify( {
-				tenant_id: tenantId,
-				subcategory_ids: subcategoryIds,
-				hilfreich: hilfreich,
-			} ),
+		return fetchKernApi( apiUrl + '/agent/feedback', 'POST', {
+			tenant_id: tenantId,
+			subcategory_ids: subcategoryIds,
+			hilfreich: hilfreich,
 		} ).then( function ( response ) {
 			if ( ! response.ok ) {
 				throw new Error( STR_FEEDBACK_SEND_FAILED + response.status + ').' );
@@ -699,18 +781,11 @@
 	 * unten) - KEINE SKUs/Preise, siehe Auftrag.
 	 */
 	function sendAgentFeedbackKontext( subcategoryIds, anfrage, gezeigteProdukte ) {
-		return fetch( apiUrl + '/agent/feedback/kontext', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				'X-Tenant-Secret': apiSecret,
-			},
-			body: JSON.stringify( {
-				tenant_id: tenantId,
-				subcategory_ids: subcategoryIds,
-				anfrage: anfrage,
-				gezeigte_produkte: gezeigteProdukte,
-			} ),
+		return fetchKernApi( apiUrl + '/agent/feedback/kontext', 'POST', {
+			tenant_id: tenantId,
+			subcategory_ids: subcategoryIds,
+			anfrage: anfrage,
+			gezeigte_produkte: gezeigteProdukte,
 		} ).then( function ( response ) {
 			if ( ! response.ok ) {
 				throw new Error( STR_FEEDBACK_CONTEXT_SEND_FAILED + response.status + ').' );
@@ -738,9 +813,7 @@
 	 * kein zweiter Request noetig.
 	 */
 	function fetchTenantConfig() {
-		return fetch( apiUrl + '/tenants/me?tenant_id=' + encodeURIComponent( tenantId ), {
-			headers: { 'X-Tenant-Secret': apiSecret },
-		} ).then( function ( response ) {
+		return fetchKernApi( apiUrl + '/tenants/me?tenant_id=' + encodeURIComponent( tenantId ) ).then( function ( response ) {
 			if ( ! response.ok ) {
 				throw new Error( STR_TENANT_CONFIG_LOAD_FAILED + response.status + ').' );
 			}
@@ -755,9 +828,7 @@
 	 * oben) - KEIN WP-AJAX-Umweg, der Endpunkt braucht kein WooCommerce-Wissen.
 	 */
 	function fetchGreeting() {
-		return fetch( apiUrl + '/agent/greeting?tenant_id=' + encodeURIComponent( tenantId ), {
-			headers: { 'X-Tenant-Secret': apiSecret },
-		} ).then( function ( response ) {
+		return fetchKernApi( apiUrl + '/agent/greeting?tenant_id=' + encodeURIComponent( tenantId ) ).then( function ( response ) {
 			if ( ! response.ok ) {
 				throw new Error( STR_GREETING_LOAD_FAILED + response.status + ').' );
 			}

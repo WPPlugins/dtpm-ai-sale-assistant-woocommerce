@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DT-PM AI Sale Assistant for WooCommerce
  * Description: Thin wp-admin interface for the AI product advisor (ARCHITECTURE.md section 2.1). Renders no business logic itself, only calls the Kern-API.
- * Version: 1.1.3
+ * Version: 1.2.0
  * Author: KI-Produktberater-Team
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -63,7 +63,7 @@ define( 'KI_BERATER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 // Header oben halten, bei jeder Aenderung an admin/js/*.js ODER admin/css/*.css
 // BEIDE hochzaehlen (war zuletzt auseinandergelaufen - 0.1.13 im Header,
 // 0.1.12 hier - hiermit wieder angeglichen).
-define( 'KI_BERATER_VERSION', '1.1.3' );
+define( 'KI_BERATER_VERSION', '1.2.0' );
 
 require_once KI_BERATER_PLUGIN_DIR . 'admin/diagnosis-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/category-analysis-page.php';
@@ -97,6 +97,11 @@ require_once KI_BERATER_PLUGIN_DIR . 'admin/lizenz-check.php';
 // ki_berater_fetch_sample_products() aus admin/category-analysis-page.php
 // oben, deshalb erst danach eingebunden (siehe Docblock dort).
 require_once KI_BERATER_PLUGIN_DIR . 'admin/content-processing-resume.php';
+// Einmalige Secret-Rotation fuer DT-45 (Folgeauftrag "WooCommerce-Plugin:
+// Mandanten-Secret nicht mehr im Quelltext, Token serverseitig beziehen") -
+// kein UI, eigener admin_init-Hook (siehe Docblock dort fuer die
+// Begruendung, warum kein Cron).
+require_once KI_BERATER_PLUGIN_DIR . 'admin/storefront-token-rotation.php';
 // Chat-Widget (ARCHITECTURE.md Abschnitt 4.8, Punkt 2): Shop-FRONTEND, kein
 // wp-admin - komplett getrennt von den obigen admin/*.php-Dateien (siehe
 // Docblock dort), eigener wp_enqueue_scripts()/wp_footer()-Hook statt
