@@ -1786,11 +1786,11 @@ msgid ""
 "continue automatically in the background."
 msgstr ""
 
-#: admin/content-page.php:536
+#: admin/content-page.php:544
 msgid ""
-" product(s) exceed your current plan's processing limit for now and are "
-"queued - they will be processed automatically, at lower priority, as soon as"
-" capacity allows."
+" product(s) exceeded a plan's processing limit when queued and are still "
+"waiting their turn - they will be processed automatically, at lower "
+"priority, as soon as capacity allows."
 msgstr ""
 
 #: admin/content-page.php:725
@@ -2010,4 +2010,35 @@ msgstr ""
 
 #: admin/status-page.php:248
 msgid "20,000 conversations"
+msgstr ""
+
+#: ki-berater.php:446
+msgid "Please accept the Data Processing Agreement first."
+msgstr ""
+
+#: ki-berater.php:462
+msgid ""
+"I agree to the Data Processing Agreement (version %1$s) - %2$sread the "
+"agreement%3$s (German, legally binding) or the %4$sEnglish translation"
+"%3$s."
+msgstr ""
+
+#: ki-berater.php:479
+msgid "Could not load the Data Processing Agreement - please reload this page in a moment."
+msgstr ""
+
+#: admin/dashboard-page.php:219
+msgid "Your chat widget keeps working in the meantime - this is just a reminder."
+msgstr ""
+
+#: admin/dashboard-page.php:226
+msgid "I agree"
+msgstr ""
+
+#: admin/settings-page.php:290
+msgid "Please accept the current Data Processing Agreement (version "
+msgstr ""
+
+#: admin/settings-page.php:291
+msgid ")."
 msgstr ""

@@ -433,6 +433,19 @@
 	// nur noch).
 	var messages = [];
 
+	// DT-75 (Entscheidung DT 12.10.2026, Korrektur ueber
+	// core/tracking/konversation.py): die vom Server vergebene
+	// Gespraechskennung - null bei der allerersten Nachricht eines neuen
+	// Gespraechs. Wird bei JEDEM Aufruf von POST /agent/turn bzw. POST
+	// /agent/continue-with-live-data mitgeschickt UND danach IMMER durch
+	// result.konversation_id aus der Antwort ersetzt (gleiches Prinzip wie
+	// messages oben) - die Kern-API, NICHT dieses Widget, entscheidet
+	// serverseitig, welche Kundennachrichten-Position das ist (Sicherheits-
+	// korrektur: eine rein aus messages abgeleitete Position liess sich vom
+	// Browser aus faelschen und umging damit Guthaben-/Monatsgrenzen-
+	// Pruefung vollstaendig).
+	var konversationId = null;
+
 	// Rein client-seitiger Render-/Persistenz-Cache (siehe Modul-Docstring,
 	// "SITZUNGSPERSISTENZ") - {rolle: "kunde"|"bot", text, empfehlungen?},
 	// aeltere zuerst. Wird NICHT an die Kern-API geschickt (anders als die
@@ -717,6 +730,9 @@
 				messages: currentMessages,
 				produktseiten_external_category_ids: productPageCategoryIds,
 				seiten_sprache: seitenSprache,
+				// DT-75: siehe Variablendeklaration oben - null bei der
+				// allerersten Nachricht eines neuen Gespraechs.
+				konversation_id: konversationId,
 			},
 			onEvent
 		);
@@ -743,6 +759,12 @@
 				live_produktdaten: liveProduktdaten,
 				produktseiten_external_category_ids: productPageCategoryIds,
 				seiten_sprache: seitenSprache,
+				// DT-75: dieselbe Kennung wie beim vorausgegangenen
+				// callAgentTurn() - diese Fortsetzung ist technisch ein
+				// ZWEITER Aufruf fuer DIESELBE Kundennachricht, admin/agent.py
+				// behandelt das serverseitig entsprechend
+				// (ist_fortsetzung_bestehender_zug).
+				konversation_id: konversationId,
 			},
 			onEvent
 		);
@@ -1893,7 +1915,7 @@
 					// loadStoredSession() prueft beim naechsten Laden, ob
 					// dieser Zeitstempel laenger als INACTIVITY_RESET_MS
 					// zurueckliegt.
-					JSON.stringify( { messages: messages, renderedTurns: renderedTurns, panelOpen: ! panel.hidden, lastActivityAt: Date.now() } )
+					JSON.stringify( { messages: messages, renderedTurns: renderedTurns, konversationId: konversationId, panelOpen: ! panel.hidden, lastActivityAt: Date.now() } )
 				);
 			} catch ( error ) {
 				// Speichern fehlgeschlagen (z. B. Privacy-Modus/voller Storage) -
@@ -2183,6 +2205,11 @@
 		if ( storedSession && storedSession.renderedTurns.length ) {
 			renderedTurns = storedSession.renderedTurns;
 			messages = storedSession.messages;
+			// DT-75: aeltere, vor diesem Auftrag gespeicherte Sitzungen haben
+			// kein konversationId-Feld - undefined bleibt dann einfach null
+			// (gleichwertig zu "neues Gespraech", siehe Variablendeklaration
+			// oben), kein Sonderfall noetig.
+			konversationId = storedSession.konversationId || null;
 			renderedTurns.forEach( function ( turn ) {
 				renderMessageElement( turn.rolle, turn.text );
 				if ( turn.rolle === 'bot' && turn.erkannte_wuensche ) {
@@ -2654,6 +2681,23 @@
 				throw new Error( STR_TOO_MANY_LIVE_DATA_REQUESTS );
 			}
 
+			// BUGFIX DT-75 (Befund Infrastruktur, 12.10.2026, DT-79-Testlauf):
+			// MUSS bereits HIER aus der Pause-Antwort uebernommen werden, VOR
+			// dem callAgentContinueWithLiveData()-Aufruf unten (der die
+			// Kennung aus dieser geschlossenen Variable liest, siehe dort) -
+			// vorher wurde konversationId erst im .then() am Ende von
+			// handleSendMessage() aus dem FERTIG-Ergebnis gesetzt,
+			// callAgentContinueWithLiveData() schickte also bei JEDER
+			// Live-Daten-Pause konversation_id: null. Die Kern-API erfindet
+			// dafuer serverseitig eine NICHT gespeicherte Zufalls-UUID
+			// (core/tracking/agent.py, ist_fortsetzung_bestehender_zug), die
+			// als Kennung fuer die naechste Kundennachricht verwendet wurde -
+			// dort unbekannt, also als neues, abzurechnendes Gespraech
+			// gezaehlt. Praktisch jede Folgefrage nach einer Live-Daten-Pause
+			// (bei Produktfragen der Normalfall) verbrauchte dadurch ein
+			// neues Gespraech, die 20-Nachrichten-Regel griff nie.
+			konversationId = result.konversation_id;
+
 			return fetchProductsBySkus( result.skus ).then( function ( products ) {
 				products.forEach( function ( product ) {
 					productContextBySku[ product.sku ] = product;
@@ -2751,6 +2795,10 @@
 				} )
 				.then( function ( result ) {
 					messages = result.messages;
+					// DT-75: siehe Variablendeklaration oben - IMMER Teil der
+					// Antwort (auch bei einer Sperre), wird fuer die naechste
+					// Kundennachricht unveraendert wieder mitgeschickt.
+					konversationId = result.konversation_id;
 
 					// TEIL B (siehe Modul-Docstring): der Agent kennt keine
 					// Bilder (empfehlungen hat kein Bild-Feld) - image_url

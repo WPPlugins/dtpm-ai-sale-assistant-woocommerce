@@ -5,9 +5,9 @@ Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 8.2
 WC requires at least: 8.0
-WC tested up to: 11.1
+WC tested up to: 11.2
 Requires Plugins: woocommerce
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,7 +38,7 @@ DT-PM AI Sale Assistant for WooCommerce (DT-PM AI Sale Assistant for short) is n
 
 This plugin relies on our own hosted backend service ("DT-PM AI Sale Assistant service", currently reachable at `https://api.dt-pm.eu`) to do the actual AI work behind the recommendations. Here is exactly what is sent to that service, and when:
 
-1. **When you click "Connect this store"** (shown on every DT-PM AI Sale Assistant admin page until you do, right after activating the plugin): your store's web address and store name are sent once, to set up an account for your store on our service so the advice features can work at all. Nothing is sent automatically on activation itself - the plugin waits for this explicit action.
+1. **When you click "Connect this store"** (shown on every DT-PM AI Sale Assistant admin page until you do, right after activating the plugin): your store's web address and store name are sent once, to set up an account for your store on our service so the advice features can work at all. You confirm the current version of our AVV (data processing agreement) as part of this same step, and that version number is sent along with it; the agreement text itself is read from, and the version number checked against, our service beforehand (no store data sent for that check). If you connected before this confirmation step existed, a dashboard banner asks you to confirm the current AVV version afterwards in the same way. Nothing is sent automatically on activation itself - the plugin waits for this explicit action.
 
 2. **While the plugin stays active, on an ongoing schedule:** the plugin automatically checks in with our service multiple times a day and once a week. These automatic check-ins send only your store's account identifier - never any product information - and are used to keep your account up to date (for example, tracking your free trial month, keeping previously-submitted product availability current, and, if you've connected a dt-pm.eu license key, confirming with our service that it's still valid). These check-ins only happen once your store is actually connected (see "Installation" below) - none of them run beforehand.
 
@@ -93,16 +93,28 @@ Use the support contact configured in the plugin's settings page (email or a lin
 
 == Changelog ==
 
+= 1.3.0 =
+Requires Kern-API >= commit 9a769d8 - this version tracks a server-issued conversation identifier (`konversation_id`) across turns, shows the new mandatory AVV-consent checkbox/catch-up banner, and uses a new non-destructive category-save endpoint; an older Kern-API without `GET /avv/aktuelle-fassung`, `POST /tenants/{tenant_id}/avv-zustimmung`, `POST /categories/aenderungen-speichern`, or the `konversation_id` handling in `POST /agent/turn`/`POST /agent/continue-with-live-data` would reject or silently ignore these calls.
+* Added: a conversation of up to 20 customer messages now counts as a single billable conversation instead of billing every message separately.
+* Added: connecting your store now requires agreeing to the current AVV (data processing agreement); an existing store that hasn't yet agreed sees a dashboard reminder, with no interruption to the chat widget.
+* Added: the Category Analysis page can now save small changes (rename, move, add, or remove a group) without rebuilding everything from scratch, keeping causal chains and already-processed products for unchanged groups.
+* Changed: the "Standalone variant" vs. "Order option only" explanation on the Product Coverage page is now also shown above the table, not just as a tooltip.
+* Changed: the free-tier catalog-limit queue message no longer implies your current plan is the one limiting it.
+
 = 1.2.0 =
+Requires Kern-API >= commit a2995ac - the plugin now requests a short-lived Storefront-Token (`POST /tenants/{tenant_id}/storefront-token`) instead of sending the permanent tenant secret directly from the browser; an older Kern-API without this endpoint would reject every browser request once the plugin stops also offering the secret, so this is a hard requirement starting with this version.
 * Changed: the chat widget's own secret no longer appears in the page source sent to shoppers' browsers - it now fetches a short-lived access token from the store's own server right when the widget loads, instead.
 
 = 1.1.3 =
+Requires Kern-API >= commit 3c31fd7 (unchanged from 1.1.2) - this is a pure frontend/JS fix, no Kern-API dependency.
 * Fixed: after confirming a Category Analysis, the Causal Chains tab (and, after confirming a Causal Chain, the Product Coverage tab) still said "not done yet" for it until the page was reloaded - switching tabs without reloading now refreshes that status correctly.
 
 = 1.1.2 =
+Requires Kern-API >= commit 3c31fd7 (unchanged from 1.1.1) - this fix calls only the already-existing `GET /variation-attributes` endpoint, no new Kern-API dependency.
 * Fixed: the hourly catch-up check for incomplete product processing could report the wrong price/SKU for a product with multiple customer-relevant option combinations (e.g. several colors), using the overall product's own (often blank) price/SKU instead of the matching option's - the manual "Process remaining" button already handled this correctly; the hourly check now uses the same logic.
 
 = 1.1.1 =
+Requires Kern-API >= commit 3c31fd7 - an older Kern-API simply ignores the new `vollstaendiger_katalog` field this version adds to its "process subcategory" request (safe, additive field), but without it the orphan-cleanup fix below has no effect server-side.
 * Fixed: an automatic catch-up run for a handful of still-missing products (the hourly background check, or clicking "Process remaining" right after a few products failed to process) could wipe out the rest of an already-processed subcategory's recommendations - the run now only clears out genuinely removed products when it actually has the complete, current product list, not a partial one.
 * Fixed: the product name, price, panel title and footer text in the chat widget now match the intended design sizes (price in particular was noticeably too small).
 * Changed: the short "thinking trace" line during a search now shows only the current step and disappears once the answer arrives, instead of staying visible afterwards as a summary.
@@ -110,6 +122,7 @@ Use the support contact configured in the plugin's settings page (email or a lin
 * Fixed: several backoffice screens (status/plan, settings, catalog diagnosis, product coverage, causal chains) had untranslated text in the bundled German translations; also made the informal/formal address consistent throughout (previously mixed within the same file) and corrected a few translation errors and missing umlauts. Austrian and Swiss German now match the informal German translation.
 
 = 1.1.0 =
+Requires Kern-API >= commit 06b1350 (current production state at release time) - older plugin versions keep working against this Kern-API, but the "In stock" label, the real search-hit count, and the "What I understood" box need this Kern-API version to actually show (both fields are purely additive, an older plugin simply ignores them).
 * Added: the chat widget's look now matches the current design, with a readable color contrast guaranteed against the shop's own theme and corner rounding that no longer overlaps longer, wrapped text.
 * Added: a recommended product card now states "In stock"; the assistant's short progress line names the real number of matching products found and shows which of the customer's own stated preferences it picked up on.
 * Added: the widget now picks up the shop's color/corner-radius/font from more sources (a real button, the theme's own design settings, or a generic page element) instead of only the product page's "Add to cart" button, so it matches the theme consistently on every page, not just product pages.

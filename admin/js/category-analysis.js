@@ -3,14 +3,17 @@
  * kein Framework. Kategorien/Beispielprodukte UND die Tenant-ID (Abschnitt
  * 4.7 - keine manuelle Eingabe) kommen bereits serverseitig aufbereitet aus
  * category-analysis-page.php (wp_localize_script), dieses Skript ruft nur
- * POST /categories/analyze, POST /categories/confirm und GET /categories/state
- * gegen die Kern-API auf (plus einen WP-AJAX-Aufruf fuer frische Kategorien,
- * siehe fetchFreshCategories()).
+ * POST /categories/analyze, POST /categories/confirm, POST
+ * /categories/aenderungen-speichern und GET /categories/state gegen die
+ * Kern-API auf (plus einen WP-AJAX-Aufruf fuer frische Kategorien, siehe
+ * fetchFreshCategories()).
  *
  * UI-Modell: Zuordnung ueber ein Dropdown pro Kategorie (statt Drag&Drop),
  * mit "+ Neue Gruppe..." als letzter Option. Gruppen bleiben bestehen, auch
- * wenn ihnen keine Kategorie mehr zugeordnet ist - sie werden nur beim
- * Speichern (POST /categories/confirm) automatisch herausgefiltert.
+ * wenn ihnen keine Kategorie mehr zugeordnet ist - sie werden erst beim
+ * Speichern automatisch herausgefiltert (und loesen dann, falls sie vorher
+ * eine echte subcategory_id trugen, eine Loeschbestaetigung aus, siehe
+ * handleSaveChangesClick() unten).
  *
  * Beim Laden wird zuerst GET /categories/state geprueft (gespeicherter
  * Stand aus einem frueheren Bestaetigen). Gibt es einen, werden die
@@ -21,6 +24,23 @@
  * (Differenz-Update, siehe handleUpdateOnlyClick()). Ohne gespeicherten
  * Stand bleiben beide Buttons versteckt, es erscheint nur der gewohnte
  * "Analysieren"-Button.
+ *
+ * DT-61 ("Danach": "WooCommerce-Plugin: eigene Entscheidung DT", hier
+ * umgesetzt): EIN sichtbarer Speichern-Button (#ki-berater-confirm-button),
+ * dessen Beschriftung/Verhalten je nach Herkunft des aktuell bearbeiteten
+ * Standes umschaltet (isEditingSavedState, siehe unten) - NACH einer
+ * frischen (Komplett-)Analyse bleibt es wie bisher "Save" -> vollstaendiger
+ * Ersatz per POST /categories/confirm (bisheriger, bewusst weiterhin
+ * destruktiver Weg). Wird dagegen ein bereits gespeicherter Stand nur
+ * bearbeitet (geladen per loadSavedState() oder nach einem vorherigen
+ * Speichern selbst), zeigt der Button "Save changes" -> vergleichender
+ * Diff per POST /categories/aenderungen-speichern (handleSaveChangesClick()),
+ * der bestehende subcategory_id/Kausalketten fuer unveraenderte/umbenannte/
+ * verschobene Gruppen erhaelt. Nur echte, dem Nutzer ausdruecklich per
+ * window.confirm() bestaetigte Loeschungen (Gruppe geleert oder
+ * abgewaehlt) werden dabei an bestaetigte_loeschungen gemeldet - ohne diese
+ * Bestaetigung lehnt die Kern-API den Request ab (siehe
+ * admin/category_analysis.py aenderungen_speichern()).
  *
  * categoryKey()/computeCategoryAssignment() sind bewusst reine Funktionen
  * ohne DOM-Zugriff (siehe dtpm-ai-sale-assistant-woocommerce/tests/category-analysis.test.js):
@@ -130,6 +150,19 @@
 	var STR_TABLE_HEADER_CATEGORY = strings.tableHeaderCategory || 'Category';
 	var STR_TABLE_HEADER_GROUP = strings.tableHeaderGroup || 'Group';
 	var STR_NEW_GROUP_OPTION_LABEL = strings.newGroupOptionLabel || '+ New group...';
+	// DT-61 ("Danach"): Speichern-Button schaltet je nach isEditingSavedState
+	// zwischen diesen beiden Beschriftungen um (updateSaveButtonLabel()).
+	var STR_SAVE_LABEL = strings.saveLabel || 'Save';
+	var STR_SAVE_CHANGES_LABEL = strings.saveChangesLabel || 'Save changes';
+	var STR_AENDERN_FAILED = strings.aendernFailed || 'Saving changes failed (HTTP ';
+	var STR_AENDERN_FAILED_PREFIX = strings.aendernFailedPrefix || 'Saving changes failed: ';
+	var STR_CONFIRM_DELETE_GROUPS_PREFIX =
+		strings.confirmDeleteGroupsPrefix ||
+		'The following groups will be permanently deleted, including their causal chains and processed products: ';
+	var STR_CONFIRM_DELETE_GROUPS_SUFFIX = strings.confirmDeleteGroupsSuffix || '. Continue?';
+	var STR_GROUP_LABEL_SINGULAR = strings.groupLabelSingular || 'group';
+	var STR_GROUP_LABEL_PLURAL = strings.groupLabelPlural || 'groups';
+	var STR_GROUPS_DELETED_SUFFIX = strings.groupsDeletedSuffix || ' deleted.';
 
 	function categoryKey( categoryId ) {
 		return String( categoryId );
@@ -151,10 +184,27 @@
 	// funktioniert dadurch unveraendert weiter (der Sentinel ist nie null).
 	var NOT_DIAGNOSE_VALUE = '__not_diagnose__';
 
-	// groups: [{ name: string, reasoning: string, included: boolean }]
+	// groups: [{ id: string|null, name: string, reasoning: string, included: boolean }]
+	// id ist die echte subcategory_id aus einem gespeicherten Stand
+	// (initializeState() aus suggestion.subcategory_id, siehe
+	// admin/category_analysis.py SuggestedGroup) oder null fuer eine neue,
+	// noch nie gespeicherte Gruppe (frische Analyse, manuell per
+	// createGroup() angelegt, oder per mergeNewSuggestions() neu
+	// hinzugekommen) - entscheidet in handleSaveChangesClick(), welche
+	// bestehenden Gruppen durch Abwesenheit im Request geloescht wuerden.
 	var groups = [];
 	// categoryAssignment: { categoryKey(categoryId): groupIndex|NOT_DIAGNOSE_VALUE|null }
 	var categoryAssignment = {};
+	// DT-61 ("Danach"): true, solange der aktuell bearbeitete Zustand von
+	// einem bereits gespeicherten Stand abstammt (loadSavedState() oder nach
+	// einem eigenen erfolgreichen Speichern-Aufruf, EGAL ueber welchen der
+	// beiden Endpunkte) - steuert, ob der Speichern-Button per
+	// POST /categories/confirm (false, vollstaendiger Ersatz, nur direkt
+	// nach einer frischen (Komplett-)Analyse) oder per
+	// POST /categories/aenderungen-speichern (true) speichert. "Nur
+	// aktualisieren" (handleUpdateOnlyClick()) aendert diesen Wert bewusst
+	// NICHT - ein Differenz-Update bleibt im jeweils schon gesetzten Modus.
+	var isEditingSavedState = false;
 	// notDiagnoseReasoningByKey: { categoryKey(categoryId): reasoning } - NUR
 	// fuer Kategorien, die aktuell in categoryAssignment auf NOT_DIAGNOSE_VALUE
 	// stehen (siehe handleCategoryAssignmentChange() fuer die Aufraeumregel
@@ -390,6 +440,36 @@
 	}
 
 	/**
+	 * Gegenstueck zu confirmGroups() fuer DT-61 ("Danach"): vergleicht statt
+	 * zu ersetzen (siehe admin/category_analysis.py aenderungen_speichern()).
+	 * groupsToSave traegt pro Gruppe zusaetzlich id (echte subcategory_id
+	 * oder null fuer neu, siehe collectAendernGroups()). bestaetigteLoeschungen
+	 * sind die subcategory_ids, deren Loeschung der Nutzer bereits per
+	 * window.confirm() bestaetigt hat (handleSaveChangesClick()) - ohne sie
+	 * lehnt die Kern-API jede implizite Loeschung mit 422 ab.
+	 */
+	function aendernGroups( groupsToSave, notDiagnoseToSave, bestaetigteLoeschungen ) {
+		return fetch( apiUrl + '/categories/aenderungen-speichern', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				'X-Tenant-Secret': apiSecret,
+			},
+			body: JSON.stringify( {
+				tenant_id: tenantId,
+				groups: groupsToSave,
+				nicht_diagnostizieren: notDiagnoseToSave,
+				bestaetigte_loeschungen: bestaetigteLoeschungen,
+			} ),
+		} ).then( function ( response ) {
+			if ( ! response.ok ) {
+				throw new Error( STR_AENDERN_FAILED + response.status + ').' );
+			}
+			return response.json();
+		} );
+	}
+
+	/**
 	 * Frischer Kategorienbestand per WP-AJAX (kein kompletter Seiten-Reload) -
 	 * fuer "Nur aktualisieren" (handleUpdateOnlyClick()). Liefert dieselbe
 	 * Form wie kiBeraterCategoryConfig: { categories, sampleProducts }.
@@ -429,10 +509,21 @@
 	 * core/tracking/category_analysis.py nicht vorkommen, ist hier trotzdem
 	 * deterministisch aufgeloest statt vom Objekt-Feld-Iterationsverhalten
 	 * abzuhaengen).
+	 *
+	 * DT-61 ("Danach"): uebernimmt subcategory_id (gesetzt von GET
+	 * /categories/state, siehe admin/category_analysis.py SuggestedGroup -
+	 * bei einem frischen /analyze-Vorschlag immer undefined/null) als
+	 * group.id - das ist die Grundlage fuer handleSaveChangesClick()/
+	 * collectAendernGroups().
 	 */
 	function initializeState( suggestions, notDiagnoseSuggestions ) {
 		groups = suggestions.map( function ( suggestion ) {
-			return { name: suggestion.suggested_name, reasoning: suggestion.reasoning, included: true };
+			return {
+				id: suggestion.subcategory_id || null,
+				name: suggestion.suggested_name,
+				reasoning: suggestion.reasoning,
+				included: true,
+			};
 		} );
 
 		categoryAssignment = computeCategoryAssignment( categories, suggestions );
@@ -467,6 +558,7 @@
 			if ( groupIndex === -1 ) {
 				groupIndex = groups.length;
 				groups.push( {
+					id: null,
 					name: suggestion.suggested_name,
 					reasoning: suggestion.reasoning,
 					included: true,
@@ -521,7 +613,7 @@
 	}
 
 	function createGroup( name ) {
-		groups.push( { name: name, reasoning: STR_MANUALLY_CREATED, included: true } );
+		groups.push( { id: null, name: name, reasoning: STR_MANUALLY_CREATED, included: true } );
 		return groups.length - 1;
 	}
 
@@ -606,6 +698,25 @@
 		renderCategoryAssignments();
 		updateVisibility();
 		updateUnassignedHint();
+		updateSaveButtonLabel();
+	}
+
+	/**
+	 * DT-61 ("Danach"): Beschriftung des (einzigen) Speichern-Buttons nach
+	 * isEditingSavedState - siehe Modul-Docblock oben fuer die Begruendung,
+	 * warum ein Button mit umschaltendem Verhalten statt zwei dauerhaft
+	 * nebeneinander sichtbarer Buttons. dataset.originalText wird dabei
+	 * bewusst geloescht, damit setButtonLoading() beim naechsten Speichern-
+	 * Klick die HIER gerade gesetzte, aktuelle Beschriftung als Ausgangstext
+	 * erfasst statt eine evtl. veraltete aus einem fruehen Modus.
+	 */
+	function updateSaveButtonLabel() {
+		var button = document.getElementById( 'ki-berater-confirm-button' );
+		if ( ! button ) {
+			return;
+		}
+		button.textContent = isEditingSavedState ? STR_SAVE_CHANGES_LABEL : STR_SAVE_LABEL;
+		delete button.dataset.originalText;
 	}
 
 	/**
@@ -1045,6 +1156,38 @@
 	}
 
 	/**
+	 * Gegenstueck zu collectConfirmedGroups() fuer DT-61 ("Danach"): gleiche
+	 * Filterung (nur nicht-leere, angehakte Gruppen), zusaetzlich aber mit
+	 * group.id (echte subcategory_id oder null fuer eine neue Gruppe) - das
+	 * braucht POST /categories/aenderungen-speichern, um bestehende Gruppen
+	 * wiederzuerkennen statt sie neu anzulegen (siehe
+	 * admin/category_analysis.py AendernGroup). Fuer
+	 * handleSaveChangesClick()'s Loeschungs-Erkennung zaehlt JEDE bestehende
+	 * Gruppe (group.id gesetzt), die hier NICHT mehr auftaucht (leer
+	 * geworden oder abgewaehlt), als implizite Loeschung - exakt dieselbe
+	 * Filterung wie oben, nur eben ebenfalls auf diese Weise sichtbar.
+	 */
+	function collectAendernGroups() {
+		return groups
+			.map( function ( group, groupIndex ) {
+				return { group: group, categoryIds: categoryIdsForGroup( groupIndex ) };
+			} )
+			.filter( function ( entry ) {
+				return entry.categoryIds.length > 0 && entry.group.included;
+			} )
+			.map( function ( entry ) {
+				return {
+					id: entry.group.id || null,
+					name: entry.group.name,
+					source_categories: entry.categoryIds.map( function ( categoryId ) {
+						var category = categoriesById[ categoryId ];
+						return { id: categoryId, name: category ? category.name : categoryId };
+					} ),
+				};
+			} );
+	}
+
+	/**
 	 * Folgeauftrag "'Nicht diagnostizieren' als dritte Vorschlagsart":
 	 * Gegenstueck zu collectConfirmedGroups() - anders als bei Gruppen gibt
 	 * es keine "included"-Checkbox und keine Leer-Filterung noetig (jeder
@@ -1109,6 +1252,11 @@
 		analyzeCategories( categories, sampleProducts )
 			.then( function ( result ) {
 				initializeState( result.suggestions, result.nicht_diagnostizieren );
+				// Frische (Komplett-)Analyse: keine echten subcategory_ids mehr
+				// lokal bekannt - der naechste Speichern-Klick MUSS deshalb
+				// wieder vollstaendig ersetzen (POST /categories/confirm), siehe
+				// Modul-Docblock oben.
+				isEditingSavedState = false;
 				renderAll();
 				showStatusMessage( STR_ANALYSIS_COMPLETE, 'success', true );
 			} )
@@ -1241,6 +1389,11 @@
 				return fetchState()
 					.then( function ( stateResult ) {
 						initializeState( stateResult.suggestions, stateResult.nicht_diagnostizieren );
+						// Ab jetzt existiert ein gespeicherter Stand mit echten
+						// subcategory_ids - der naechste Speichern-Klick soll
+						// deshalb nicht mehr vollstaendig ersetzen, sondern
+						// vergleichend speichern (handleSaveChangesClick()).
+						isEditingSavedState = true;
 						renderAll();
 						setAnalyzeButtonVisible( false );
 						setReanalyzeButtonsVisible( true );
@@ -1280,6 +1433,150 @@
 	}
 
 	/**
+	 * DT-61 ("Danach"): vergleichendes Speichern fuer einen bereits
+	 * gespeicherten, gerade bearbeiteten Stand (isEditingSavedState true) -
+	 * Gegenstueck zu handleConfirmClick() oben, ruft POST
+	 * /categories/aenderungen-speichern statt /categories/confirm auf und
+	 * erhaelt dadurch subcategory_id/Kausalketten fuer jede unveraenderte/
+	 * umbenannte/verschobene Gruppe.
+	 *
+	 * Ermittelt VOR dem eigentlichen Request lokal, welche bestehenden
+	 * Gruppen (group.id gesetzt) im zu sendenden groups-Array fehlen wuerden
+	 * (leer geworden durch "In andere Gruppe zusammenfuehren" oder per
+	 * Checkbox abgewaehlt) - genau das waeren implizite Loeschungen, die die
+	 * Kern-API ohne bestaetigte_loeschungen mit 422 ablehnt (Freigabe-
+	 * Bedingung 2, siehe admin/category_analysis.py). Gibt es solche, zeigt
+	 * ein window.confirm() mit den betroffenen Namen (analog zum
+	 * bestehenden STR_CONFIRM_REANALYZE-Hinweis bei "Komplett neu
+	 * analysieren") - erst nach Bestaetigung werden ihre IDs mitgeschickt,
+	 * bei Abbruch wird gar nicht erst gespeichert.
+	 */
+	function handleSaveChangesClick() {
+		if ( ! tenantId ) {
+			showStatusMessage( STR_NO_TENANT_ID_FOUND, 'error', false );
+			return;
+		}
+
+		var aendernGroupsPayload = collectAendernGroups();
+		var confirmedNotDiagnose = collectConfirmedNotDiagnose();
+		if ( ! aendernGroupsPayload.length && ! confirmedNotDiagnose.length ) {
+			showStatusMessage( STR_NO_GROUPS_OR_NOT_DIAGNOSE, 'error', false );
+			return;
+		}
+
+		var submittedIds = {};
+		aendernGroupsPayload.forEach( function ( group ) {
+			if ( group.id ) {
+				submittedIds[ group.id ] = true;
+			}
+		} );
+		var toDelete = groups.filter( function ( group ) {
+			return group.id && ! submittedIds[ group.id ];
+		} );
+
+		var bestaetigteLoeschungen = [];
+		if ( toDelete.length ) {
+			var namesToDelete = toDelete
+				.map( function ( group ) {
+					return group.name;
+				} )
+				.join( ', ' );
+			if ( ! window.confirm( STR_CONFIRM_DELETE_GROUPS_PREFIX + namesToDelete + STR_CONFIRM_DELETE_GROUPS_SUFFIX ) ) {
+				return;
+			}
+			bestaetigteLoeschungen = toDelete.map( function ( group ) {
+				return group.id;
+			} );
+		}
+
+		hideStatusMessage();
+		var button = document.getElementById( 'ki-berater-confirm-button' );
+		setButtonLoading( button, true, STR_SAVING );
+
+		aendernGroups( aendernGroupsPayload, confirmedNotDiagnose, bestaetigteLoeschungen )
+			.then( function ( result ) {
+				var names = result.gruppen
+					.map( function ( item ) {
+						return item.name;
+					} )
+					.join( ', ' );
+				var excludedSuffix = result.excluded_count
+					? ', ' +
+						result.excluded_count +
+						' ' +
+						( result.excluded_count === 1 ? STR_CATEGORY_LABEL_SINGULAR : STR_CATEGORY_LABEL_PLURAL ) +
+						STR_EXCLUDED_MARKED_SUFFIX
+					: '';
+				var deletedSuffix = result.geloescht.length
+					? ', ' +
+						result.geloescht.length +
+						' ' +
+						( result.geloescht.length === 1 ? STR_GROUP_LABEL_SINGULAR : STR_GROUP_LABEL_PLURAL ) +
+						STR_GROUPS_DELETED_SUFFIX
+					: '';
+
+				// Gleiches Prinzip wie handleConfirmClick() oben: lokalen
+				// Zustand nicht einfach stehen lassen, sondern per fetchState()
+				// durch den tatsaechlich gespeicherten, bereinigten Stand
+				// ersetzen.
+				return fetchState()
+					.then( function ( stateResult ) {
+						initializeState( stateResult.suggestions, stateResult.nicht_diagnostizieren );
+						isEditingSavedState = true;
+						renderAll();
+						setAnalyzeButtonVisible( false );
+						setReanalyzeButtonsVisible( true );
+						showStatusMessage(
+							result.gruppen.length +
+								' ' +
+								( result.gruppen.length === 1
+									? STR_SUBCATEGORY_LABEL_SINGULAR
+									: STR_SUBCATEGORY_LABEL_PLURAL ) +
+								STR_SAVED_COLON_SUFFIX +
+								names +
+								excludedSuffix +
+								deletedSuffix,
+							'success',
+							true
+						);
+					} )
+					.catch( function ( error ) {
+						showStatusMessage(
+							result.gruppen.length +
+								' ' +
+								( result.gruppen.length === 1
+									? STR_SUBCATEGORY_LABEL_SINGULAR
+									: STR_SUBCATEGORY_LABEL_PLURAL ) +
+								STR_SAVED_BUT_DISPLAY_UPDATE_FAILED_SUFFIX +
+								error.message,
+							'error',
+							false
+						);
+					} );
+			} )
+			.catch( function ( error ) {
+				showStatusMessage( STR_AENDERN_FAILED_PREFIX + error.message, 'error', false );
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+			} );
+	}
+
+	/**
+	 * DT-61 ("Danach"): einziger an #ki-berater-confirm-button gebundener
+	 * Click-Handler - entscheidet nach isEditingSavedState, welcher der
+	 * beiden obigen Speichern-Wege tatsaechlich laeuft (siehe Modul-
+	 * Docblock oben).
+	 */
+	function handleSaveButtonClick() {
+		if ( isEditingSavedState ) {
+			handleSaveChangesClick();
+		} else {
+			handleConfirmClick();
+		}
+	}
+
+	/**
 	 * Beim Laden zuerst GET /categories/state - gibt es dort Ergebnisse,
 	 * direkt damit befuellen (KEIN automatischer /categories/analyze-Aufruf)
 	 * und sofort rendern, kein vorgeschalteter Auswahl-Modus mehr. Ohne
@@ -1311,6 +1608,10 @@
 				}
 
 				initializeState( result.suggestions, result.nicht_diagnostizieren );
+				// Ein gespeicherter Stand wird hier bearbeitet, nicht frisch
+				// analysiert - der Speichern-Button soll deshalb vergleichend
+				// speichern (handleSaveChangesClick()), siehe Modul-Docblock oben.
+				isEditingSavedState = true;
 				renderAll();
 				setAnalyzeButtonVisible( false );
 				setReanalyzeButtonsVisible( true );
@@ -1349,7 +1650,7 @@
 				analyzeButton.addEventListener( 'click', handleAnalyzeClick );
 			}
 			if ( confirmButton ) {
-				confirmButton.addEventListener( 'click', handleConfirmClick );
+				confirmButton.addEventListener( 'click', handleSaveButtonClick );
 			}
 			if ( reanalyzeButton ) {
 				reanalyzeButton.addEventListener( 'click', handleFullReanalyzeClick );

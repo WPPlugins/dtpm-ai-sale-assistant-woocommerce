@@ -282,6 +282,14 @@ function ki_berater_render_settings_page() {
 				'loadingSavedState'                => __( 'Loading saved status...', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'connectionStatusLoadFailedPrefix' => __( 'Connection status could not be loaded: ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'settingsSaved'                    => __( 'Settings saved.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// DT-72 (admin/dashboard-page.php #ki-berater-avv-banner):
+				// Praefix/Suffix statt eines einzelnen Platzhalter-Strings -
+				// die Fassungsnummer wird erst nach GET /tenants/me bekannt,
+				// gleiches Zusammensetzungs-Prinzip wie ueberall sonst in
+				// dieser Datei.
+				'avvBannerTextPrefix'              => __( 'Please accept the current Data Processing Agreement (version ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'avvBannerTextSuffix'              => __( ').', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'avvBannerFailedPrefix'            => __( 'Saving failed: ', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
 	);

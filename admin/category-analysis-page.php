@@ -272,6 +272,19 @@ function ki_berater_render_category_analysis_page() {
 				'tableHeaderCategory'        => __( 'Category', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'tableHeaderGroup'           => __( 'Group', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'newGroupOptionLabel'        => __( '+ New group...', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// DT-61 ("Danach"): Speichern-Button schaltet je nach Herkunft
+				// des bearbeiteten Standes zwischen diesen Beschriftungen/
+				// Meldungen um - siehe admin/js/category-analysis.js Modul-
+				// Docblock (isEditingSavedState) fuer den Hintergrund.
+				'saveLabel'                  => __( 'Save', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'saveChangesLabel'           => __( 'Save changes', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'aendernFailed'              => __( 'Saving changes failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'aendernFailedPrefix'        => __( 'Saving changes failed: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'confirmDeleteGroupsPrefix'  => __( 'The following groups will be permanently deleted, including their causal chains and processed products: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'confirmDeleteGroupsSuffix'  => __( '. Continue?', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'groupLabelSingular'         => __( 'group', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'groupLabelPlural'           => __( 'groups', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'groupsDeletedSuffix'        => __( ' deleted.', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
 	);

@@ -2,14 +2,14 @@
 /**
  * Plugin Name: DT-PM AI Sale Assistant for WooCommerce
  * Description: Thin wp-admin interface for the AI product advisor (ARCHITECTURE.md section 2.1). Renders no business logic itself, only calls the Kern-API.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Author: KI-Produktberater-Team
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: dtpm-ai-sale-assistant-woocommerce
  * Domain Path: /languages
  * WC requires at least: 8.0
- * WC tested up to: 11.1
+ * WC tested up to: 11.2
  * Requires Plugins: woocommerce
  *
  * Kapselungsregel (ARCHITECTURE.md Abschnitt 2): Dieses Plugin gehoert zur
@@ -63,7 +63,7 @@ define( 'KI_BERATER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 // Header oben halten, bei jeder Aenderung an admin/js/*.js ODER admin/css/*.css
 // BEIDE hochzaehlen (war zuletzt auseinandergelaufen - 0.1.13 im Header,
 // 0.1.12 hier - hiermit wieder angeglichen).
-define( 'KI_BERATER_VERSION', '1.2.0' );
+define( 'KI_BERATER_VERSION', '1.3.0' );
 
 require_once KI_BERATER_PLUGIN_DIR . 'admin/diagnosis-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/category-analysis-page.php';
@@ -187,6 +187,36 @@ function ki_berater_activate() {
 add_action( 'wp_ajax_ki_berater_connect_store', 'ki_berater_ajax_connect_store' );
 
 /**
+ * DT-72 (Entscheidung DT/Infrastruktur 11.10.2026, siehe
+ * VORSCHLAG-DT-72-avv-zustimmung-backoffice-2026-10-11.md): liefert die
+ * aktuelle AVV-Fassungsnummer (Auftragsverarbeitungsvertrag) + beide
+ * Sprachfassungs-URLs von GET /avv/aktuelle-fassung
+ * (admin/avv.py, BEWUSST OHNE X-Tenant-Secret - oeffentlicher,
+ * mandantenloser Wert, siehe dortiger Docblock). Wird SERVERSEITIG beim
+ * Rendern des "Connect this store"-Hinweises aufgerufen (nicht per AJAX
+ * aus dem Browser) - zu diesem Zeitpunkt existiert noch keine tenant_id/
+ * kein Secret, aber auch kein Grund, einen zusaetzlichen Ajax-Umweg fuer
+ * einen rein lesenden, oeffentlichen Wert einzufuehren. null bei jedem
+ * Fehler (Netzwerk, falscher Status, unvollstaendige Antwort) - der
+ * Aufrufer zeigt dann bewusst GAR KEIN Connect-Formular an: ohne die
+ * aktuelle Fassungsnummer gibt es keine informierte Zustimmung.
+ */
+function ki_berater_fetch_avv_fassung() {
+	$response = wp_remote_get(
+		trailingslashit( KI_BERATER_API_URL ) . 'avv/aktuelle-fassung',
+		array( 'timeout' => 10 )
+	);
+	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+		return null;
+	}
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( empty( $body['fassung'] ) || empty( $body['url_de'] ) || empty( $body['url_en'] ) ) {
+		return null;
+	}
+	return $body;
+}
+
+/**
  * Fuehrt die Tenant-Selbstregistrierung aus, ausgeloest durch den
  * "Connect this store"-Button in ki_berater_maybe_show_connection_notice()
  * (admin/js/connect.js) - siehe Docblock von ki_berater_activate() oben fuer
@@ -195,6 +225,14 @@ add_action( 'wp_ajax_ki_berater_connect_store', 'ki_berater_ajax_connect_store' 
  * gespeicherte Tenant-ID (und, nur bei einer tatsaechlich NEUEN
  * Registrierung, das API-Secret - siehe admin/tenant_registration.py
  * RegisterResponse, "NUR EINMAL angezeigt, analog zu einem API-Schluessel").
+ *
+ * DT-72: nimmt zusaetzlich avv_fassung aus dem AJAX-Request entgegen (vom
+ * Haken in ki_berater_maybe_show_connection_notice()/connect.js gesetzt)
+ * und reicht sie unveraendert an POST /tenants/register weiter - dieser
+ * Handler selbst validiert/vergleicht die Fassungsnummer NICHT (das
+ * macht die Kern-API, siehe RegisterRequest.avv_fassung-Docstring),
+ * ebenso wenig ERZWINGT er sie serverseitig (ein aelteres Plugin-JS ohne
+ * dieses Feld registriert weiterhin normal).
  */
 function ki_berater_ajax_connect_store() {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -203,17 +241,20 @@ function ki_berater_ajax_connect_store() {
 
 	check_ajax_referer( 'ki_berater_connect_store', 'nonce' );
 
+	$request_body = array(
+		'shop_url'    => get_site_url(),
+		'shop_name'   => get_bloginfo( 'name' ),
+		'shop_system' => 'woocommerce',
+	);
+	if ( ! empty( $_POST['avv_fassung'] ) ) {
+		$request_body['avv_fassung'] = sanitize_text_field( wp_unslash( $_POST['avv_fassung'] ) );
+	}
+
 	$response = wp_remote_post(
 		trailingslashit( KI_BERATER_API_URL ) . 'tenants/register',
 		array(
 			'headers' => array( 'Content-Type' => 'application/json' ),
-			'body'    => wp_json_encode(
-				array(
-					'shop_url'    => get_site_url(),
-					'shop_name'   => get_bloginfo( 'name' ),
-					'shop_system' => 'woocommerce',
-				)
-			),
+			'body'    => wp_json_encode( $request_body ),
 			'timeout' => 10,
 		)
 	);
@@ -385,16 +426,24 @@ function ki_berater_maybe_show_connection_notice() {
 		true
 	);
 
+	// DT-72: ohne die aktuelle Fassungsnummer gibt es keine informierte
+	// Zustimmung - siehe ki_berater_fetch_avv_fassung()-Docblock. $avv ist
+	// null bei jedem Fehler, der Haken/Button erscheinen dann gar nicht
+	// erst (siehe Markup unten).
+	$avv = ki_berater_fetch_avv_fassung();
+
 	wp_localize_script(
 		'ki-berater-connect',
 		'kiBeraterConnectConfig',
 		array(
-			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-			'action'  => 'ki_berater_connect_store',
-			'nonce'   => wp_create_nonce( 'ki_berater_connect_store' ),
-			'strings' => array(
-				'connecting' => __( 'Connecting…', 'dtpm-ai-sale-assistant-woocommerce' ),
-				'failed'     => __( 'Connecting failed - please try again in a moment.', 'dtpm-ai-sale-assistant-woocommerce' ),
+			'ajaxUrl'   => admin_url( 'admin-ajax.php' ),
+			'action'    => 'ki_berater_connect_store',
+			'nonce'     => wp_create_nonce( 'ki_berater_connect_store' ),
+			'avvFassung' => $avv ? $avv['fassung'] : '',
+			'strings'   => array(
+				'connecting'  => __( 'Connecting…', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'failed'      => __( 'Connecting failed - please try again in a moment.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'avvRequired' => __( 'Please accept the Data Processing Agreement first.', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
 	);
@@ -403,12 +452,33 @@ function ki_berater_maybe_show_connection_notice() {
 		<p>
 			<?php esc_html_e( 'DT-PM AI Sale Assistant is not connected yet. Connecting sends your store\'s web address and store name to our service to set up your account - nothing else, and nothing is sent until you click below.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 		</p>
-		<p>
-			<button type="button" id="ki-berater-connect-button" class="button button-primary">
-				<?php esc_html_e( 'Connect this store', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
-			</button>
-			<span id="ki-berater-connect-status"></span>
-		</p>
+		<?php if ( $avv ) : ?>
+			<p>
+				<label>
+					<input type="checkbox" id="ki-berater-avv-checkbox" />
+					<?php
+					printf(
+						/* translators: 1: AVV version number, 2: opening link tag (German, legally binding version), 3: closing link tag (shared), 4: opening link tag (English translation) */
+						esc_html__( 'I agree to the Data Processing Agreement (version %1$s) - %2$sread the agreement%3$s (German, legally binding) or the %4$sEnglish translation%3$s.', 'dtpm-ai-sale-assistant-woocommerce' ),
+						esc_html( $avv['fassung'] ),
+						'<a href="' . esc_url( $avv['url_de'] ) . '" target="_blank" rel="noopener noreferrer">',
+						'</a>',
+						'<a href="' . esc_url( $avv['url_en'] ) . '" target="_blank" rel="noopener noreferrer">'
+					);
+					?>
+				</label>
+			</p>
+			<p>
+				<button type="button" id="ki-berater-connect-button" class="button button-primary" disabled>
+					<?php esc_html_e( 'Connect this store', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+				</button>
+				<span id="ki-berater-connect-status"></span>
+			</p>
+		<?php else : ?>
+			<p>
+				<em><?php esc_html_e( 'Could not load the Data Processing Agreement - please reload this page in a moment.', 'dtpm-ai-sale-assistant-woocommerce' ); ?></em>
+			</p>
+		<?php endif; ?>
 	</div>
 	<?php
 }

@@ -187,6 +187,47 @@ function ki_berater_render_dashboard_page() {
 					</div>
 				</div>
 
+				<!-- DT-72 Abschnitt 2 (siehe
+				VORSCHLAG-DT-72-avv-zustimmung-backoffice-2026-10-11.md):
+				Nachhol-Banner fuer eine bereits verbundene Installation, die
+				die aktuelle AVV-Fassung noch nicht bestaetigt hat - gleicher
+				visueller Stil wie der Willkommens-Hinweis oben. IMMER
+				gerendert, aber per Default versteckt (anders als der
+				Willkommens-Hinweis oben: dessen Ausgangszustand kommt aus
+				einer LOKALEN wp_options-Spalte, hier gibt es keinen
+				aequivalenten lokalen Wert - die Kern-API ist die einzige
+				Quelle, ob eine Zustimmung noch fehlt). js/settings.js blendet
+				es ein, NACHDEM die bereits bestehende GET /tenants/me-Antwort
+				(loadState(), fuer die Verbindungsstatus-Karte ohnehin bei
+				JEDEM Laden abgerufen) avv_zustimmung_erforderlich=true
+				meldet - bewusst KEIN zusaetzlicher, eigener Kern-API-Aufruf
+				nur fuer dieses Banner. Der Chat laeuft waehrenddessen normal
+				weiter (Entscheidung DT 11.10.2026), dies ist reine
+				Erinnerung, keine Sperre. #ki-berater-avv-banner-text bleibt
+				LEER im Markup - js/settings.js befuellt ihn (Praefix + rohe
+				Fassungsnummer + Suffix, siehe dortige STR_AVV_BANNER_*-Strings,
+				gleiches Zusammensetzungs-Prinzip wie ueberall sonst in dieser
+				Datei statt eines serverseitigen printf(), die Fassungsnummer
+				ist erst nach der Antwort bekannt). -->
+				<div
+					id="ki-berater-avv-banner"
+					class="group/alert relative grid w-full gap-2 rounded-lg border border-l-4 border-l-primary px-4 py-3 text-left text-sm bg-card text-card-foreground mb-6"
+					style="display:none;"
+				>
+					<p id="ki-berater-avv-banner-text" class="font-medium"></p>
+					<p>
+						<?php esc_html_e( 'Your chat widget keeps working in the meantime - this is just a reminder.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+					</p>
+					<div>
+						<button
+							type="button"
+							id="ki-berater-avv-banner-button"
+							class="button button-primary"
+						><?php esc_html_e( 'I agree', 'dtpm-ai-sale-assistant-woocommerce' ); ?></button>
+						<span id="ki-berater-avv-banner-status"></span>
+					</div>
+				</div>
+
 				<nav
 					class="ki-berater-tabs-list group/tabs-list inline-flex w-fit items-center justify-center rounded-lg bg-muted p-[3px] text-muted-foreground mb-6"
 					data-variant="default"

@@ -167,7 +167,7 @@
 		'High demand right now - processing is taking longer than usual. It will continue automatically in the background.';
 	var STR_DEFERRED_MESSAGE_SUFFIX =
 		strings.deferredMessageSuffix ||
-		' product(s) exceed your current plan\'s processing limit for now and are queued - they will be processed automatically, at lower priority, as soon as capacity allows.';
+		' product(s) exceeded a plan\'s processing limit when queued and are still waiting their turn - they will be processed automatically, at lower priority, as soon as capacity allows.';
 
 	// Abstand zwischen zwei Fortschritts-Abfragen (GET /content/state),
 	// solange eine Hintergrundverarbeitung laeuft - "alle paar Sekunden"

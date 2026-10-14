@@ -533,7 +533,15 @@ function ki_berater_render_content_page() {
 				// Folgeauftrag "Free-Tarif-Grenze: kein dauerhafter Ausschluss,
 				// sondern Nachrangigkeit": siehe js/content.js deferredCount -
 				// hat Vorrang vor highLoadMessage oben, wenn beides zutrifft.
-				'deferredMessageSuffix'               => __( ' product(s) exceed your current plan\'s processing limit for now and are queued - they will be processed automatically, at lower priority, as soon as capacity allows.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// Wortlaut-Korrektur (Backlog-Fund 01.10.2026, siehe
+				// project_backlog_kosmetische_fixes-Notiz): "your current
+				// plan's limit" war irrefuehrend fuer einen Posten, der unter
+				// einem FRUEHEREN Tarif zurueckgestellt wurde, aber nach einem
+				// Upgrade (z. B. 'unbegrenzt', ohne Katalog-Obergrenze) immer
+				// noch in dieser Warteschlange steht - klingt dann so, als
+				// wuerde der AKTUELLE Tarif noch begrenzen. Jetzt zeitlich
+				// neutral ("beim Zurueckstellen", nicht "aktuell").
+				'deferredMessageSuffix'               => __( ' product(s) exceeded a plan\'s processing limit when queued and are still waiting their turn - they will be processed automatically, at lower priority, as soon as capacity allows.', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
 	);
@@ -682,6 +690,26 @@ function ki_berater_render_content_page() {
 									esc_html_e( 'This subcategory contains variation products. Please first decide for each variation attribute: does it affect taste, quality, or character of the product (a standalone variant) - or is it just a quantity, packaging, or ordering choice (an order option only)? Only then can the product coverage be processed.', 'dtpm-ai-sale-assistant-woocommerce' );
 									?></em
 								>
+							</p>
+							<?php
+							/**
+							 * DT-69 (Wunsch DT im Chat, 11.10.2026): dieselbe
+							 * Erklaerung, die bisher nur als Tooltip-Symbol je
+							 * Attributzeile erschien (appendTooltipIcon(),
+							 * js/content.js renderVariationGateRow()), steht
+							 * jetzt zusaetzlich EINMAL sichtbar ueber der
+							 * Tabelle - wie im Shopify-Adapter. Derselbe
+							 * Zeichenketten-Schluessel wie der
+							 * variationGateTooltip-Lokalisierungswert
+							 * (identischer Text, zweite esc_html_e()-Stelle -
+							 * WordPress' i18n loest Uebersetzungen ueber
+							 * msgid+Domain auf, nicht ueber die Aufrufstelle,
+							 * keine neue Zeichenkette noetig). Tooltip je Zeile
+							 * bleibt zusaetzlich bestehen (Ticket-Vorgabe).
+							 */
+							?>
+							<p class="group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground">
+								<?php esc_html_e( 'Choose "Standalone variant" if the values are different enough to recommend separately in the chat (e.g. different scents or materials). Choose "Order option only" if it\'s just a checkout choice with no advisory relevance (e.g. a color option or package size that doesn\'t change which product fits the customer).', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 							</p>
 							<div id="ki-berater-content-variation-gate-status" style="display:none;"></div>
 							<table

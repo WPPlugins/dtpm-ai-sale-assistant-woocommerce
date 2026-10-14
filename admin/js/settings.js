@@ -205,6 +205,12 @@
 	var STR_CONNECTION_STATUS_LOAD_FAILED_PREFIX =
 		strings.connectionStatusLoadFailedPrefix || 'Connection status could not be loaded: ';
 	var STR_SETTINGS_SAVED = strings.settingsSaved || 'Settings saved.';
+	// DT-72 (admin/dashboard-page.php #ki-berater-avv-banner) - siehe
+	// renderAvvBanner()/handleAvvBannerButtonClick() unten.
+	var STR_AVV_BANNER_TEXT_PREFIX =
+		strings.avvBannerTextPrefix || 'Please accept the current Data Processing Agreement (version ';
+	var STR_AVV_BANNER_TEXT_SUFFIX = strings.avvBannerTextSuffix || ').';
+	var STR_AVV_BANNER_FAILED_PREFIX = strings.avvBannerFailedPrefix || 'Saving failed: ';
 	// Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5, siehe renderGuthabenStatus().
 	var STR_GUTHABEN_STATUS_TEMPLATE =
 		strings.guthabenStatusTemplate || '{uebrig} of {gekauft} conversations remaining';
@@ -330,6 +336,30 @@
 				var error = new Error( STR_TENANT_STATE_LOAD_FAILED + response.status + ').' );
 				error.status = response.status;
 				throw error;
+			}
+			return response.json();
+		} );
+	}
+
+	/**
+	 * DT-72 (admin/dashboard-page.php #ki-berater-avv-banner,
+	 * admin/tenant_registration.py avv_zustimmung_setzen()) - Nachhol-
+	 * Zustimmung fuer eine bereits bestehende Verbindung. avvFassung ist
+	 * die Fassungsnummer aus der zuletzt geladenen GET /tenants/me-Antwort
+	 * (state.avv_aktuelle_fassung, siehe renderAvvBanner() unten) - kein
+	 * erneuter GET /avv/aktuelle-fassung-Aufruf noetig.
+	 */
+	function postAvvZustimmung( avvFassung ) {
+		return fetch( apiUrl + '/tenants/' + tenantId + '/avv-zustimmung', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				'X-Tenant-Secret': apiSecret,
+			},
+			body: JSON.stringify( { avv_fassung: avvFassung } ),
+		} ).then( function ( response ) {
+			if ( ! response.ok ) {
+				throw new Error( 'HTTP ' + response.status );
 			}
 			return response.json();
 		} );
@@ -747,6 +777,64 @@
 		fetch( ajaxUrl, { method: 'POST', body: body } ).catch( function () {
 			// Siehe Docblock oben - bewusst kein UI-Fehlerpfad.
 		} );
+	}
+
+	// DT-72: die zuletzt von GET /tenants/me gemeldete aktuelle Fassung -
+	// handleAvvBannerButtonClick() braucht sie fuer postAvvZustimmung(),
+	// renderAvvBanner() unten ist die einzige Stelle, die sie setzt.
+	var avvAktuelleFassung = '';
+
+	/**
+	 * DT-72 (siehe Modul-Docstring/admin/dashboard-page.php
+	 * #ki-berater-avv-banner): aus JEDER erfolgreichen GET /tenants/me-
+	 * Antwort aufgerufen (loadState(), bei JEDEM Laden sowieso schon
+	 * abgefragt) - KEIN zusaetzlicher, eigener Kern-API-Aufruf nur fuer
+	 * dieses Banner. state.avv_zustimmung_erforderlich deckt GLEICHZEITIG
+	 * "noch nie zugestimmt" UND "neue Fassung seit der letzten Zustimmung"
+	 * ab (siehe admin/tenant_registration.py TenantMeResponse-Docstring) -
+	 * kein Sonderfall hier noetig.
+	 */
+	function renderAvvBanner( state ) {
+		var banner = document.getElementById( 'ki-berater-avv-banner' );
+		var text = document.getElementById( 'ki-berater-avv-banner-text' );
+		if ( ! banner ) {
+			return;
+		}
+		if ( ! state.avv_zustimmung_erforderlich ) {
+			banner.style.display = 'none';
+			return;
+		}
+
+		avvAktuelleFassung = state.avv_aktuelle_fassung || '';
+		if ( text ) {
+			text.textContent = STR_AVV_BANNER_TEXT_PREFIX + avvAktuelleFassung + STR_AVV_BANNER_TEXT_SUFFIX;
+		}
+		banner.style.display = '';
+	}
+
+	function handleAvvBannerButtonClick() {
+		var button = document.getElementById( 'ki-berater-avv-banner-button' );
+		var status = document.getElementById( 'ki-berater-avv-banner-status' );
+		if ( status ) {
+			status.textContent = '';
+		}
+		setButtonLoading( button, true, STR_SAVING );
+
+		postAvvZustimmung( avvAktuelleFassung )
+			.then( function () {
+				var banner = document.getElementById( 'ki-berater-avv-banner' );
+				if ( banner ) {
+					banner.style.display = 'none';
+				}
+			} )
+			.catch( function ( error ) {
+				if ( status ) {
+					status.textContent = STR_AVV_BANNER_FAILED_PREFIX + error.message;
+				}
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+			} );
 	}
 
 	function renderApiSecretStatus( hasSecret ) {
@@ -1549,6 +1637,7 @@
 				hideStatusMessage();
 				renderConnectionStatus( state );
 				renderSettingsForm( state );
+				renderAvvBanner( state );
 				// Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5: siehe
 				// fetchGuthabenStand()/renderGuthabenStatus() Docblocks - nur
 				// bei tarifstufe='free' abgefragt, auf jeder anderen Stufe
@@ -1742,6 +1831,10 @@
 			// Panels dieser Datei, aber im selben globalen Dokument, siehe
 			// admin/dashboard-page.php Docblock fuer die Begruendung.
 			var willkommenBannerCloseButton = document.getElementById( 'ki-berater-willkommen-banner-close' );
+			// DT-72 (admin/dashboard-page.php #ki-berater-avv-banner) - gleiche
+			// "ausserhalb des eigenen Tab-Panels, aber im selben Dokument"-
+			// Begruendung wie beim Willkommens-Hinweis direkt oberhalb.
+			var avvBannerButton = document.getElementById( 'ki-berater-avv-banner-button' );
 
 			// Folgeauftrag "Mistral-Adapter" TEIL C.
 			var byokAnbieterAnthropicRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-anthropic' );
@@ -1785,6 +1878,9 @@
 			}
 			if ( willkommenBannerCloseButton ) {
 				willkommenBannerCloseButton.addEventListener( 'click', dismissWillkommenBanner );
+			}
+			if ( avvBannerButton ) {
+				avvBannerButton.addEventListener( 'click', handleAvvBannerButtonClick );
 			}
 			// Editieren des Freitextfelds waehlt automatisch dessen Radio aus
 			// (gleiches Prinzip wie bei den Vorschlag-Textareas in
