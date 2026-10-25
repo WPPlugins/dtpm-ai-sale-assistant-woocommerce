@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DT-PM AI Sale Assistant for WooCommerce
  * Description: Thin wp-admin interface for the AI product advisor (ARCHITECTURE.md section 2.1). Renders no business logic itself, only calls the Kern-API.
- * Version: 1.3.0
+ * Version: 1.4.1
  * Author: KI-Produktberater-Team
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -63,13 +63,14 @@ define( 'KI_BERATER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 // Header oben halten, bei jeder Aenderung an admin/js/*.js ODER admin/css/*.css
 // BEIDE hochzaehlen (war zuletzt auseinandergelaufen - 0.1.13 im Header,
 // 0.1.12 hier - hiermit wieder angeglichen).
-define( 'KI_BERATER_VERSION', '1.3.0' );
+define( 'KI_BERATER_VERSION', '1.4.1' );
 
 require_once KI_BERATER_PLUGIN_DIR . 'admin/diagnosis-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/category-analysis-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/causal-chain-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/content-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/settings-page.php';
+require_once KI_BERATER_PLUGIN_DIR . 'admin/service-agent-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/status-page.php';
 // Sechster Tab "Hilfe" (Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter +
 // einfache Guided Tour" TEIL A) - rein statischer Inhalt, siehe Docblock
@@ -91,6 +92,13 @@ require_once KI_BERATER_PLUGIN_DIR . 'admin/testmonat-check.php';
 // verbinden-Pfad fuer dt-pm.eu-Lizenzschluessel" TEIL D) - kein UI, eigener
 // Cron-Hook analog zu admin/testmonat-check.php.
 require_once KI_BERATER_PLUGIN_DIR . 'admin/lizenz-check.php';
+// DT-101 (Richtlinientexte fuer den Service-Agent) - kein eigenes UI, aber
+// braucht ki_berater_hat_eingerichtete_verbindung()/ki_berater_auth_headers()
+// (beide weiter unten in dieser Datei definiert - Funktionsaufloesung
+// passiert erst zur Laufzeit, die Require-Reihenfolge ist hier deshalb
+// unkritisch) - eigener Cron-Hook analog zu admin/lizenz-check.php,
+// zusaetzlich ein save_post-Hook (siehe dortiger Docblock).
+require_once KI_BERATER_PLUGIN_DIR . 'admin/richtlinien-sync.php';
 // Stuendlicher Fortsetzungs-Check fuer die Produktabdeckung-Verarbeitung
 // (Folgeauftrag "Zuverlaessigkeit der Produktabdeckung-Verarbeitung" TEIL B) -
 // kein UI, eigener Cron-Hook analog zu admin/availability-sync.php. Braucht
@@ -139,6 +147,13 @@ add_action( KI_BERATER_TESTMONAT_CHECK_CRON_HOOK, 'ki_berater_run_testmonat_chec
 // (siehe admin/lizenz-check.php) - gleiches Registrierungs-/
 // Deregistrierungs-Prinzip wie oben.
 add_action( KI_BERATER_LIZENZ_CHECK_CRON_HOOK, 'ki_berater_run_lizenz_check' );
+// Cron-Callback fuer die taegliche Richtlinientext-Synchronisierung (siehe
+// admin/richtlinien-sync.php) - gleiches Registrierungs-/Deregistrierungs-
+// Prinzip wie oben. Zusaetzlich der ERSTE save_post-Hook dieses Plugins -
+// feuert SOFORT beim Speichern einer zugeordneten Seite, siehe dortiger
+// Docblock fuer die Begruendung der Autosave-/Revisions-Wachen.
+add_action( KI_BERATER_RICHTLINIEN_SYNC_CRON_HOOK, 'ki_berater_run_richtlinien_sync' );
+add_action( 'save_post', 'ki_berater_richtlinien_on_save_post' );
 // Cron-Callback fuer den stuendlichen Produktabdeckung-Fortsetzungs-Check
 // (siehe admin/content-processing-resume.php) - gleiches Registrierungs-/
 // Deregistrierungs-Prinzip wie oben.
@@ -182,6 +197,7 @@ function ki_berater_activate() {
 	ki_berater_schedule_testmonat_check();
 	ki_berater_schedule_lizenz_check();
 	ki_berater_schedule_content_processing_resume();
+	ki_berater_schedule_richtlinien_sync();
 }
 
 add_action( 'wp_ajax_ki_berater_connect_store', 'ki_berater_ajax_connect_store' );
@@ -366,6 +382,7 @@ function ki_berater_deactivate() {
 	ki_berater_unschedule_testmonat_check();
 	ki_berater_unschedule_lizenz_check();
 	ki_berater_unschedule_content_processing_resume();
+	ki_berater_unschedule_richtlinien_sync();
 }
 
 /**

@@ -45,9 +45,15 @@
  * ALLE anonymen Besucher identisch und oeffentlich im Quelltext sichtbar,
  * keine besucherspezifische Berechtigung. Der Endpunkt ist deshalb jetzt
  * bewusst OHNE Nonce - die eigentliche Berechtigung liegt wie beschrieben
- * ausschliesslich im serverseitig gespeicherten Mandanten-Secret, Missbrauch
- * begrenzen die Ratenbremse der Kern-API und die kurze Lebensdauer des
- * ausgestellten Tokens selbst (15 Minuten, core/tenant/storefront_token.py).
+ * ausschliesslich im serverseitig gespeicherten Mandanten-Secret. Die kurze
+ * Lebensdauer des ausgestellten Tokens begrenzt den Schaden bei Missbrauch
+ * (15 Minuten, core/tenant/storefront_token.py) - eine Ratenbremse der
+ * Kern-API gibt es dafuer NICHT (core/llm/rate_limiter.py begrenzt
+ * ausschliesslich eigene Mistral-API-Aufrufe, keine Browser-Endpunkte).
+ * KORREKTUR (DT-99, 19.10.2026): fruehere Fassung dieses Kommentars
+ * behauptete faelschlich eine bestehende Ratenbremse - weder hier noch bei
+ * POST /agent/continue-with-live-data existiert heute eine Begrenzung je
+ * Besucher/IP, siehe DT-99.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -60,6 +66,21 @@ add_action( 'wp_ajax_ki_berater_fetch_products_by_skus', 'ki_berater_ajax_fetch_
 add_action( 'wp_ajax_nopriv_ki_berater_fetch_products_by_skus', 'ki_berater_ajax_fetch_products_by_skus' );
 add_action( 'wp_ajax_ki_berater_fetch_storefront_token', 'ki_berater_ajax_fetch_storefront_token' );
 add_action( 'wp_ajax_nopriv_ki_berater_fetch_storefront_token', 'ki_berater_ajax_fetch_storefront_token' );
+// DT-103 (Entscheidung DT 19.10.2026): bestellung_abrufen-Pause, gleiches
+// Nonce-Schutz-Muster wie ki_berater_fetch_products_by_skus (anders als
+// ki_berater_fetch_storefront_token - dieser Aufruf laeuft NICHT bei jedem
+// Seitenaufruf, sondern nur waehrend eines aktiven Chat-Gespraechs, kein
+// Seiten-Cache-Problem wie beim Token-Abruf, siehe dortiger Docblock).
+add_action( 'wp_ajax_ki_berater_fetch_order', 'ki_berater_ajax_fetch_order' );
+add_action( 'wp_ajax_nopriv_ki_berater_fetch_order', 'ki_berater_ajax_fetch_order' );
+// DT-96 (Entscheidung DT 23.10.2026): bestellhistorie_abrufen-Pause,
+// gleiches Nonce-Schutz-Muster wie ki_berater_fetch_order oben.
+add_action( 'wp_ajax_ki_berater_fetch_bestellhistorie', 'ki_berater_ajax_fetch_bestellhistorie' );
+add_action( 'wp_ajax_nopriv_ki_berater_fetch_bestellhistorie', 'ki_berater_ajax_fetch_bestellhistorie' );
+// DT-104 (Entscheidung DT 24.10.2026): an_mitarbeiter_uebergeben-Bestaetigung,
+// gleiches Nonce-Schutz-Muster wie oben.
+add_action( 'wp_ajax_ki_berater_send_uebergabe', 'ki_berater_ajax_send_uebergabe' );
+add_action( 'wp_ajax_nopriv_ki_berater_send_uebergabe', 'ki_berater_ajax_send_uebergabe' );
 
 /**
  * Nur aktiv, wenn der Shop tatsaechlich verbunden ist (Tenant-
@@ -179,6 +200,21 @@ function ki_berater_enqueue_chat_widget() {
 			'ajaxUrl'                   => admin_url( 'admin-ajax.php' ),
 			'fetchProductsBySkusAction' => 'ki_berater_fetch_products_by_skus',
 			'fetchProductsBySkusNonce'  => wp_create_nonce( 'ki_berater_fetch_products_by_skus' ),
+			// DT-103: bestellung_abrufen-Pause, gleiches Nonce-Muster wie oben.
+			'fetchOrderAction'         => 'ki_berater_fetch_order',
+			'fetchOrderNonce'          => wp_create_nonce( 'ki_berater_fetch_order' ),
+			// DT-96: bestellhistorie_abrufen-Pause, gleiches Nonce-Muster wie oben.
+			'fetchBestellhistorieAction' => 'ki_berater_fetch_bestellhistorie',
+			'fetchBestellhistorieNonce'  => wp_create_nonce( 'ki_berater_fetch_bestellhistorie' ),
+			// DT-104: an_mitarbeiter_uebergeben-Bestaetigung, gleiches Nonce-Muster wie oben.
+			'sendUebergabeAction'       => 'ki_berater_send_uebergabe',
+			'sendUebergabeNonce'        => wp_create_nonce( 'ki_berater_send_uebergabe' ),
+			// DT-104: entscheidet, ob das Widget ein Kontaktformular (Gast)
+			// oder die Konto-E-Mail (eingeloggt, siehe
+			// ki_berater_ajax_send_uebergabe()) fuer die Uebergabe-Bestaetigung
+			// zeigt - rein fuer die ANZEIGE, die eigentliche Adresse wird im
+			// eingeloggten Fall ausschliesslich serverseitig ermittelt.
+			'isLoggedIn'                => is_user_logged_in(),
 			// Folgeauftrag "Token-Reduktion Systemprompt" TEIL A (siehe
 			// core/tracking/agent.py Modul-Docstring): auf einer echten
 			// WooCommerce-Produktseite die WooCommerce-Kategorie-IDs DIESES
@@ -332,6 +368,27 @@ function ki_berater_enqueue_chat_widget() {
 				'priceFrom'                 => __( 'from %s', 'dtpm-ai-sale-assistant-woocommerce' ),
 				/* translators: 1: lower formatted price, e.g. "15.00 €". 2: upper formatted price, e.g. "40.00 €" - shown as "15.00 €–40.00 €". */
 				'priceBetween'              => __( '%1$s–%2$s', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// DT-104 (Entscheidung DT 24.10.2026): an_mitarbeiter_uebergeben-
+				// Bestaetigungskarte (siehe js/chat-widget.js appendUebergabeBestaetigung()).
+				// privacyPolicyLinkText (oben, bereits vorhanden) wird fuer den
+				// Datenschutz-Link wiederverwendet, kein neuer String dafuer noetig.
+				'uebergabeSummaryIntro'     => __( "This would be forwarded to our team - you can still edit it:", 'dtpm-ai-sale-assistant-woocommerce' ),
+				'uebergabePurposeNote'      => __( 'This message will be sent by email to our shop.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'uebergabeContactHeading'   => __( 'How can we reach you?', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'uebergabeEmailLabel'       => __( 'Email address (required)', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'uebergabePhoneLabel'       => __( 'Phone number (optional)', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'uebergabeSendButton'       => __( 'Yes, send now', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'uebergabeCancelButton'     => __( 'No, not now', 'dtpm-ai-sale-assistant-woocommerce' ),
+				/* translators: %s: the customer's own contact email address, appended by chat-widget.js - shown as "Sent - the reply will arrive by email at jane@example.com." */
+				'uebergabeSuccessPrefix'    => __( 'Sent - the reply will arrive by email at ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'uebergabeFailurePrefix'    => __( 'Sending failed. Please contact us directly instead: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'uebergabeInvalidEmailError' => __( 'Please enter a valid email address.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// Werden bereits lokalisiert als tool_result-Hinweis an die
+				// Kern-API durchgereicht (admin/agent.py UebergabeErgebnisIn),
+				// NICHT nur im Widget angezeigt - siehe core/tracking/agent.py
+				// build_uebergabe_tool_result()-Docstring.
+				'uebergabeDeclinedHint'     => __( 'The customer chose not to send this.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'uebergabeLimitReachedHint' => __( 'Only one handover is allowed per conversation; a handover was already sent earlier in this chat.', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
 	);
@@ -395,6 +452,22 @@ function ki_berater_ajax_fetch_products_by_skus() {
 	// im selben Ausdruck wie der Zugriff auf die Superglobale steht, siehe
 	// plugin-check-begruendungen-0.1.90.md. Verhalten unveraendert.
 	$skus = isset( $_GET['skus'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_GET['skus'] ) ) : array();
+
+	// DT-99 (Freigabe DT 19.10.2026): Obergrenze fuer die Anzahl SKUs je
+	// Aufruf - vorher unbegrenzt, ein einzelner Besucher konnte beliebig
+	// viele WooCommerce-Datenbankzugriffe (wc_get_product_id_by_sku()/
+	// wc_get_product() je SKU) in einem Aufruf ausloesen. Bewusst
+	// abschneiden statt mit einem Fehler abzulehnen - der Agent fragt laut
+	// Systemprompt ohnehin nur wenige SKUs je Zug ab (siehe
+	// KI_BERATER_LIVE_DATA_MAX_SKUS-Default in admin/agent.py, derselbe
+	// Wert - beide Grenzen halten, weil hier wie dort 20 hartcodiert ist,
+	// nicht weil sie technisch gekoppelt sind). Die eigentliche, gepruefte
+	// Durchsetzung inkl. Protokollierung passiert in der Kern-API
+	// (POST /agent/continue-with-live-data) - diese Grenze hier ist nur
+	// eine fruehe, lastsenkende Vorfilterung.
+	if ( count( $skus ) > 20 ) {
+		$skus = array_slice( $skus, 0, 20 );
+	}
 
 	$products = array();
 	foreach ( $skus as $sku ) {
@@ -475,6 +548,569 @@ function ki_berater_ajax_fetch_products_by_skus() {
 	}
 
 	wp_send_json_success( array( 'products' => $products ) );
+}
+
+// DT-103 (Entscheidung DT 19.10.2026): Fenster/Obergrenzen der
+// Rate-Begrenzung fuer ki_berater_ajax_fetch_order() unten - ZWEI
+// unabhaengige Zaehlerpaare (Gesamtversuche UND Fehlversuche, je einmal
+// pro IP UND pro Besucher-Cookie, siehe
+// ki_berater_bestellung_rate_limit_erreicht()): Gesamtversuche verhindern
+// massenhaftes Durchprobieren EIGENER/erratener Bestellnummern
+// (Enumeration), die engere Fehlversuchs-Grenze mit laengerer Sperrdauer
+// zielt gezielt auf wiederholtes FALSCHES Raten (Bestellnummer+E-Mail-
+// Kombination) ab - siehe DT-103-Auftrag Punkt 2 ("Sperre nach
+// wiederholten Fehlern"). Transients statt einer eigenen Tabelle -
+// WordPress' eingebauter Mechanismus, kein Migrationsaufwand, verfaellt
+// automatisch.
+define( 'KI_BERATER_BESTELLUNG_FENSTER_SEKUNDEN', 15 * MINUTE_IN_SECONDS );
+define( 'KI_BERATER_BESTELLUNG_MAX_VERSUCHE', 10 );
+define( 'KI_BERATER_BESTELLUNG_FEHLER_SPERRE_SEKUNDEN', 30 * MINUTE_IN_SECONDS );
+define( 'KI_BERATER_BESTELLUNG_MAX_FEHLVERSUCHE', 5 );
+// DT-96 (Entscheidung DT 23.10.2026): muss mit admin/agent.py
+// _BESTELLHISTORIE_MAX_ANZAHL uebereinstimmen (die Kern-API wuerde
+// ueberschuessige Eintraege ohnehin per Field(max_length=...) ablehnen -
+// dieser Wert hier vermeidet lediglich, unnoetig mehr zu laden/zu
+// uebertragen, als die Kern-API ohnehin entgegennimmt).
+define( 'KI_BERATER_BESTELLHISTORIE_MAX_ANZAHL', 5 );
+// DT-104 (Entscheidung DT 24.10.2026): EIGENE Rate-Begrenzung fuer
+// ki_berater_ajax_send_uebergabe() unten - bewusst NICHT die
+// KI_BERATER_BESTELLUNG_*-Zaehler wiederverwendet (strukturell andere
+// Missbrauchsart: Mail-Relay-Missbrauch statt Bestellnummer-Enumeration),
+// aber dieselbe generische Zaehlfunktion (ki_berater_bestellung_zaehler_erhoehen()
+// ist bereits produktneutral, kein Fachbezug zu Bestellungen). Enger als
+// die Bestellungs-Grenzen - ein Mitarbeiter-Versand ist ohnehin auf einen
+// je Konversation beschraenkt (siehe JS, sessionStorage), diese Grenze
+// deckt nur den missbraeuchlichen Versuch VIELER verschiedener
+// Konversationen/Browser-Sitzungen von derselben IP ab.
+define( 'KI_BERATER_UEBERGABE_FENSTER_SEKUNDEN', 60 * MINUTE_IN_SECONDS );
+define( 'KI_BERATER_UEBERGABE_MAX_VERSUCHE', 5 );
+// DT-104-Sicherheitsnachtrag (Befund 3, unabhaengige Pruefung 24.10.2026):
+// sanitize_textarea_field()/sanitize_text_field() in ki_berater_ajax_send_uebergabe()
+// entfernen nur Tags/Steuerzeichen, begrenzen aber NICHT die Zeichenzahl -
+// analog zur Kern-API-seitigen _LIVE_DATA_MAX_FELDLAENGE (admin/agent.py),
+// hier bewusst eigene, groessere Werte (Zusammenfassung darf laenger sein
+// als ein einzelnes Live-Daten-Feld).
+define( 'KI_BERATER_UEBERGABE_MAX_ZUSAMMENFASSUNG_LAENGE', 2000 );
+define( 'KI_BERATER_UEBERGABE_MAX_TELEFON_LAENGE', 50 );
+
+/**
+ * DT-103: liest/erzeugt einen zufaelligen, rein technischen
+ * Besucher-Bezeichner - AUSSCHLIESSLICH zur Rate-Begrenzung gegen
+ * wiederholtes Raten von Bestellnummer+E-Mail (siehe
+ * ki_berater_bestellung_rate_limit_erreicht() unten), KEIN
+ * Marketing-/Tracking-Zweck, KEIN Bezug zu einer WordPress-Nutzer-ID
+ * (gilt identisch fuer eingeloggte UND Gast-Besucher). Es gibt im Plugin
+ * bisher KEINE Besucher-Identitaet (gepruefter Befund, DT-103-Kommentar) -
+ * dieser Cookie ist die einzige neue, dauerhafte Kennung, die dieser
+ * Auftrag einfuehrt.
+ */
+function ki_berater_bestellung_besucher_id() {
+	if ( ! empty( $_COOKIE['ki_berater_besucher'] ) ) {
+		return sanitize_text_field( wp_unslash( $_COOKIE['ki_berater_besucher'] ) );
+	}
+
+	$besucher_id = wp_generate_password( 32, false, false );
+	// setcookie() muss VOR jeder Ausgabe laufen - admin-ajax.php hat an
+	// dieser Stelle noch nichts ausgegeben, unproblematisch.
+	setcookie(
+		'ki_berater_besucher',
+		$besucher_id,
+		array(
+			'expires'  => time() + ( 30 * DAY_IN_SECONDS ),
+			'path'     => '/',
+			'secure'   => is_ssl(),
+			'httponly' => true,
+			'samesite' => 'Lax',
+		)
+	);
+	return $besucher_id;
+}
+
+/**
+ * DT-103: NUR REMOTE_ADDR (kein X-Forwarded-For o. Ae.) - ein vom Client
+ * frei waehlbarer Header liesse sich trivial faelschen, um die
+ * IP-Zaehlung zu umgehen. Hinter einem Reverse-Proxy/CDN kann das zur
+ * Proxy- statt der echten Besucher-IP fuehren - der zweite, vom Cookie
+ * abgeleitete Zaehler (siehe ki_berater_bestellung_besucher_id()) deckt
+ * diesen Fall trotzdem ab.
+ */
+function ki_berater_bestellung_client_ip() {
+	return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+}
+
+/**
+ * DT-103: true, falls IRGENDEINER der vier Zaehler (Gesamtversuche/
+ * Fehlversuche, je IP/Besucher) seine Obergrenze schon erreicht hat -
+ * erhoeht dabei NICHT selbst (siehe ki_berater_ajax_fetch_order(), das
+ * Gesamtversuche bei JEDEM Aufruf zaehlt, Fehlversuche nur bei
+ * abgelehnter Berechtigung).
+ */
+function ki_berater_bestellung_rate_limit_erreicht( $besucher_id ) {
+	$ip_hash = md5( ki_berater_bestellung_client_ip() );
+	$besucher_hash = md5( $besucher_id );
+
+	$obergrenzen = array(
+		'ki_berater_bo_v_ip_' . $ip_hash => KI_BERATER_BESTELLUNG_MAX_VERSUCHE,
+		'ki_berater_bo_v_bs_' . $besucher_hash => KI_BERATER_BESTELLUNG_MAX_VERSUCHE,
+		'ki_berater_bo_f_ip_' . $ip_hash => KI_BERATER_BESTELLUNG_MAX_FEHLVERSUCHE,
+		'ki_berater_bo_f_bs_' . $besucher_hash => KI_BERATER_BESTELLUNG_MAX_FEHLVERSUCHE,
+	);
+	foreach ( $obergrenzen as $transient_key => $obergrenze ) {
+		if ( (int) get_transient( $transient_key ) >= $obergrenze ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function ki_berater_bestellung_versuch_zaehlen( $besucher_id ) {
+	ki_berater_bestellung_zaehler_erhoehen( 'ki_berater_bo_v_ip_' . md5( ki_berater_bestellung_client_ip() ), KI_BERATER_BESTELLUNG_FENSTER_SEKUNDEN );
+	ki_berater_bestellung_zaehler_erhoehen( 'ki_berater_bo_v_bs_' . md5( $besucher_id ), KI_BERATER_BESTELLUNG_FENSTER_SEKUNDEN );
+}
+
+function ki_berater_bestellung_fehlversuch_zaehlen( $besucher_id ) {
+	ki_berater_bestellung_zaehler_erhoehen( 'ki_berater_bo_f_ip_' . md5( ki_berater_bestellung_client_ip() ), KI_BERATER_BESTELLUNG_FEHLER_SPERRE_SEKUNDEN );
+	ki_berater_bestellung_zaehler_erhoehen( 'ki_berater_bo_f_bs_' . md5( $besucher_id ), KI_BERATER_BESTELLUNG_FEHLER_SPERRE_SEKUNDEN );
+}
+
+function ki_berater_bestellung_zaehler_erhoehen( $transient_key, $ttl_sekunden ) {
+	// set_transient() setzt bei jedem Aufruf die TTL NEU (kein
+	// gleitendes/festes Fenster-Unterschied relevant hier, anders als
+	// core/llm/rate_limiter.py SlidingWindowRateLimiter - fuer eine grobe
+	// Missbrauchsbremse ausreichend einfach).
+	set_transient( $transient_key, (int) get_transient( $transient_key ) + 1, $ttl_sekunden );
+}
+
+/**
+ * DT-104 (Entscheidung DT 24.10.2026): EIGENE Zaehlerpaare (je IP UND je
+ * Besucher-Cookie, siehe KI_BERATER_UEBERGABE_*-Konstanten oben) fuer
+ * ki_berater_ajax_send_uebergabe() unten - wiederverwendet NUR die bereits
+ * produktneutrale ki_berater_bestellung_zaehler_erhoehen(), nicht die
+ * bestellungsspezifischen Zaehler-SCHLUESSEL selbst (andere Missbrauchsart,
+ * siehe Konstanten-Kommentar).
+ */
+function ki_berater_uebergabe_rate_limit_erreicht( $besucher_id ) {
+	$ip_hash = md5( ki_berater_bestellung_client_ip() );
+	$besucher_hash = md5( $besucher_id );
+
+	$obergrenzen = array(
+		'ki_berater_ub_ip_' . $ip_hash => KI_BERATER_UEBERGABE_MAX_VERSUCHE,
+		'ki_berater_ub_bs_' . $besucher_hash => KI_BERATER_UEBERGABE_MAX_VERSUCHE,
+	);
+	foreach ( $obergrenzen as $transient_key => $obergrenze ) {
+		if ( (int) get_transient( $transient_key ) >= $obergrenze ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function ki_berater_uebergabe_versuch_zaehlen( $besucher_id ) {
+	ki_berater_bestellung_zaehler_erhoehen( 'ki_berater_ub_ip_' . md5( ki_berater_bestellung_client_ip() ), KI_BERATER_UEBERGABE_FENSTER_SEKUNDEN );
+	ki_berater_bestellung_zaehler_erhoehen( 'ki_berater_ub_bs_' . md5( $besucher_id ), KI_BERATER_UEBERGABE_FENSTER_SEKUNDEN );
+}
+
+/**
+ * DT-108 (Befund 23.10.2026, ERSETZT die bisherige DT-103-"beste
+ * Bemuehung" auf '_tracking_number'): WooCommerce selbst hat KEIN natives
+ * Sendungsnummer-Feld, und es gibt KEINEN einheitlichen Standard ueber
+ * Versand-/Tracking-Erweiterungen hinweg (Befund DT-108-Kommentar) -
+ * '_wc_shipment_tracking_items' (offizielle "WooCommerce Shipment
+ * Tracking"-Erweiterung von woocommerce.com) ist die EINZIGE gegen
+ * WooCommerce-eigene Dokumentation bestaetigte Quelle, serialisiertes
+ * Array mehrerer {tracking_number, tracking_provider, ...}-Eintraege (eine
+ * Bestellung kann mehrere Pakete haben). Andere Erweiterungen (Germanized,
+ * AfterShip, YITH, ...) nutzen jeweils eigene, NICHT verifizierte
+ * Meta-Keys/Tabellen - werden deshalb NICHT einzeln geraten/hartcodiert
+ * (Projektregel: nicht raten).
+ *
+ * Entscheidung DT 23.10.2026 ("wir muessen hier flexibel bleiben... der
+ * Anwender bestimmt ein Feld"): FALLS die offizielle Erweiterung nichts
+ * liefert, liest ein zweiter, vom Haendler selbst im Backoffice
+ * eingetragener Meta-Key (ki_berater_sendungsnummer_meta_key, siehe
+ * admin/settings-page.php) - macht das Plugin unabhaengig davon, jede
+ * einzelne Versand-Erweiterung separat zu unterstuetzen.
+ *
+ * Liefert IMMER ein Array (leer, falls nichts gefunden) - NIE mehr einen
+ * einzelnen String/null wie die fruehere Fassung.
+ */
+function ki_berater_bestellung_sendungsnummern( $order ) {
+	$sendungsnummern = array();
+
+	$tracking_items = $order->get_meta( '_wc_shipment_tracking_items' );
+	if ( is_array( $tracking_items ) ) {
+		foreach ( $tracking_items as $item ) {
+			if ( is_array( $item ) && ! empty( $item['tracking_number'] ) ) {
+				$sendungsnummern[] = sanitize_text_field( $item['tracking_number'] );
+			}
+		}
+	}
+
+	if ( ! $sendungsnummern ) {
+		$eigener_meta_key = trim( (string) get_option( 'ki_berater_sendungsnummer_meta_key', '' ) );
+		if ( '' !== $eigener_meta_key ) {
+			$wert = $order->get_meta( $eigener_meta_key );
+			if ( is_array( $wert ) ) {
+				foreach ( $wert as $einzelwert ) {
+					if ( ! empty( $einzelwert ) && is_scalar( $einzelwert ) ) {
+						$sendungsnummern[] = sanitize_text_field( (string) $einzelwert );
+					}
+				}
+			} elseif ( ! empty( $wert ) && is_scalar( $wert ) ) {
+				$sendungsnummern[] = sanitize_text_field( (string) $wert );
+			}
+		}
+	}
+
+	return $sendungsnummern;
+}
+
+/**
+ * DT-103 (Entscheidung DT 19.10.2026): liefert Status/Datum/Positionen/
+ * Versandinformationen EINER WooCommerce-Bestellung an die Kern-API-
+ * Fortsetzung (POST /agent/continue-with-order-data) - Gegenstueck zu
+ * ki_berater_ajax_fetch_products_by_skus() oben, fuer das
+ * bestellung_abrufen-Werkzeug (core/tracking/agent.py).
+ *
+ * BERECHTIGUNGSPRUEFUNG, NIE IM MODELL (DT-103-Vorgabe): passiert
+ * VOLLSTAENDIG hier, PHP-seitig:
+ * - NUR eingeloggte Kunden bekommen Auskunft, und NUR zu eigenen
+ *   Bestellungen (Besitzvergleich ueber get_customer_id()).
+ * - BUGFIX (Entscheidung DT 23.10.2026, "Grundsaetzlich sollte ueber
+ *   Bestellungen nur nach Login Auskunft gegeben werden"): der bisherige
+ *   Gast-Pfad (Bestellnummer + passende E-Mail statt Login) entfaellt
+ *   ERSATZLOS - er erlaubte einem nicht eingeloggten Besucher, mit einer
+ *   erratenen/durchprobierten Bestellnummer + zugehoeriger E-Mail an
+ *   Bestelldaten zu kommen, ohne jeden Kontobezug. E-Mail wird deshalb
+ *   nicht mehr entgegengenommen.
+ * - EIGENE, klare Fehlermeldung fuer "nicht eingeloggt" (siehe unten) -
+ *   bewusst KEIN Orakel-Risiko, da diese Meldung IMMER vor jedem
+ *   Bestellnummer-Abgleich zurueckkommt, also unabhaengig davon ist, ob
+ *   eine angegebene Bestellnummer ueberhaupt existiert.
+ * - GLEICHE, generische Fehlermeldung in JEDEM anderen Fehlschlagsfall
+ *   (Bestellung existiert nicht, gehoert einem anderen Kunden) - kein
+ *   Orakel, ob eine Bestellnummer ueberhaupt existiert.
+ *
+ * BESTELLNUMMER = WOOCOMMERCE-BESTELLUNGS-ID (Entscheidung DT 19.10.2026) -
+ * kein eigenes Nummerierungsschema.
+ *
+ * DATENMINIMIERUNG (DT-103 Punkt 3): status/bestelldatum/positionen
+ * (Name+Menge)/versandart/sendungsnummer - KEINE Zahlungsdaten, KEINE
+ * vollstaendige Adresse. Die Kern-API bekommt diese Felder NIE
+ * mitgeschickt, kann sie also technisch nicht versehentlich durchreichen.
+ */
+function ki_berater_ajax_fetch_order() {
+	check_ajax_referer( 'ki_berater_fetch_order', 'nonce' );
+
+	if ( ! function_exists( 'wc_get_order' ) ) {
+		wp_send_json_error( array( 'message' => __( 'Order lookup unavailable.', 'dtpm-ai-sale-assistant-woocommerce' ) ) );
+	}
+
+	$besucher_id = ki_berater_bestellung_besucher_id();
+	if ( ki_berater_bestellung_rate_limit_erreicht( $besucher_id ) ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Too many attempts - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+	ki_berater_bestellung_versuch_zaehlen( $besucher_id );
+
+	if ( ! is_user_logged_in() ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Please log in to your account to view order details.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+
+	$bestellnummer = isset( $_GET['bestellnummer'] ) ? sanitize_text_field( wp_unslash( $_GET['bestellnummer'] ) ) : '';
+
+	$generische_fehlermeldung = __( 'We could not find an order matching the given details.', 'dtpm-ai-sale-assistant-woocommerce' );
+
+	// Bestellnummer = Bestellungs-ID (Entscheidung DT 19.10.2026) - ein
+	// nicht-numerischer Wert kann strukturell keine gueltige ID sein,
+	// wc_get_order() bekommt deshalb erst gar keinen ungueltigen Typ.
+	$order = ( '' !== $bestellnummer && ctype_digit( $bestellnummer ) ) ? wc_get_order( (int) $bestellnummer ) : false;
+
+	$berechtigt = $order && ( (int) $order->get_customer_id() === get_current_user_id() );
+
+	if ( ! $berechtigt ) {
+		ki_berater_bestellung_fehlversuch_zaehlen( $besucher_id );
+		wp_send_json_error( array( 'message' => $generische_fehlermeldung ) );
+	}
+
+	$positionen = array();
+	foreach ( $order->get_items() as $item ) {
+		$positionen[] = array(
+			'name'  => $item->get_name(),
+			'menge' => (int) $item->get_quantity(),
+		);
+	}
+
+	$erstellt_am = $order->get_date_created();
+	// DT-108: Mehrzahl, kann 0/1/mehrere Eintraege enthalten (siehe
+	// ki_berater_bestellung_sendungsnummern()) - sendungsnummer (Einzahl)
+	// bleibt zusaetzlich fuer eine aeltere, noch nicht aktualisierte
+	// Kern-API-Fassung erhalten (erster Eintrag oder null).
+	$sendungsnummern = ki_berater_bestellung_sendungsnummern( $order );
+
+	wp_send_json_success(
+		array(
+			'bestellung' => array(
+				'status'          => wc_get_order_status_name( $order->get_status() ),
+				'bestelldatum'    => $erstellt_am ? $erstellt_am->date( 'Y-m-d' ) : '',
+				'positionen'      => $positionen,
+				'versandart'      => $order->get_shipping_method() ? $order->get_shipping_method() : null,
+				'sendungsnummer'  => $sendungsnummern ? $sendungsnummern[0] : null,
+				'sendungsnummern' => $sendungsnummern,
+			),
+		)
+	);
+}
+
+/**
+ * DT-96 (Entscheidung DT 23.10.2026): liefert die letzten eigenen
+ * Bestellungen DES EINGELOGGTEN Kunden an die Kern-API-Fortsetzung (POST
+ * /agent/continue-with-bestellhistorie bzw. /service-agent/continue-
+ * with-bestellhistorie) - fuer das bestellhistorie_abrufen-Werkzeug
+ * (core/tracking/agent.py), Gegenstueck zu ki_berater_ajax_fetch_order()
+ * oben, aber fuer Anfragen OHNE konkrete Bestellnummer ("wie letztes Mal,
+ * aber in Gruen").
+ *
+ * BERECHTIGUNG (identisches Prinzip wie ki_berater_ajax_fetch_order(),
+ * siehe dortiger Docblock): NUR eingeloggte Kunden, und AUSSCHLIESSLICH
+ * ihre EIGENEN Bestellungen (wc_get_orders() mit 'customer' =>
+ * get_current_user_id() - WooCommerce filtert serverseitig, kein
+ * zusaetzlicher Besitzvergleich noetig wie bei der Einzelbestellung).
+ * KEIN Gast-Pfad (Entscheidung DT-91: "wie letztes Mal" wird NIE ueber
+ * Bestellnummer+E-Mail aufgeloest).
+ *
+ * wc_get_orders() statt direkter SQL/wc_get_order()-Schleife - HPOS- UND
+ * Altbestand-faehig ueber dieselbe Funktion, siehe WooCommerce-eigene
+ * CRUD-Abstraktion.
+ *
+ * DATENMINIMIERUNG (gleiches Prinzip wie ki_berater_ajax_fetch_order()):
+ * je Bestellung status/bestelldatum/positionen (Name+Menge+SKU)/
+ * versandart/sendungsnummer(n) - KEINE Zahlungsdaten, KEINE vollstaendige
+ * Adresse. SKU zusaetzlich zu Name/Menge (anders als dort NICHT additiv
+ * ergaenzt, siehe admin/agent.py BestellungPositionIn) - ohne SKU koennte
+ * der Beratungs-Agent das gemeinte Produkt nicht im Katalog wiederfinden,
+ * genau der Zweck dieses Werkzeugs.
+ *
+ * Liefert IMMER Erfolg mit (ggf. leerem) 'bestellungen'-Array, solange der
+ * Kunde eingeloggt ist - eine leere Liste ist KEIN Fehler (siehe
+ * core/tracking/agent.py build_bestellhistorie_tool_result()).
+ */
+function ki_berater_ajax_fetch_bestellhistorie() {
+	check_ajax_referer( 'ki_berater_fetch_bestellhistorie', 'nonce' );
+
+	if ( ! function_exists( 'wc_get_orders' ) ) {
+		wp_send_json_error( array( 'message' => __( 'Order lookup unavailable.', 'dtpm-ai-sale-assistant-woocommerce' ) ) );
+	}
+
+	$besucher_id = ki_berater_bestellung_besucher_id();
+	if ( ki_berater_bestellung_rate_limit_erreicht( $besucher_id ) ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Too many attempts - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+	ki_berater_bestellung_versuch_zaehlen( $besucher_id );
+
+	if ( ! is_user_logged_in() ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Please log in to your account to view order details.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+
+	$orders = wc_get_orders(
+		array(
+			'customer' => get_current_user_id(),
+			'limit'    => KI_BERATER_BESTELLHISTORIE_MAX_ANZAHL,
+			'orderby'  => 'date',
+			'order'    => 'DESC',
+		)
+	);
+
+	$bestellungen = array();
+	foreach ( $orders as $order ) {
+		$positionen = array();
+		foreach ( $order->get_items() as $item ) {
+			$produkt = $item->get_product();
+			$positionen[] = array(
+				'name'  => $item->get_name(),
+				'menge' => (int) $item->get_quantity(),
+				'sku'   => ( $produkt && $produkt->get_sku() ) ? $produkt->get_sku() : null,
+			);
+		}
+
+		$erstellt_am = $order->get_date_created();
+		$sendungsnummern = ki_berater_bestellung_sendungsnummern( $order );
+
+		$bestellungen[] = array(
+			'status'          => wc_get_order_status_name( $order->get_status() ),
+			'bestelldatum'    => $erstellt_am ? $erstellt_am->date( 'Y-m-d' ) : '',
+			'positionen'      => $positionen,
+			'versandart'      => $order->get_shipping_method() ? $order->get_shipping_method() : null,
+			'sendungsnummer'  => $sendungsnummern ? $sendungsnummern[0] : null,
+			'sendungsnummern' => $sendungsnummern,
+		);
+	}
+
+	wp_send_json_success( array( 'bestellungen' => $bestellungen ) );
+}
+
+/**
+ * DT-104 (Entscheidung DT 24.10.2026): fuehrt den tatsaechlichen E-Mail-
+ * Versand fuer an_mitarbeiter_uebergeben aus - NACH einer bereits im
+ * Widget eingeholten, expliziten Kundenbestaetigung (Ja-Klick), siehe
+ * js/chat-widget.js. GENAU EINMAL je Klick aufgerufen, KEIN automatischer
+ * Wiederholungsversuch verdrahtet (anders als die Kern-API-Fortsetzung
+ * danach, die diesen Versand selbst NIE erneut ausloest - siehe
+ * admin/agent.py UebergabeErgebnisIn-Docstring, "idempotent").
+ *
+ * SICHERHEIT ("Der Browser ist nicht vertrauenswuerdig", DT-91/DT-103-
+ * Prinzip, AKTUALISIERT durch den DT-104-Sicherheitsnachtrag, unabhaengige
+ * Pruefung 24.10.2026): eskalation_typ/eskalation_ziel werden HIER,
+ * SERVERSEITIG per POST /agent/uebergabe-autorisieren (mit dem dauerhaften
+ * Mandanten-Secret, ki_berater_auth_headers()) aus der Kern-API geladen -
+ * NIE wird ein vom Browser mitgeschickter Wert fuer die Zieladresse
+ * uebernommen. DIESER Endpunkt prueft zusaetzlich (anders als vorher
+ * GET /tenants/me): dass fuer die mitgeschickte konversation_id
+ * tatsaechlich eine echte an_mitarbeiter_uebergeben-Pause stattgefunden
+ * hat (core/tracking/konversation.py markiere_uebergabe_angefordert()),
+ * UND claimt atomar, dass dies der ERSTE Versand fuer diese
+ * konversation_id ist (dieselbe Funktion, autorisiere_uebergabe_versand()) -
+ * ohne beide Gegenpruefungen waere dieser Endpunkt ein offener Relay
+ * gewesen (jeder Besucher, der die Seite laedt und die Nonce ausliest,
+ * haette beliebige Inhalte an die Eskalationsadresse senden koennen, ohne
+ * je mit dem Modell interagiert zu haben) UND die "nur einmal je
+ * Gespraech"-Grenze nur ein UX-Hinweis (sessionStorage) geblieben.
+ * Schlaegt der Versand (wp_mail()) danach trotzdem fehl, gibt
+ * POST /agent/uebergabe-fehlgeschlagen den Claim wieder frei (Dirks
+ * Entscheidung: "ein Fehlschlag sperrt den Kunden nicht").
+ *
+ * KONTAKTADRESSE: eingeloggter Kunde -> IMMER die Konto-E-Mail
+ * (wp_get_current_user()), NIE eine vom Browser mitgeschickte Adresse fuer
+ * einen bekannten Account (zweite Verteidigungslinie, gleiches Prinzip wie
+ * ki_berater_ajax_fetch_order() beim Besitzvergleich). Gast -> die vom
+ * Kunden eingegebene, serverseitig validierte (is_email()) Adresse ist
+ * PFLICHT, ohne sie kein Versand.
+ */
+function ki_berater_ajax_send_uebergabe() {
+	check_ajax_referer( 'ki_berater_send_uebergabe', 'nonce' );
+
+	$besucher_id = ki_berater_bestellung_besucher_id();
+	if ( ki_berater_uebergabe_rate_limit_erreicht( $besucher_id ) ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Too many attempts - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+	ki_berater_uebergabe_versuch_zaehlen( $besucher_id );
+
+	$zusammenfassung = isset( $_POST['zusammenfassung'] ) ? sanitize_textarea_field( wp_unslash( $_POST['zusammenfassung'] ) ) : '';
+	// DT-104-Sicherheitsnachtrag (Befund 3, unabhaengige Pruefung
+	// 24.10.2026): sanitize_textarea_field()/sanitize_text_field() entfernen
+	// nur Tags/Steuerzeichen, begrenzen aber NICHT die Zeichenzahl - ohne
+	// diese Kappung koennte beliebig viel Text in die Mail gelangen.
+	$zusammenfassung = mb_substr( $zusammenfassung, 0, KI_BERATER_UEBERGABE_MAX_ZUSAMMENFASSUNG_LAENGE );
+	if ( '' === $zusammenfassung ) {
+		wp_send_json_error( array( 'message' => __( 'Please enter a message before sending.', 'dtpm-ai-sale-assistant-woocommerce' ) ) );
+	}
+
+	// DT-104-Sicherheitsnachtrag (Befund 1, unabhaengige Pruefung
+	// 24.10.2026): ohne eine echte konversation_id kann die Kern-API-
+	// Autorisierung unten gar nicht erst nachweisen, dass eine echte
+	// an_mitarbeiter_uebergeben-Pause stattgefunden hat.
+	$konversation_id = isset( $_POST['konversation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['konversation_id'] ) ) : '';
+	if ( '' === $konversation_id ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Sending failed - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+
+	if ( is_user_logged_in() ) {
+		$kontaktadresse = wp_get_current_user()->user_email;
+		$telefon = sanitize_text_field( (string) get_user_meta( get_current_user_id(), 'billing_phone', true ) );
+	} else {
+		$kontaktadresse = isset( $_POST['kontaktadresse'] ) ? sanitize_email( wp_unslash( $_POST['kontaktadresse'] ) ) : '';
+		$telefon = isset( $_POST['telefon'] ) ? sanitize_text_field( wp_unslash( $_POST['telefon'] ) ) : '';
+		if ( '' === $kontaktadresse || ! is_email( $kontaktadresse ) ) {
+			wp_send_json_error( array( 'message' => __( 'Please enter a valid email address.', 'dtpm-ai-sale-assistant-woocommerce' ) ) );
+		}
+	}
+	$telefon = mb_substr( $telefon, 0, KI_BERATER_UEBERGABE_MAX_TELEFON_LAENGE );
+
+	// DT-104-Sicherheitsnachtrag (Befund 1+2, unabhaengige Pruefung
+	// 24.10.2026): ERSETZT den bisherigen GET /tenants/me-Aufruf hier -
+	// dieser pruefte nur eskalation_typ/-ziel, OHNE je nachzuweisen, dass
+	// fuer diese konversation_id tatsaechlich eine echte Pause stattfand,
+	// und OHNE einen Mehrfachversand serverseitig zu verhindern (das
+	// bisherige sessionStorage-Limit im JS ist dort selbst als reines
+	// UX-Limit kommentiert). POST /agent/uebergabe-autorisieren
+	// (admin/agent.py) prueft BEIDES in einem Schritt und liefert
+	// eskalation_ziel gleich mit aus.
+	$tenant_id = get_option( 'ki_berater_tenant_id' );
+	$response = wp_remote_post(
+		trailingslashit( KI_BERATER_API_URL ) . 'agent/uebergabe-autorisieren?tenant_id=' . rawurlencode( $tenant_id ) . '&konversation_id=' . rawurlencode( $konversation_id ),
+		array(
+			'headers' => ki_berater_auth_headers(),
+			'timeout' => 15,
+		)
+	);
+	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Sending failed - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+	$autorisierung = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( ! is_array( $autorisierung ) || empty( $autorisierung['erlaubt'] ) ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Message forwarding is not available for this store.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+	// Gleicher Rueckfall wie js/chat-widget.js updateEscalationLink() fuer
+	// den statischen Link: eskalation_typ='email' OHNE gesetztes
+	// eskalation_ziel faellt auf die WordPress-Standard-Admin-Adresse
+	// zurueck, statt den Versand ganz abzulehnen.
+	$ziel_email = ! empty( $autorisierung['eskalation_ziel'] ) ? $autorisierung['eskalation_ziel'] : get_option( 'admin_email' );
+
+	$betreff = sprintf(
+		/* translators: %s: Shop-Name */
+		__( 'New chat handover from %s', 'dtpm-ai-sale-assistant-woocommerce' ),
+		get_bloginfo( 'name' )
+	);
+	$text_zeilen = array(
+		$zusammenfassung,
+		'',
+		__( 'Contact details', 'dtpm-ai-sale-assistant-woocommerce' ) . ':',
+		$kontaktadresse,
+	);
+	if ( '' !== $telefon ) {
+		$text_zeilen[] = $telefon;
+	}
+	$nachricht = implode( "\n", $text_zeilen );
+
+	$erfolgreich = wp_mail( $ziel_email, $betreff, $nachricht, array( 'Reply-To: ' . $kontaktadresse ) );
+
+	if ( ! $erfolgreich ) {
+		// DT-104-Sicherheitsnachtrag: der Claim oben (POST /agent/uebergabe-
+		// autorisieren) gilt bereits VOR diesem wp_mail()-Aufruf (atomar,
+		// siehe dortigen Docstring) - bei einem Fehlschlag HIER wird er
+		// wieder freigegeben, sonst waere Dirks Entscheidung "ein
+		// Fehlschlag sperrt den Kunden nicht" verletzt. Rueckgabewert
+		// bewusst ignoriert - best effort, der Kunde sieht ohnehin die
+		// ehrliche Fehlermeldung unten, ein zusaetzlicher Netzwerkfehler
+		// hier aendert daran nichts.
+		wp_remote_post(
+			trailingslashit( KI_BERATER_API_URL ) . 'agent/uebergabe-fehlgeschlagen?tenant_id=' . rawurlencode( $tenant_id ) . '&konversation_id=' . rawurlencode( $konversation_id ),
+			array(
+				'headers' => ki_berater_auth_headers(),
+				'timeout' => 15,
+			)
+		);
+		wp_send_json_error(
+			array( 'message' => __( 'Sending failed - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+
+	wp_send_json_success( array( 'kontaktadresse' => $kontaktadresse ) );
 }
 
 /**

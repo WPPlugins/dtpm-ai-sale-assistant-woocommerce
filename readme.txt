@@ -7,7 +7,7 @@ Requires PHP: 8.2
 WC requires at least: 8.0
 WC tested up to: 11.2
 Requires Plugins: woocommerce
-Stable tag: 1.3.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,13 @@ DT-PM AI Sale Assistant for WooCommerce (DT-PM AI Sale Assistant for short) is n
 * **Configurable escalation** - let customers reach a human via email or a link of your choice when the assistant can't help.
 * **Customer feedback loop** - shoppers can rate recommendations, and negative feedback is summarized for you so the underlying model can be improved over time.
 * **Status tab** - see your current pricing tier, catalog usage against your plan's limit, and (on the free tier) remaining purchased conversation credit, with direct links to upgrade or top up.
+* **Service Agent** - a second assistant mode, separate from product advice, that handles order and support questions for logged-in customers:
+  * looks up a customer's own order history, or one specific order by number, to answer status/shipping/tracking questions without asking for details it can already see;
+  * when it can't help further, drafts a short summary and - only after the customer reviews it and clicks "Yes, send" - emails it to your configured support contact;
+  * answers shipping, returns, withdrawal, payment, and FAQ questions from pages you pick on your own site, kept in sync automatically;
+  * reports shipment tracking numbers, including a fallback for shipping plugins that don't use the official WooCommerce Shipment Tracking format.
+* **Bring your own AI model** - on any tier, including free, use your own Anthropic, Mistral, or OpenAI API key and pick a specific model per provider instead of our platform default.
+* **MCP Bridge** - optionally generate a key so an MCP-capable AI client (e.g. Claude) can read and change most of this plugin's settings on your behalf.
 
 **How it works:** this plugin is a thin WordPress/WooCommerce interface. The actual AI processing (analyzing your categories, building the causal model, generating recommendations) runs on our own hosted backend service, which this plugin talks to over HTTPS. See "External services" below for exactly what is sent and when.
 
@@ -46,7 +53,15 @@ This plugin relies on our own hosted backend service ("DT-PM AI Sale Assistant s
 
 4. **Only after you have started processing your product catalog for a subcategory yourself (the Product Coverage step) and that run appears to have stopped partway through:** the plugin automatically checks once an hour whether previously started catalog processing is still incomplete and, if so, resumes it by resending the full data (name, attributes, price, date last modified) for the still-missing products only - the same data already sent when you click "Process remaining products" or "Update changed products" yourself. This never starts processing for a subcategory you have not already begun yourself.
 
-5. **Every time one of your shoppers uses the chat widget:** their typed messages (and, where relevant, the product page they are viewing and your store's configured language) are sent to our service in order to generate a reply. Our service forwards that message to a third-party AI provider - by default Anthropic (Claude); if your store uses its own AI provider key (BYOK, available on paid plans), your configured provider (Anthropic or Mistral AI) is used instead, under your own account with that provider. Separately, finding matching products for that reply uses Mistral AI's embedding service on our account, regardless of your BYOK setting. This only happens while a shopper is actively using the chat widget on your site - no shopper data is sent at any other time. To identify your store for these requests without exposing a long-lived credential to every visitor's browser, your WordPress server itself exchanges your store's permanent credential for a short-lived access token (valid 15 minutes) right before the widget needs one - this is only ever your store's own already-known account identifier, no new data.
+5. **Every time one of your shoppers uses the chat widget:** their typed messages (and, where relevant, the product page they are viewing and your store's configured language) are sent to our service in order to generate a reply. Our service forwards that message to a third-party AI provider - by default Anthropic (Claude); if your store uses its own AI provider key (BYOK, available on every tier), your configured provider (Anthropic, Mistral AI, or OpenAI) and chosen model are used instead, under your own account with that provider. Separately, finding matching products for that reply uses Mistral AI's embedding service on our account, regardless of your BYOK setting. This only happens while a shopper is actively using the chat widget on your site - no shopper data is sent at any other time. To identify your store for these requests without exposing a long-lived credential to every visitor's browser, your WordPress server itself exchanges your store's permanent credential for a short-lived access token (valid 15 minutes) right before the widget needs one - this is only ever your store's own already-known account identifier, no new data.
+
+6. **When a logged-in customer asks about an order in the chat (their own order history, or one specific order by number):** that order's status, order date, line items, shipping method, and tracking numbers are sent to our service and on to the AI provider in use (see point 5) to generate the reply, the same way a chat message is. This only ever covers orders that already belong to the logged-in customer's own account - never a guest, and never another customer's order.
+
+7. **Once you assign a page to a slot in the "Service Assistant Policies" section (Shipping, Returns, Withdrawal, Payment, FAQ):** that page's text is sent to our service when you save, and again once a day for as long as the slot stays assigned, so the assistant can answer from your own wording instead of guessing. Unassigning a slot (back to "— Not configured —") removes its stored text from our service.
+
+8. **When a customer agrees to a handover to your support team ("Yes, send") in the chat:** the conversation summary and the customer's contact details (email, and phone if given) are not sent to our service - your own WordPress installation emails them directly to your configured support contact (via WordPress's standard mail function), with the customer's address set as the reply-to, so a reply goes straight back to them. Immediately beforehand, the plugin confirms with our service that a genuine handover was actually offered for that conversation - only your store's account identifier and an internal conversation reference are sent for that check, never the summary or the customer's details.
+
+9. **If you generate a key in the "MCP Bridge" section of the Service Agent tab:** an MCP-capable AI client holding that key (entered there as a Bearer token) can read this store's current backoffice settings (e.g. AI provider/model choice, escalation target, widget title, knowledge-pool participation) from our service, and change most of them the same way the Settings page itself would - never your AI provider API keys, which stay in the browser-based Settings form only and are not exposed through this bridge. This only works while a key exists; revoking it stops it immediately.
 
 By using this plugin you agree to our [Terms of Service](https://dt-pm.eu/en/agb/).
 
@@ -92,6 +107,24 @@ Use the support contact configured in the plugin's settings page (email or a lin
 8. A conversation in the chat widget: the assistant asks about budget and taste, then recommends matching products with an add-to-cart button.
 
 == Changelog ==
+
+= 1.4.1 =
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.0) - this is a documentation/translation-only release, no Kern-API dependency change.
+* Changed: this readme now describes the Service Agent features added in 1.4.0 (order lookup, handover to support, store policy answers, shipment tracking, per-provider model choice, MCP Bridge) and discloses the external-service data flows they add; it previously still described only the product-advice features. Corrected the 1.4.0 changelog entries below that still said "Settings" for the three sections that actually live in their own "Service Agent" tab.
+* Added: the three German translations ("Service Agent" and its two Help-tab paragraphs) that were still missing from the bundled German/Austrian/Swiss translations in 1.4.0.
+
+= 1.4.0 =
+Requires Kern-API >= commit 1dfcb9a - this version calls several new Kern-API endpoints (among others `POST /chat/turn`, `POST /agent/continue-with-bestellhistorie`, `POST /agent/continue-with-uebergabe`, `POST /agent/uebergabe-autorisieren`, `POST /agent/uebergabe-fehlgeschlagen`, `GET /tenants/byok-modelle`); an older Kern-API without these would reject or silently ignore the new capabilities below.
+* Added: the assistant can now look up a logged-in customer's own order history to answer "same as last time, but in green"-style questions, instead of asking for an order number.
+* Added: the assistant can now also look up one specific order by its order number when a logged-in customer asks about it directly in the chat.
+* Added: when the assistant can't help further, it can now draft a short summary of the conversation and - only after the customer sees it and clicks "Yes, send" - email it to your configured support contact, instead of only showing a static contact link. An independent security review found two gaps in this before release (a way to trigger a send without the customer ever having chatted, and the "once per conversation" limit being bypassable) - both are closed server-side now.
+* Added: a new "Service Assistant Policies" section in the Service Agent tab lets you pick existing pages on your site that answer shipping, returns, withdrawal, payment, and FAQ questions - their text is kept in sync automatically so the assistant can answer from them.
+* Added: a new "Shipment Tracking" section in the Service Agent tab lets you enter your shipping plugin's own meta key as a fallback if it doesn't use the official WooCommerce Shipment Tracking format; an order with several packages now reports all of its tracking numbers instead of just one.
+* Added: you can now pick a specific AI model per provider (Anthropic, Mistral, OpenAI) in Settings when using your own API key, instead of always getting our default.
+* Added: bringing your own API key (BYOK) is now available on the free tier too, not just paid plans.
+* Added: OpenAI now has its own API key field in Settings, alongside Anthropic and Mistral - previously missing entirely, and a key entered elsewhere would always have failed verification.
+* Added: a new "MCP Bridge" section in the Service Agent tab lets you generate a key so an MCP-capable AI client (e.g. Claude) can read and change these settings on your behalf.
+* Fixed: the hourly catalog availability sync could silently merge two genuinely different products into one row when they happened to share the same parent-product ID, dropping the second product's availability without any visible error.
 
 = 1.3.0 =
 Requires Kern-API >= commit 9a769d8 - this version tracks a server-issued conversation identifier (`konversation_id`) across turns, shows the new mandatory AVV-consent checkbox/catch-up banner, and uses a new non-destructive category-save endpoint; an older Kern-API without `GET /avv/aktuelle-fassung`, `POST /tenants/{tenant_id}/avv-zustimmung`, `POST /categories/aenderungen-speichern`, or the `konversation_id` handling in `POST /agent/turn`/`POST /agent/continue-with-live-data` would reject or silently ignore these calls.

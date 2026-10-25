@@ -211,6 +211,40 @@
 		strings.avvBannerTextPrefix || 'Please accept the current Data Processing Agreement (version ';
 	var STR_AVV_BANNER_TEXT_SUFFIX = strings.avvBannerTextSuffix || ').';
 	var STR_AVV_BANNER_FAILED_PREFIX = strings.avvBannerFailedPrefix || 'Saving failed: ';
+	// DT-101 - siehe saveRichtlinienSeitenToWordPress()/handleSaveRichtlinienSeitenClick()
+	// unten. Nonce-Variable bewusst NEU ZUWEISBAR wie saveApiSecretNonce oben,
+	// gleiches Prinzip (nur falls diese Datei kuenftig einen eigenen
+	// Nonce-Refresh braucht - heute ungenutzt, aber konsistent mit dem
+	// Rest der Datei).
+	var saveRichtlinienSeitenAction = config.saveRichtlinienSeitenAction || 'ki_berater_save_richtlinien_seiten';
+	var saveRichtlinienSeitenNonce = config.saveRichtlinienSeitenNonce || '';
+	var STR_RICHTLINIEN_SEITEN_SAVED = strings.richtlinienSeitenSaved || 'Page selection saved.';
+	// DT-108 - siehe saveSendungsnummerMetaKeyToWordPress()/
+	// handleSaveSendungsnummerMetaKeyClick() unten, gleiches Prinzip wie
+	// saveRichtlinienSeitenAction/-Nonce oben.
+	var saveSendungsnummerMetaKeyAction =
+		config.saveSendungsnummerMetaKeyAction || 'ki_berater_save_sendungsnummer_meta_key';
+	var saveSendungsnummerMetaKeyNonce = config.saveSendungsnummerMetaKeyNonce || '';
+	var STR_SENDUNGSNUMMER_META_KEY_SAVED = strings.sendungsnummerMetaKeySaved || 'Tracking key saved.';
+	// DT-112 (BYOK-Modellwahl, Entscheidung DT 23.10.2026) - siehe
+	// fetchVerfuegbareModelle()/populateByokModellDropdown() unten.
+	var STR_BYOK_MODELL_PLATFORM_DEFAULT = strings.byokModellPlatformDefault || '— Use default —';
+	var STR_BYOK_MODELL_LOAD_FAILED = strings.byokModellLoadFailed || '— Could not load models —';
+	// DT-119 (MCP-Bruecke) - siehe erzeugeMcpBrueckeSchluessel()/
+	// widerrufeMcpBrueckeSchluessel()/renderMcpBrueckeStatus() oben.
+	var STR_MCP_BRUECKE_AKTIV = strings.mcpBrueckeAktiv || 'Key active ✓';
+	var STR_MCP_BRUECKE_INAKTIV = strings.mcpBrueckeInaktiv || 'No key generated yet';
+	var STR_MCP_BRUECKE_ERZEUGEN_LOADING = strings.mcpBrueckeErzeugenLoading || 'Generating...';
+	var STR_MCP_BRUECKE_ERZEUGEN_SUCCESS =
+		strings.mcpBrueckeErzeugenSuccess || 'Key generated - copy it now, it will not be shown again.';
+	var STR_MCP_BRUECKE_ERZEUGEN_FAILED = strings.mcpBrueckeErzeugenFailed || 'Generating the key failed (HTTP ';
+	var STR_MCP_BRUECKE_ERZEUGEN_FAILED_PREFIX =
+		strings.mcpBrueckeErzeugenFailedPrefix || 'Generating the key failed: ';
+	var STR_MCP_BRUECKE_WIDERRUFEN_LOADING = strings.mcpBrueckeWiderrufenLoading || 'Revoking...';
+	var STR_MCP_BRUECKE_WIDERRUFEN_SUCCESS = strings.mcpBrueckeWiderrufenSuccess || 'Key revoked.';
+	var STR_MCP_BRUECKE_WIDERRUFEN_FAILED = strings.mcpBrueckeWiderrufenFailed || 'Revoking the key failed (HTTP ';
+	var STR_MCP_BRUECKE_WIDERRUFEN_FAILED_PREFIX =
+		strings.mcpBrueckeWiderrufenFailedPrefix || 'Revoking the key failed: ';
 	// Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5, siehe renderGuthabenStatus().
 	var STR_GUTHABEN_STATUS_TEMPLATE =
 		strings.guthabenStatusTemplate || '{uebrig} of {gekauft} conversations remaining';
@@ -338,6 +372,86 @@
 				throw error;
 			}
 			return response.json();
+		} );
+	}
+
+	/**
+	 * DT-112 (BYOK-Modellwahl, Entscheidung DT 23.10.2026): GET
+	 * /tenants/byok-modelle (admin/tenant_registration.py) - liefert die
+	 * von DT kuratierten, aktuell aktiven Modelle EINES Anbieters, befuellt
+	 * das jeweilige Dropdown (siehe populateByokModellDropdown()/
+	 * renderSettingsForm() unten). tenant_id dient dort NUR der
+	 * Authentifizierung - die Liste selbst ist fuer jeden Mandanten
+	 * identisch.
+	 */
+	function fetchVerfuegbareModelle( anbieter ) {
+		return fetch(
+			apiUrl + '/tenants/byok-modelle?tenant_id=' + encodeURIComponent( tenantId ) + '&anbieter=' + encodeURIComponent( anbieter ),
+			{ headers: { 'X-Tenant-Secret': apiSecret } }
+		).then( function ( response ) {
+			if ( ! response.ok ) {
+				throw new Error( 'HTTP ' + response.status );
+			}
+			return response.json();
+		} );
+	}
+
+	/**
+	 * DT-112: fuellt EIN Modell-Dropdown mit den von fetchVerfuegbareModelle()
+	 * gelieferten Eintraegen - erste Option bleibt IMMER "Standard
+	 * verwenden" (leerer Wert, siehe STR_BYOK_MODELL_PLATFORM_DEFAULT), das
+	 * entspricht einer noch nicht gespeicherten Wahl (ausgewaehltesModell
+	 * null/leer, core/tracking/agent.py _load_tenant_byok_config() faellt
+	 * dann serverseitig auf den resolve_route()-Zwischenwert zurueck).
+	 */
+	function populateByokModellDropdown( selectId, modelle, ausgewaehltesModell ) {
+		var select = document.getElementById( selectId );
+		if ( ! select ) {
+			return;
+		}
+		select.innerHTML = '';
+		var defaultOption = document.createElement( 'option' );
+		defaultOption.value = '';
+		defaultOption.textContent = STR_BYOK_MODELL_PLATFORM_DEFAULT;
+		select.appendChild( defaultOption );
+		modelle.forEach( function ( modell ) {
+			var option = document.createElement( 'option' );
+			option.value = modell.modell_id;
+			option.textContent = modell.anzeigename;
+			select.appendChild( option );
+		} );
+		select.value = ausgewaehltesModell || '';
+	}
+
+	/**
+	 * DT-112: laedt UND befuellt alle drei Anbieter-Dropdowns - EIN
+	 * gemeinsamer Aufruf fuer renderSettingsForm() unten, damit die drei
+	 * fetchVerfuegbareModelle()-Aufrufe nicht an jeder der drei
+	 * Aufrufstellen von renderSettingsForm() (siehe dortige Docblocks)
+	 * wiederholt werden muessen. Ein fehlgeschlagener Abruf ist NICHT fatal
+	 * fuer die restliche Seite (gleiches Prinzip wie die Tonalitaets-Karte) -
+	 * das betroffene Dropdown zeigt dann nur einen Hinweistext.
+	 */
+	function ladeUndBefuelleByokModellDropdowns( state ) {
+		[ 'anthropic', 'mistral', 'openai' ].forEach( function ( anbieter ) {
+			fetchVerfuegbareModelle( anbieter )
+				.then( function ( modelle ) {
+					populateByokModellDropdown(
+						'ki-berater-settings-byok-modell-' + anbieter,
+						modelle,
+						state[ 'byok_modell_' + anbieter ]
+					);
+				} )
+				.catch( function () {
+					var select = document.getElementById( 'ki-berater-settings-byok-modell-' + anbieter );
+					if ( select ) {
+						select.innerHTML = '';
+						var fehlerOption = document.createElement( 'option' );
+						fehlerOption.value = '';
+						fehlerOption.textContent = STR_BYOK_MODELL_LOAD_FAILED;
+						select.appendChild( fehlerOption );
+					}
+				} );
 		} );
 	}
 
@@ -637,6 +751,117 @@
 	}
 
 	/**
+	 * DT-119 (MCP-Bruecke, Entscheidung DT 23.10.2026): ruft POST
+	 * /tenants/{tenant_id}/mcp-bruecke-schluessel-erzeugen auf
+	 * (admin/mcp_bridge.py) - MIT X-Tenant-Secret-Header, gleiches
+	 * Vertrauensmodell wie startTestmonat() oben (tenant_id bereits
+	 * bekannt, kein Henne-Ei-Problem). tenant_id steht hier bewusst im
+	 * PFAD (nicht im Body wie bei startTestmonat()) - spiegelt den
+	 * Kern-API-Endpunkt selbst 1:1 (siehe admin/mcp_bridge.py).
+	 */
+	function erzeugeMcpBrueckeSchluessel() {
+		return fetch(
+			apiUrl + '/tenants/' + encodeURIComponent( tenantId ) + '/mcp-bruecke-schluessel-erzeugen',
+			{
+				method: 'POST',
+				headers: { 'X-Tenant-Secret': apiSecret },
+			}
+		).then( function ( response ) {
+			if ( ! response.ok ) {
+				throw new Error( STR_MCP_BRUECKE_ERZEUGEN_FAILED + response.status + ').' );
+			}
+			return response.json();
+		} ).then( function ( body ) {
+			return body.schluessel;
+		} );
+	}
+
+	/**
+	 * DT-119: ruft DELETE /tenants/{tenant_id}/mcp-bruecke-schluessel auf -
+	 * gleiches Vertrauensmodell wie erzeugeMcpBrueckeSchluessel() oben.
+	 */
+	function widerrufeMcpBrueckeSchluessel() {
+		return fetch(
+			apiUrl + '/tenants/' + encodeURIComponent( tenantId ) + '/mcp-bruecke-schluessel',
+			{
+				method: 'DELETE',
+				headers: { 'X-Tenant-Secret': apiSecret },
+			}
+		).then( function ( response ) {
+			if ( ! response.ok ) {
+				throw new Error( STR_MCP_BRUECKE_WIDERRUFEN_FAILED + response.status + ').' );
+			}
+		} );
+	}
+
+	/**
+	 * DT-119: Status + "Revoke key"-Button nur, wenn ein Schluessel
+	 * tatsaechlich hinterlegt ist (GET /tenants/me mcp_bruecke_aktiv) -
+	 * gleiches Anzeige-Prinzip wie renderApiSecretStatus() oben. Blendet
+	 * zusaetzlich die einmalige Klartext-Anzeige aus, sobald die Seite neu
+	 * geladen/der Status neu abgefragt wird (der Wert existiert dann laengst
+	 * nicht mehr im Speicher dieser Seite).
+	 */
+	function renderMcpBrueckeStatus( aktiv ) {
+		var statusEl = document.getElementById( 'ki-berater-settings-mcp-bruecke-status' );
+		var revokeButton = document.getElementById( 'ki-berater-settings-mcp-bruecke-revoke-button' );
+		var neuerSchluesselRow = document.getElementById( 'ki-berater-settings-mcp-bruecke-neuer-schluessel-row' );
+		if ( statusEl ) {
+			statusEl.textContent = aktiv ? STR_MCP_BRUECKE_AKTIV : STR_MCP_BRUECKE_INAKTIV;
+		}
+		if ( revokeButton ) {
+			revokeButton.style.display = aktiv ? 'inline-flex' : 'none';
+		}
+		if ( neuerSchluesselRow ) {
+			neuerSchluesselRow.style.display = 'none';
+		}
+	}
+
+	function handleMcpBrueckeSchluesselErzeugenClick() {
+		var button = document.getElementById( 'ki-berater-settings-mcp-bruecke-erzeugen-button' );
+		var neuerSchluesselRow = document.getElementById( 'ki-berater-settings-mcp-bruecke-neuer-schluessel-row' );
+		var neuerSchluesselInput = document.getElementById( 'ki-berater-settings-mcp-bruecke-neuer-schluessel-input' );
+
+		hideStatusMessage();
+		setButtonLoading( button, true, STR_MCP_BRUECKE_ERZEUGEN_LOADING );
+
+		erzeugeMcpBrueckeSchluessel()
+			.then( function ( schluessel ) {
+				renderMcpBrueckeStatus( true );
+				if ( neuerSchluesselRow && neuerSchluesselInput ) {
+					neuerSchluesselInput.value = schluessel;
+					neuerSchluesselRow.style.display = 'block';
+				}
+				showStatusMessage( STR_MCP_BRUECKE_ERZEUGEN_SUCCESS, 'success', true );
+			} )
+			.catch( function ( error ) {
+				showStatusMessage( STR_MCP_BRUECKE_ERZEUGEN_FAILED_PREFIX + error.message, 'error', false );
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+			} );
+	}
+
+	function handleMcpBrueckeSchluesselWiderrufenClick() {
+		var button = document.getElementById( 'ki-berater-settings-mcp-bruecke-revoke-button' );
+
+		hideStatusMessage();
+		setButtonLoading( button, true, STR_MCP_BRUECKE_WIDERRUFEN_LOADING );
+
+		widerrufeMcpBrueckeSchluessel()
+			.then( function () {
+				renderMcpBrueckeStatus( false );
+				showStatusMessage( STR_MCP_BRUECKE_WIDERRUFEN_SUCCESS, 'success', true );
+			} )
+			.catch( function ( error ) {
+				showStatusMessage( STR_MCP_BRUECKE_WIDERRUFEN_FAILED_PREFIX + error.message, 'error', false );
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+			} );
+	}
+
+	/**
 	 * Analog zu handleKaufVerbindenClick(): nach Erfolg wird GET /tenants/me
 	 * erneut geladen (Server-Antwort nachladen statt lokal zu spekulieren) -
 	 * renderConnectionStatus() zeigt damit automatisch tarifstufe='mittel'
@@ -779,6 +1004,110 @@
 		} );
 	}
 
+	/**
+	 * DT-101 (Card "Service Assistant Policies", admin/settings-page.php) -
+	 * liest die fuenf wp_dropdown_pages()-Werte aus und speichert sie als
+	 * EIN WP-AJAX-Aufruf (ki_berater_ajax_save_richtlinien_seiten(), siehe
+	 * dortiger Docblock) - analog zu saveApiSecretToWordPress() oben,
+	 * gleicher Grund (wp_options ist nur serverseitig per PHP
+	 * beschreibbar). Der eigentliche Richtlinientext geht NICHT von hier
+	 * aus an die Kern-API - das macht serverseitig
+	 * admin/richtlinien-sync.php (save_post-Hook/taeglicher Cron), dieser
+	 * AJAX-Aufruf speichert nur, WELCHE Seite zu welcher Rolle gehoert.
+	 */
+	function readRichtlinienSeitenSelection() {
+		var seitenTypen = [ 'versand', 'retoure', 'widerruf', 'zahlung', 'faq' ];
+		var body = new URLSearchParams();
+		body.set( 'action', saveRichtlinienSeitenAction );
+		body.set( 'nonce', saveRichtlinienSeitenNonce );
+		seitenTypen.forEach( function ( seitenTyp ) {
+			var select = document.getElementById( 'ki-berater-settings-richtlinien-' + seitenTyp );
+			body.set( seitenTyp, select ? select.value : '0' );
+		} );
+		return body;
+	}
+
+	function handleSaveRichtlinienSeitenClick() {
+		var button = document.getElementById( 'ki-berater-settings-richtlinien-save-button' );
+		var status = document.getElementById( 'ki-berater-settings-richtlinien-status' );
+		if ( status ) {
+			status.textContent = '';
+		}
+		setButtonLoading( button, true, STR_SAVING );
+
+		fetch( ajaxUrl, { method: 'POST', body: readRichtlinienSeitenSelection() } )
+			.then( function ( response ) {
+				if ( ! response.ok ) {
+					throw new Error( STR_SAVE_FAILED_PREFIX + response.status + '.' );
+				}
+				return response.json();
+			} )
+			.then( function ( result ) {
+				if ( ! result.success ) {
+					throw new Error( ( result.data && result.data.message ) || STR_SAVE_FAILED_PREFIX );
+				}
+				if ( status ) {
+					status.textContent = STR_RICHTLINIEN_SEITEN_SAVED;
+				}
+			} )
+			.catch( function ( error ) {
+				if ( status ) {
+					status.textContent = STR_SAVE_FAILED_PREFIX + error.message;
+				}
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+			} );
+	}
+
+	/**
+	 * DT-108 (Card "Shipment Tracking", admin/settings-page.php) - speichert
+	 * den vom Haendler eingetragenen Fallback-Meta-Key als EIGENER
+	 * WP-AJAX-Aufruf (ki_berater_ajax_save_sendungsnummer_meta_key(), siehe
+	 * dortiger Docblock), gleiches Prinzip wie
+	 * handleSaveRichtlinienSeitenClick() oben - rein lokale
+	 * Shop-Konfiguration, geht NICHT ueber PATCH /tenants/settings/die
+	 * Kern-API.
+	 */
+	function handleSaveSendungsnummerMetaKeyClick() {
+		var button = document.getElementById( 'ki-berater-settings-sendungsnummer-meta-key-save-button' );
+		var status = document.getElementById( 'ki-berater-settings-sendungsnummer-meta-key-status' );
+		var input = document.getElementById( 'ki-berater-settings-sendungsnummer-meta-key-input' );
+		if ( status ) {
+			status.textContent = '';
+		}
+		setButtonLoading( button, true, STR_SAVING );
+
+		var body = new URLSearchParams();
+		body.set( 'action', saveSendungsnummerMetaKeyAction );
+		body.set( 'nonce', saveSendungsnummerMetaKeyNonce );
+		body.set( 'meta_key', input ? input.value.trim() : '' );
+
+		fetch( ajaxUrl, { method: 'POST', body: body } )
+			.then( function ( response ) {
+				if ( ! response.ok ) {
+					throw new Error( STR_SAVE_FAILED_PREFIX + response.status + '.' );
+				}
+				return response.json();
+			} )
+			.then( function ( result ) {
+				if ( ! result.success ) {
+					throw new Error( ( result.data && result.data.message ) || STR_SAVE_FAILED_PREFIX );
+				}
+				if ( status ) {
+					status.textContent = STR_SENDUNGSNUMMER_META_KEY_SAVED;
+				}
+			} )
+			.catch( function ( error ) {
+				if ( status ) {
+					status.textContent = STR_SAVE_FAILED_PREFIX + error.message;
+				}
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+			} );
+	}
+
 	// DT-72: die zuletzt von GET /tenants/me gemeldete aktuelle Fassung -
 	// handleAvvBannerButtonClick() braucht sie fuer postAvvZustimmung(),
 	// renderAvvBanner() unten ist die einzige Stelle, die sie setzt.
@@ -907,7 +1236,11 @@
 		wissenspoolTeilnahme,
 		byokAnbieter,
 		mistralApiKey,
-		chatWidgetBottomOffsetPx
+		chatWidgetBottomOffsetPx,
+		openaiApiKey,
+		byokModellAnthropic,
+		byokModellMistral,
+		byokModellOpenai
 	) {
 		var body = {
 			tenant_id: tenantId,
@@ -936,8 +1269,33 @@
 		if ( mistralApiKey !== null && mistralApiKey !== undefined ) {
 			body.mistral_api_key = mistralApiKey;
 		}
+		// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026):
+		// GENAU dasselbe "nur mitschicken, wenn tatsaechlich etwas eingegeben
+		// wurde"-Prinzip wie bei anthropicApiKey/mistralApiKey oben - fehlte
+		// hier bisher komplett, ein Haendler konnte gar keinen OpenAI-
+		// Schluessel speichern.
+		if ( openaiApiKey !== null && openaiApiKey !== undefined ) {
+			body.openai_api_key = openaiApiKey;
+		}
 		if ( byokAnbieter !== null && byokAnbieter !== undefined ) {
 			body.byok_anbieter = byokAnbieter;
+		}
+		// DT-112 (BYOK-Modellwahl, Entscheidung DT 23.10.2026): undefined
+		// (siehe leseByokModellAuswahl() in handleSaveButtonClick() - Dropdown
+		// noch nicht geladen) = Feld weglassen, GENAU wie bei den
+		// Schluesselfeldern oben - verhindert, dass ein zu frueher Klick auf
+		// "Speichern" eine bereits gespeicherte Wahl versehentlich loescht.
+		// Ein leerer String (Dropdown-Option "Standard verwenden", Dropdown
+		// IST geladen) loescht eine evtl. zuvor gespeicherte Wahl dagegen
+		// bewusst (admin/tenant_registration.py _apply_byok_modell_update()).
+		if ( byokModellAnthropic !== undefined ) {
+			body.byok_modell_anthropic = byokModellAnthropic;
+		}
+		if ( byokModellMistral !== undefined ) {
+			body.byok_modell_mistral = byokModellMistral;
+		}
+		if ( byokModellOpenai !== undefined ) {
+			body.byok_modell_openai = byokModellOpenai;
 		}
 		// Folgeauftrag "Wissenspool als echter Moat" TEIL C: NUR mitgeschickt,
 		// wenn ueberhaupt eine Aenderung angeboten wurde - handleSaveButtonClick()
@@ -1045,12 +1403,17 @@
 	 *
 	 * Folgeauftrag "Mistral-Adapter" TEIL C: zusaetzlich zur BYOK-Zeile
 	 * jetzt auch die Anbieter-Auswahl (#ki-berater-settings-byok-anbieter-row)
-	 * UND je nach dort ausgewaehltem Anbieter GENAU EINES der beiden
-	 * Schluesselfelder (nicht mehr immer dasselbe) - der gemeinsame Status
+	 * UND je nach dort ausgewaehltem Anbieter GENAU EINES der Schluesselfelder
+	 * (nicht mehr immer dasselbe) - der gemeinsame Status
 	 * (#ki-berater-settings-byok-key-status-row) bleibt bei JEDEM Anbieter
 	 * sichtbar, solange BYOK insgesamt ausgewaehlt ist (siehe dortiger
 	 * PHP-Kommentar fuer die Begruendung, warum er NICHT mehr Teil der
 	 * Anthropic-Zeile ist).
+	 *
+	 * BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026):
+	 * OpenAI als dritter Anbieter ergaenzt - die Anthropic-Zeile war bisher
+	 * ueber "nicht Mistral" definiert (binaer), was sie faelschlich AUCH bei
+	 * ausgewaehltem OpenAI gezeigt haette. Jetzt je Anbieter explizit.
 	 */
 	function updateByokRowVisibility() {
 		var byokRadio = document.getElementById( 'ki-berater-settings-llm-byok' );
@@ -1058,9 +1421,12 @@
 		var statusRow = document.getElementById( 'ki-berater-settings-byok-key-status-row' );
 		var anthropicRow = document.getElementById( 'ki-berater-settings-byok-key-row' );
 		var mistralRow = document.getElementById( 'ki-berater-settings-byok-key-row-mistral' );
+		var openaiRow = document.getElementById( 'ki-berater-settings-byok-key-row-openai' );
 		var mistralAnbieterRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-mistral' );
+		var openaiAnbieterRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-openai' );
 		var byokAusgewaehlt = !! ( byokRadio && byokRadio.checked );
 		var mistralAusgewaehlt = !! ( mistralAnbieterRadio && mistralAnbieterRadio.checked );
+		var openaiAusgewaehlt = !! ( openaiAnbieterRadio && openaiAnbieterRadio.checked );
 
 		if ( anbieterRow ) {
 			anbieterRow.style.display = byokAusgewaehlt ? 'grid' : 'none';
@@ -1069,10 +1435,13 @@
 			statusRow.style.display = byokAusgewaehlt ? 'block' : 'none';
 		}
 		if ( anthropicRow ) {
-			anthropicRow.style.display = byokAusgewaehlt && ! mistralAusgewaehlt ? 'block' : 'none';
+			anthropicRow.style.display = byokAusgewaehlt && ! mistralAusgewaehlt && ! openaiAusgewaehlt ? 'block' : 'none';
 		}
 		if ( mistralRow ) {
 			mistralRow.style.display = byokAusgewaehlt && mistralAusgewaehlt ? 'block' : 'none';
+		}
+		if ( openaiRow ) {
+			openaiRow.style.display = byokAusgewaehlt && openaiAusgewaehlt ? 'block' : 'none';
 		}
 	}
 
@@ -1281,13 +1650,15 @@
 	function renderSettingsForm( state ) {
 		var platformRadio = document.getElementById( 'ki-berater-settings-llm-platform' );
 		var byokRadio = document.getElementById( 'ki-berater-settings-llm-byok' );
-		var byokFreeHint = document.getElementById( 'ki-berater-settings-byok-free-hint' );
 		var byokKeyInput = document.getElementById( 'ki-berater-settings-byok-key-input' );
 		var byokKeyStatus = document.getElementById( 'ki-berater-settings-byok-key-status' );
 		// Folgeauftrag "Mistral-Adapter" TEIL C.
 		var byokAnbieterAnthropicRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-anthropic' );
 		var byokAnbieterMistralRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-mistral' );
 		var byokKeyInputMistral = document.getElementById( 'ki-berater-settings-byok-key-input-mistral' );
+		// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026).
+		var byokAnbieterOpenaiRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-openai' );
+		var byokKeyInputOpenai = document.getElementById( 'ki-berater-settings-byok-key-input-openai' );
 		var wissenspoolCheckbox = document.getElementById( 'ki-berater-settings-wissenspool-checkbox' );
 		var wissenspoolFreeHint = document.getElementById( 'ki-berater-settings-wissenspool-free-hint' );
 		var eskalationEmailRadio = document.getElementById( 'ki-berater-settings-eskalation-email' );
@@ -1302,35 +1673,36 @@
 			byokRadio.checked = state.llm_sourcing === 'byok';
 			platformRadio.checked = ! byokRadio.checked;
 		}
-		// Gefundene Luecke im Preismodell (ARCHITECTURE.md, "BYOK umgeht die
-		// Katalog-Groessen-Grenze"): BYOK ist ein Merkmal der bezahlten
-		// Tarifstufen - admin/tenant_registration.py update_tenant_settings()
-		// lehnt einen NEUEN Wechsel 'platform' -> 'byok' fuer einen
-		// Gratis-Mandanten ohnehin mit 400 ab. Die Option wird hier nur
-		// deaktiviert, wenn BEIDES zutrifft: tarifstufe === 'free' UND noch
-		// KEIN Schluessel hinterlegt ist (state.hat_eigenen_schluessel) -
-		// BESTANDSSCHUTZ fuer einen Gratis-Mandanten, der BYOK bereits VOR
-		// dieser Einschraenkung eingerichtet hatte: die Option bleibt fuer
-		// ihn normal bedienbar, damit er sie selbst wieder abwaehlen kann
-		// (ein NEUER Wechsel VON 'platform' ZU 'byok' ist serverseitig ja
-		// ohnehin blockiert, ein bereits gesetztes 'byok' faellt also nie
-		// unter dieses disabled).
-		var byokGesperrt = state.tarifstufe === 'free' && ! state.hat_eigenen_schluessel;
+		// DT-100 (Entscheidung DT 19.10.2026, HEBT die vorherige Sperre AUF):
+		// BYOK ist jetzt auch in der Gratis-Stufe waehlbar -
+		// admin/tenant_registration.py update_tenant_settings() lehnt den
+		// Wechsel 'platform' -> 'byok' fuer tarifstufe='free' nicht mehr ab.
+		// Die 50-Gespraeche-Grenze der Gratis-Stufe wirkt stattdessen
+		// unabhaengig von llm_sourcing in core/tracking/agent.py - die
+		// Radio-Option bleibt deshalb hier immer aktiv (kein Sperr-Zustand
+		// mehr, kein #ki-berater-settings-byok-free-hint mehr noetig).
 		if ( byokRadio ) {
-			byokRadio.disabled = byokGesperrt;
+			byokRadio.disabled = false;
 		}
-		if ( byokFreeHint ) {
-			byokFreeHint.style.display = byokGesperrt ? 'block' : 'none';
-		}
-		// Folgeauftrag "Mistral-Adapter" TEIL C: byok_anbieter bestimmt, ob
-		// die Anthropic- oder die Mistral-Zeile aktiv ist - fehlt das Feld
-		// (aeltere/gemockte GET /tenants/me-Antwort), gilt der db/schema.sql-
-		// Bestandsschutz-Default 'anthropic'.
+		// Folgeauftrag "Mistral-Adapter" TEIL C, erweitert um OpenAI (BUGFIX
+		// Infrastruktur-Befund DT-117): byok_anbieter bestimmt, welche der
+		// drei Anbieter-Zeilen aktiv ist - fehlt das Feld (aeltere/gemockte
+		// GET /tenants/me-Antwort), gilt der db/schema.sql-Bestandsschutz-
+		// Default 'anthropic'.
 		var byokAnbieter = state.byok_anbieter || 'anthropic';
 		if ( byokAnbieterAnthropicRadio && byokAnbieterMistralRadio ) {
 			byokAnbieterMistralRadio.checked = byokAnbieter === 'mistral';
-			byokAnbieterAnthropicRadio.checked = ! byokAnbieterMistralRadio.checked;
+			if ( byokAnbieterOpenaiRadio ) {
+				byokAnbieterOpenaiRadio.checked = byokAnbieter === 'openai';
+			}
+			byokAnbieterAnthropicRadio.checked = byokAnbieter !== 'mistral' && byokAnbieter !== 'openai';
 		}
+		// DT-112 (BYOK-Modellwahl): laedt/befuellt alle drei Dropdowns
+		// asynchron - KEIN await hier, renderSettingsForm() selbst bleibt
+		// synchron wie bisher, die Dropdowns befuellen sich nach, sobald die
+		// Antworten eintreffen (gleiches "sofortiger Fallback, asynchrones
+		// Update"-Prinzip wie der Widget-Titel/Eskalationslink).
+		ladeUndBefuelleByokModellDropdowns( state );
 		// Folgeauftrag ("Sichere Schluesselspeicherung"): NUR der Status
 		// (aus dem booleschen hat_eigenen_schluessel-Feld) wird angezeigt -
 		// das Eingabefeld selbst bleibt beim Laden IMMER leer, GET /tenants/me
@@ -1345,6 +1717,9 @@
 		}
 		if ( byokKeyInputMistral ) {
 			byokKeyInputMistral.value = '';
+		}
+		if ( byokKeyInputOpenai ) {
+			byokKeyInputOpenai.value = '';
 		}
 		if ( byokKeyStatus ) {
 			byokKeyStatus.textContent = state.hat_eigenen_schluessel
@@ -1638,6 +2013,7 @@
 				renderConnectionStatus( state );
 				renderSettingsForm( state );
 				renderAvvBanner( state );
+				renderMcpBrueckeStatus( state.mcp_bruecke_aktiv );
 				// Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5: siehe
 				// fetchGuthabenStand()/renderGuthabenStatus() Docblocks - nur
 				// bei tarifstufe='free' abgefragt, auf jeder anderen Stufe
@@ -1700,12 +2076,32 @@
 			.catch( function () {} );
 	}
 
+	/**
+	 * DT-112 (BYOK-Modellwahl): liest den aktuellen Wert EINES
+	 * Modell-Dropdowns - undefined, falls es noch nicht geladen ist (nur
+	 * die Platzhalter-Option vorhanden, siehe populateByokModellDropdown())
+	 * oder gar nicht existiert, damit handleSaveButtonClick() das Feld dann
+	 * komplett weglassen kann (siehe updateTenantSettings()) statt eine
+	 * bereits gespeicherte Wahl durch einen zu frueh ausgeloesten Klick auf
+	 * "Speichern" versehentlich zu loeschen.
+	 */
+	function leseByokModellAuswahl( anbieter ) {
+		var select = document.getElementById( 'ki-berater-settings-byok-modell-' + anbieter );
+		if ( ! select || select.options.length <= 1 ) {
+			return undefined;
+		}
+		return select.value;
+	}
+
 	function handleSaveButtonClick() {
 		var byokRadio = document.getElementById( 'ki-berater-settings-llm-byok' );
 		var byokKeyInput = document.getElementById( 'ki-berater-settings-byok-key-input' );
 		// Folgeauftrag "Mistral-Adapter" TEIL C.
 		var byokAnbieterMistralRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-mistral' );
 		var byokKeyInputMistral = document.getElementById( 'ki-berater-settings-byok-key-input-mistral' );
+		// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026).
+		var byokAnbieterOpenaiRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-openai' );
+		var byokKeyInputOpenai = document.getElementById( 'ki-berater-settings-byok-key-input-openai' );
 		var wissenspoolCheckbox = document.getElementById( 'ki-berater-settings-wissenspool-checkbox' );
 		var eskalationUrlRadio = document.getElementById( 'ki-berater-settings-eskalation-url' );
 		var eskalationEmailInput = document.getElementById( 'ki-berater-settings-eskalation-email-ziel-input' );
@@ -1773,10 +2169,23 @@
 		// 'byok' ist (ein spaeterer Wechsel ZURUECK zu 'byok' soll die
 		// zuletzt gewaehlte Anbieter-Praeferenz nicht verlieren). Gleiches
 		// "nur mitschicken, wenn tatsaechlich eingegeben"-Prinzip wie bei
-		// anthropicApiKey fuer mistralApiKey.
-		var byokAnbieter = byokAnbieterMistralRadio && byokAnbieterMistralRadio.checked ? 'mistral' : 'anthropic';
+		// anthropicApiKey fuer mistralApiKey/openaiApiKey.
+		//
+		// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026):
+		// OpenAI als dritter Anbieter ergaenzt.
+		var byokAnbieter = byokAnbieterMistralRadio && byokAnbieterMistralRadio.checked
+			? 'mistral'
+			: byokAnbieterOpenaiRadio && byokAnbieterOpenaiRadio.checked
+			? 'openai'
+			: 'anthropic';
 		var mistralApiKeyEingabe = byokKeyInputMistral ? byokKeyInputMistral.value.trim() : '';
 		var mistralApiKey = mistralApiKeyEingabe ? mistralApiKeyEingabe : undefined;
+		var openaiApiKeyEingabe = byokKeyInputOpenai ? byokKeyInputOpenai.value.trim() : '';
+		var openaiApiKey = openaiApiKeyEingabe ? openaiApiKeyEingabe : undefined;
+		// DT-112 (BYOK-Modellwahl).
+		var byokModellAnthropic = leseByokModellAuswahl( 'anthropic' );
+		var byokModellMistral = leseByokModellAuswahl( 'mistral' );
+		var byokModellOpenai = leseByokModellAuswahl( 'openai' );
 
 		hideStatusMessage();
 		setButtonLoading( saveButton, true, STR_SAVING );
@@ -1792,7 +2201,11 @@
 			wissenspoolTeilnahme,
 			byokAnbieter,
 			mistralApiKey,
-			widgetBottomOffsetPx
+			widgetBottomOffsetPx,
+			openaiApiKey,
+			byokModellAnthropic,
+			byokModellMistral,
+			byokModellOpenai
 		)
 			.then( function () {
 				// Stand neu laden statt lokal zu spekulieren - gleiches
@@ -1835,10 +2248,21 @@
 			// "ausserhalb des eigenen Tab-Panels, aber im selben Dokument"-
 			// Begruendung wie beim Willkommens-Hinweis direkt oberhalb.
 			var avvBannerButton = document.getElementById( 'ki-berater-avv-banner-button' );
+			// DT-101 (Card "Service Assistant Policies").
+			var richtlinienSeitenSaveButton = document.getElementById( 'ki-berater-settings-richtlinien-save-button' );
+			// DT-108.
+			var sendungsnummerMetaKeySaveButton = document.getElementById(
+				'ki-berater-settings-sendungsnummer-meta-key-save-button'
+			);
+			// DT-119 (MCP-Bruecke).
+			var mcpBrueckeErzeugenButton = document.getElementById( 'ki-berater-settings-mcp-bruecke-erzeugen-button' );
+			var mcpBrueckeRevokeButton = document.getElementById( 'ki-berater-settings-mcp-bruecke-revoke-button' );
 
 			// Folgeauftrag "Mistral-Adapter" TEIL C.
 			var byokAnbieterAnthropicRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-anthropic' );
 			var byokAnbieterMistralRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-mistral' );
+			// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026).
+			var byokAnbieterOpenaiRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-openai' );
 
 			if ( platformRadio ) {
 				platformRadio.addEventListener( 'change', updateByokRowVisibility );
@@ -1851,6 +2275,9 @@
 			}
 			if ( byokAnbieterMistralRadio ) {
 				byokAnbieterMistralRadio.addEventListener( 'change', updateByokRowVisibility );
+			}
+			if ( byokAnbieterOpenaiRadio ) {
+				byokAnbieterOpenaiRadio.addEventListener( 'change', updateByokRowVisibility );
 			}
 			if ( eskalationEmailRadio ) {
 				eskalationEmailRadio.addEventListener( 'change', updateEskalationZielVisibility );
@@ -1881,6 +2308,18 @@
 			}
 			if ( avvBannerButton ) {
 				avvBannerButton.addEventListener( 'click', handleAvvBannerButtonClick );
+			}
+			if ( richtlinienSeitenSaveButton ) {
+				richtlinienSeitenSaveButton.addEventListener( 'click', handleSaveRichtlinienSeitenClick );
+			}
+			if ( mcpBrueckeErzeugenButton ) {
+				mcpBrueckeErzeugenButton.addEventListener( 'click', handleMcpBrueckeSchluesselErzeugenClick );
+			}
+			if ( mcpBrueckeRevokeButton ) {
+				mcpBrueckeRevokeButton.addEventListener( 'click', handleMcpBrueckeSchluesselWiderrufenClick );
+			}
+			if ( sendungsnummerMetaKeySaveButton ) {
+				sendungsnummerMetaKeySaveButton.addEventListener( 'click', handleSaveSendungsnummerMetaKeyClick );
 			}
 			// Editieren des Freitextfelds waehlt automatisch dessen Radio aus
 			// (gleiches Prinzip wie bei den Vorschlag-Textareas in

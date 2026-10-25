@@ -198,6 +198,34 @@ function ki_berater_render_help_page() {
 			</div>
 		</div>
 
+		<!-- Fund DT (25.10.2026, Plugin 1.4.0 im Testshop): neuer Abschnitt fuer
+		den DT-101/103/108/119-Service-Agent und dessen eigenen Tab
+		(admin/service-agent-page.php), gleiches Prinzip wie die uebrigen
+		Abschnitte hier (kurze Erklaerung + "Use:"-Absatz mit Verweis auf den
+		zugehoerigen Tab-Namen). -->
+		<div id="ki-berater-help-section-service-agent" data-slot="card" class="group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)]">
+			<div data-slot="card-header" class="grid auto-rows-min items-start gap-1 rounded-t-xl px-(--card-spacing)">
+				<h2 data-slot="card-title" class="text-base leading-snug font-medium"><?php esc_html_e( 'Service Agent', 'dtpm-ai-sale-assistant-woocommerce' ); ?></h2>
+			</div>
+			<div data-slot="card-content" class="px-(--card-spacing) space-y-4">
+				<p>
+					<?php
+					esc_html_e( 'Alongside product advice, a second, separate agent automatically handles service-type questions - order status, a customer\'s own past orders, shipping, returns, and other policy questions - and can hand a conversation to your team by email, with the customer\'s explicit confirmation, when it cannot help further. Which agent answers is decided automatically for each message; there is nothing to switch between.', 'dtpm-ai-sale-assistant-woocommerce' );
+					?>
+				</p>
+				<p>
+					<?php
+					printf(
+						/* translators: 1: "Use" lead-in, 2: "Service Agent" tab name */
+						esc_html__( '%1$s On the "%2$s" tab, pick the pages on your site that answer shipping, returns, withdrawal, payment and FAQ questions (their text is kept in sync automatically), enter a fallback meta key if your shipping plugin does not use the official WooCommerce Shipment Tracking format, and, if you want to manage these settings from an MCP-capable AI client, generate an MCP Bridge key there.', 'dtpm-ai-sale-assistant-woocommerce' ),
+						'<strong>' . esc_html__( 'Use:', 'dtpm-ai-sale-assistant-woocommerce' ) . '</strong>',
+						esc_html__( 'Service Agent', 'dtpm-ai-sale-assistant-woocommerce' )
+					);
+					?>
+				</p>
+			</div>
+		</div>
+
 		<div id="ki-berater-help-section-support" data-slot="card" class="group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)]">
 			<div data-slot="card-header" class="grid auto-rows-min items-start gap-1 rounded-t-xl px-(--card-spacing)">
 				<h2 data-slot="card-title" class="text-base leading-snug font-medium"><?php esc_html_e( 'Support', 'dtpm-ai-sale-assistant-woocommerce' ); ?></h2>

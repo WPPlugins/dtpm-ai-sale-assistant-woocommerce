@@ -241,6 +241,17 @@ function ki_berater_render_dashboard_page() {
 					>
 						<?php esc_html_e( 'Settings', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 					</button>
+					<!-- Fund DT (25.10.2026, Plugin 1.4.0 im Testshop): die drei
+					Service-Agent-Karten standen bisher am Ende der langen
+					Einstellungen-Seite - eigener Reiter, admin/service-agent-page.php,
+					gleiches Tab-Prinzip wie die uebrigen fuenf. -->
+					<button
+						type="button"
+						class="ki-berater-tab-trigger relative inline-flex h-[calc(100%-1px)] items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all hover:text-foreground data-active:bg-background data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm"
+						data-tab-target="ki-berater-tab-panel-service-agent"
+					>
+						<?php esc_html_e( 'Service Agent', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+					</button>
 					<button
 						type="button"
 						class="ki-berater-tab-trigger relative inline-flex h-[calc(100%-1px)] items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all hover:text-foreground data-active:bg-background data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm"
@@ -280,6 +291,9 @@ function ki_berater_render_dashboard_page() {
 
 				<div id="ki-berater-tab-panel-settings" class="ki-berater-tab-panel">
 					<?php ki_berater_render_settings_page(); ?>
+				</div>
+				<div id="ki-berater-tab-panel-service-agent" class="ki-berater-tab-panel" hidden>
+					<?php ki_berater_render_service_agent_page(); ?>
 				</div>
 				<div id="ki-berater-tab-panel-status" class="ki-berater-tab-panel" hidden>
 					<?php ki_berater_render_status_page(); ?>

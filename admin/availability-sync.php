@@ -238,22 +238,41 @@ function ki_berater_sync_availability_for_subcategory( $subcategory_id, $tenant_
 	// muss fuer ALLE Produkte gemeldet werden, nicht nur fuer einen Teil.
 	$products_per_category = ki_berater_fetch_sample_products( $categories, -1 );
 
-	// Ueber vaterprodukt_id dedupliziert (ein Produkt kann mehreren externen
-	// Kategorien gleichzeitig angehoeren) - gleiches Muster wie
-	// ki_berater_ajax_fetch_content_products() in admin/content-page.php.
-	// Dient AUCH als Grundlage fuer den zweiten Schritt (existing_skus,
-	// siehe unten) - VOR dem is_in_stock()-Filter, denn "ausverkauft" heisst
-	// nicht "existiert nicht mehr".
-	$products_by_vaterprodukt_id = array();
+	// Ueber sku dedupliziert (ein Produkt kann mehreren externen Kategorien
+	// gleichzeitig angehoeren - dann sind SKU UND vaterprodukt_id identisch,
+	// die Zeile soll zusammenfallen). Dient AUCH als Grundlage fuer den
+	// zweiten Schritt (existing_skus, siehe unten) - VOR dem
+	// is_in_stock()-Filter, denn "ausverkauft" heisst nicht "existiert nicht
+	// mehr".
+	//
+	// DT-43 (Entscheidung DT 24.10.2026): VORHER wurde hier nach
+	// vaterprodukt_id dedupliziert - trugen zwei TATSAECHLICH
+	// unterschiedliche Produkte (Katalogfehler, nicht dasselbe Produkt in
+	// zwei Kategorien) zufaellig dieselbe vaterprodukt_id, verschmolz das
+	// sie faelschlich zu einer Zeile, die andere SKU verschwand
+	// stillschweigend aus BEIDEN Payloads unten. sku ist der eigentliche
+	// Identitaetsschluessel fuer beide Payloads (siehe wp_list_pluck()
+	// unten) - vaterprodukt_id bleibt nur die Grundlage fuer den
+	// is_in_stock()-Aufruf selbst.
+	$products_by_sku = array();
 	foreach ( $products_per_category as $products ) {
 		foreach ( $products as $product ) {
-			$products_by_vaterprodukt_id[ $product['vaterprodukt_id'] ] = $product;
+			$products_by_sku[ $product['sku'] ] = $product;
 		}
 	}
 
-	$availability = array();
-	foreach ( $products_by_vaterprodukt_id as $product_data ) {
-		$wc_product = wc_get_product( (int) $product_data['vaterprodukt_id'] );
+	// Cache je vaterprodukt_id (DT-43): mehrere SKUs koennen weiterhin
+	// dieselbe vaterprodukt_id tragen (z. B. echte Varianten eines
+	// Elternprodukts) - ohne diesen Cache wuerde wc_get_product() dafuer
+	// mehrfach denselben Datensatz laden.
+	$wc_products_by_vaterprodukt_id = array();
+	$availability                  = array();
+	foreach ( $products_by_sku as $product_data ) {
+		$vaterprodukt_id = (int) $product_data['vaterprodukt_id'];
+		if ( ! array_key_exists( $vaterprodukt_id, $wc_products_by_vaterprodukt_id ) ) {
+			$wc_products_by_vaterprodukt_id[ $vaterprodukt_id ] = wc_get_product( $vaterprodukt_id );
+		}
+		$wc_product = $wc_products_by_vaterprodukt_id[ $vaterprodukt_id ];
 		if ( ! $wc_product ) {
 			continue;
 		}
@@ -288,12 +307,12 @@ function ki_berater_sync_availability_for_subcategory( $subcategory_id, $tenant_
 
 	// Zweiter Schritt (Folgeauftrag TEIL B) - bewusst NICHT durch das
 	// "if (empty($availability))" oben blockiert: existing_skus baut
-	// direkt auf $products_by_vaterprodukt_id auf (der rohen, vollstaendigen
+	// direkt auf $products_by_sku auf (der rohen, vollstaendigen
 	// Fetch-Liste), nicht auf $availability (die zusaetzlich vom Erfolg
 	// jedes einzelnen wc_get_product()-Aufrufs abhaengt) - ein anderer,
 	// unabhaengiger Grund fuer eine leere $availability soll den
 	// Verwaisungs-Abgleich nicht verhindern.
-	$existing_skus = wp_list_pluck( $products_by_vaterprodukt_id, 'sku' );
+	$existing_skus = wp_list_pluck( $products_by_sku, 'sku' );
 	ki_berater_prune_orphaned_products_for_subcategory( $subcategory_id, $tenant_id, $existing_skus );
 }
 
@@ -369,7 +388,7 @@ function ki_berater_run_coverage_check() {
 /**
  * Ermittelt fuer EINE Subkategorie die vollstaendige, aktuelle WooCommerce-
  * Produktliste (gleiches Muster wie ki_berater_sync_availability_for_subcategory()
- * oben - ueber vaterprodukt_id dedupliziert, -1 = kein Limit) und meldet sie
+ * oben - ueber sku dedupliziert, -1 = kein Limit) und meldet sie
  * per POST /causal-chains/coverage-check (admin/causal_chains.py). Die
  * eigentliche Stichproben-Auswahl (Haelfte neu seit der letzten Pruefung,
  * Haelfte zufaellig aus dem uebrigen Bestand, insgesamt 15-20 Produkte)
@@ -398,14 +417,16 @@ function ki_berater_run_coverage_check_for_subcategory( $subcategory_id, $tenant
 
 	$products_per_category = ki_berater_fetch_sample_products( $categories, -1 );
 
-	$products_by_vaterprodukt_id = array();
+	// DT-43: ueber sku dedupliziert, nicht ueber vaterprodukt_id - siehe
+	// Begruendung in ki_berater_sync_availability_for_subcategory() oben.
+	$products_by_sku = array();
 	foreach ( $products_per_category as $products ) {
 		foreach ( $products as $product ) {
-			$products_by_vaterprodukt_id[ $product['vaterprodukt_id'] ] = $product;
+			$products_by_sku[ $product['sku'] ] = $product;
 		}
 	}
 
-	if ( empty( $products_by_vaterprodukt_id ) ) {
+	if ( empty( $products_by_sku ) ) {
 		return;
 	}
 
@@ -420,7 +441,7 @@ function ki_berater_run_coverage_check_for_subcategory( $subcategory_id, $tenant
 				array(
 					'subcategory_id'  => $subcategory_id,
 					'tenant_id'       => $tenant_id,
-					'sample_products' => array_values( $products_by_vaterprodukt_id ),
+					'sample_products' => array_values( $products_by_sku ),
 					// Folgeauftrag "Sprachweitergabe an admin-seitige Claude-
 					// Aufrufe": get_bloginfo('language') statt get_locale() -
 					// dieser Cron-Callback laeuft ohne eingeloggten Benutzer,

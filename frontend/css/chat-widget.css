@@ -791,3 +791,121 @@
 		right: 12px;
 	}
 }
+
+/*
+ * DT-104 (Entscheidung DT 24.10.2026): an_mitarbeiter_uebergeben-
+ * Bestaetigungskarte (siehe frontend/js/chat-widget.js
+ * renderUebergabeBestaetigung()) - gleiche Karten-Optik wie .kb-product-card,
+ * gleiche Eingabefeld-/Button-Optik wie .kb-input/.kb-add-to-cart.
+ */
+.kb-uebergabe {
+	margin: 0 0 10px;
+	padding: 12px;
+	border: 1px solid #e2e2e2;
+	border-radius: min( var( --kb-widget-radius, 8px ), 24px );
+	background: #fff;
+}
+
+.kb-uebergabe-intro {
+	margin: 0 0 8px;
+	font-size: 13px;
+	color: #666;
+}
+
+.kb-uebergabe-summary {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	min-height: 64px;
+	margin: 0 0 8px;
+	padding: 10px 14px;
+	border: 1px solid #ccc;
+	border-radius: min( var( --kb-widget-radius, 8px ), 14px );
+	font-family: system-ui, sans-serif;
+	font-size: 14px;
+	line-height: 1.4;
+	resize: vertical;
+}
+
+.kb-uebergabe-purpose {
+	margin: 0 0 8px;
+	font-size: 12px;
+	color: #888;
+}
+
+.kb-uebergabe-purpose a {
+	color: inherit;
+	text-decoration: underline;
+}
+
+.kb-uebergabe-contact-heading {
+	margin: 0 0 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: #1a1a1a;
+}
+
+.kb-uebergabe-email,
+.kb-uebergabe-phone {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	margin: 0 0 6px;
+	padding: 9px 12px;
+	border: 1px solid #ccc;
+	border-radius: min( var( --kb-widget-radius, 8px ), 14px );
+	font-family: system-ui, sans-serif;
+	font-size: 14px;
+}
+
+.kb-uebergabe-error {
+	margin: 0 0 8px;
+	font-size: 12px;
+	color: #b3261e;
+}
+
+.kb-uebergabe-buttons {
+	display: flex;
+	gap: 8px;
+}
+
+.kb-uebergabe-send-button,
+.kb-uebergabe-cancel-button {
+	flex: 1 1 auto;
+	padding: 9px 14px;
+	border-radius: 999px;
+	cursor: pointer;
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.kb-uebergabe-send-button {
+	border: none;
+	background: var( --kb-widget-primary, #2c3e50 );
+	color: var( --kb-widget-on-primary, #fff );
+}
+
+.kb-uebergabe-cancel-button {
+	border: 1px solid #ccc;
+	background: #fff;
+	color: inherit;
+}
+
+.kb-uebergabe-send-button:disabled,
+.kb-uebergabe-cancel-button:disabled {
+	opacity: 0.7;
+	cursor: default;
+}
+
+.kb-uebergabe-success {
+	margin: 0;
+	font-size: 13px;
+	color: #3a7d44;
+}
+
+.kb-uebergabe-declined {
+	margin: 0;
+	font-size: 13px;
+	color: #888;
+	font-style: italic;
+}

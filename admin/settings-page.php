@@ -93,6 +93,18 @@
  *   el.textContent direkt auf diesem Element - Kindelemente wuerden bei
  *   jeder Statusmeldung sofort wieder ueberschrieben. Die Alert-
  *   Basisklassen sitzen trotzdem direkt auf dem Element.
+ *
+ * KARTE "SERVICE ASSISTANT POLICIES" (DT-101, Schreibpfad fuer
+ * haendler_richtlinien, KEIN Teil des urspruenglichen v0-Mockups - eigene,
+ * daran angelehnte Markup-Struktur): fuenf wp_dropdown_pages()-Dropdowns
+ * (Versand/Retoure/Widerruf/Zahlung/FAQ), speichert NUR die Seite-je-Rolle-
+ * Zuordnung als wp_option (ki_berater_richtlinien_seiten) per EIGENEM
+ * WP-AJAX-Handler (ki_berater_ajax_save_richtlinien_seiten() oben, gleicher
+ * Grund wie bei der API-Secret-Karte: wp_options ist nur serverseitig
+ * beschreibbar) - der eigentliche Seitentext geht NICHT von hier aus an
+ * die Kern-API, sondern ueber den save_post-Hook/taeglichen Cron in
+ * admin/richtlinien-sync.php (dortiger Docblock fuer die volle
+ * Begruendung/den Ablauf).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -151,6 +163,81 @@ function ki_berater_ajax_dismiss_willkommen() {
 	wp_send_json_success();
 }
 
+add_action( 'wp_ajax_ki_berater_save_richtlinien_seiten', 'ki_berater_ajax_save_richtlinien_seiten' );
+
+/**
+ * DT-101 (Service-Richtlinien, Card "Service Assistant Policies" unten) -
+ * analog zu ki_berater_ajax_save_api_secret()/ki_berater_ajax_dismiss_willkommen()
+ * oben (gleicher Grund: wp_options ist nur serverseitig per PHP
+ * beschreibbar). Speichert NUR die Seite-je-Rolle-Zuordnung
+ * (ki_berater_richtlinien_seiten) - der eigentliche Text wird NICHT hier,
+ * sondern ueber den save_post-Hook/taeglichen Cron gesendet (siehe
+ * admin/richtlinien-sync.php) - ruft die Synchronisierung aber direkt im
+ * Anschluss EINMAL selbst auf, damit eine frisch zugeordnete Seite nicht
+ * erst auf deren naechstes eigenes Speichern oder den naechsten taeglichen
+ * Cron-Lauf warten muss. Ein Fehlschlag der Synchronisierung selbst (z. B.
+ * Kern-API kurz nicht erreichbar) blockiert das Speichern der Zuordnung
+ * NICHT - admin/richtlinien-sync.php wiederholt das beim naechsten
+ * Ausloeser automatisch (gleiches "kein UI-Fehlerpfad"-Prinzip wie
+ * admin/lizenz-check.php).
+ */
+function ki_berater_ajax_save_richtlinien_seiten() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( array( 'message' => __( 'You do not have permission to do this.', 'dtpm-ai-sale-assistant-woocommerce' ) ), 403 );
+	}
+
+	check_ajax_referer( 'ki_berater_save_richtlinien_seiten', 'nonce' );
+
+	$seiten = array();
+	foreach ( KI_BERATER_RICHTLINIEN_SEITEN_TYPEN as $seiten_typ ) {
+		$seiten[ $seiten_typ ] = isset( $_POST[ $seiten_typ ] ) ? absint( wp_unslash( $_POST[ $seiten_typ ] ) ) : 0;
+	}
+	update_option( 'ki_berater_richtlinien_seiten', $seiten );
+
+	// DT-101-NACHTRAG (Entscheidung DT 21.10.2026 - Loeschpfad): fuer JEDE
+	// Rolle, deren neuer Wert 0 ist, zusaetzlich die Kern-API-Zeile
+	// entfernen - UNABHAENGIG davon, ob sie VORHER zugeordnet war
+	// (idempotent auf Kern-API-Seite, siehe
+	// ki_berater_richtlinien_entferne_rolle()-Docstring) - kein Diff gegen
+	// die alte Zuordnung noetig, einfacher und genauso korrekt.
+	foreach ( $seiten as $seiten_typ => $post_id ) {
+		if ( 0 === $post_id ) {
+			ki_berater_richtlinien_entferne_rolle( $seiten_typ );
+		}
+	}
+
+	ki_berater_richtlinien_synchronisiere();
+
+	wp_send_json_success();
+}
+
+add_action( 'wp_ajax_ki_berater_save_sendungsnummer_meta_key', 'ki_berater_ajax_save_sendungsnummer_meta_key' );
+
+/**
+ * DT-108 (Entscheidung DT 23.10.2026, "wir muessen hier flexibel bleiben...
+ * der Anwender bestimmt ein Feld") - analog zu den uebrigen lokalen
+ * AJAX-Handlern in dieser Datei (wp_options ist nur serverseitig per PHP
+ * beschreibbar). Speichert den vom Haendler selbst benannten
+ * WooCommerce-Order-Meta-Key, den frontend/chat-widget.php
+ * ki_berater_bestellung_sendungsnummern() als FALLBACK liest, falls die
+ * offizielle "WooCommerce Shipment Tracking"-Erweiterung
+ * (_wc_shipment_tracking_items) nichts liefert - rein lokale
+ * Shop-Konfiguration, hat fuer die Kern-API keine Bedeutung, geht deshalb
+ * NICHT ueber PATCH /tenants/settings.
+ */
+function ki_berater_ajax_save_sendungsnummer_meta_key() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( array( 'message' => __( 'You do not have permission to do this.', 'dtpm-ai-sale-assistant-woocommerce' ) ), 403 );
+	}
+
+	check_ajax_referer( 'ki_berater_save_sendungsnummer_meta_key', 'nonce' );
+
+	$meta_key = isset( $_POST['meta_key'] ) ? sanitize_text_field( wp_unslash( $_POST['meta_key'] ) ) : '';
+	update_option( 'ki_berater_sendungsnummer_meta_key', $meta_key );
+
+	wp_send_json_success();
+}
+
 function ki_berater_render_settings_page() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
@@ -203,6 +290,13 @@ function ki_berater_render_settings_page() {
 			'dismissWillkommenAction' => 'ki_berater_dismiss_willkommen',
 			'dismissWillkommenNonce'  => wp_create_nonce( 'ki_berater_dismiss_willkommen' ),
 			'willkommenGezeigt'       => (bool) get_option( 'ki_berater_willkommen_gezeigt' ),
+			// DT-101 - siehe ki_berater_ajax_save_richtlinien_seiten() oben.
+			'saveRichtlinienSeitenAction' => 'ki_berater_save_richtlinien_seiten',
+			'saveRichtlinienSeitenNonce'  => wp_create_nonce( 'ki_berater_save_richtlinien_seiten' ),
+			// DT-108 - siehe ki_berater_ajax_save_sendungsnummer_meta_key() oben.
+			'saveSendungsnummerMetaKeyAction' => 'ki_berater_save_sendungsnummer_meta_key',
+			'saveSendungsnummerMetaKeyNonce'  => wp_create_nonce( 'ki_berater_save_sendungsnummer_meta_key' ),
+			'sendungsnummerMetaKey'           => get_option( 'ki_berater_sendungsnummer_meta_key', '' ),
 			// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache"
 			// TEIL B: ALLE sichtbaren Text-Literale aus admin/js/settings.js
 			// extrahiert (siehe frontend/chat-widget.php Docblock fuer dieselbe
@@ -290,6 +384,27 @@ function ki_berater_render_settings_page() {
 				'avvBannerTextPrefix'              => __( 'Please accept the current Data Processing Agreement (version ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'avvBannerTextSuffix'              => __( ').', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'avvBannerFailedPrefix'            => __( 'Saving failed: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// DT-101 - siehe js/settings.js handleSaveRichtlinienSeitenClick().
+				'richtlinienSeitenSaved'           => __( 'Page selection saved.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// DT-108 - siehe js/settings.js handleSaveSendungsnummerMetaKeyClick().
+				'sendungsnummerMetaKeySaved'        => __( 'Tracking key saved.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// DT-112 (BYOK-Modellwahl) - siehe js/settings.js
+				// populateByokModellDropdown()/ladeUndBefuelleByokModellDropdowns().
+				'byokModellPlatformDefault'         => __( '— Use default —', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'byokModellLoadFailed'              => __( '— Could not load models —', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// DT-119 (MCP-Bruecke) - siehe js/settings.js
+				// erzeugeMcpBrueckeSchluessel()/widerrufeMcpBrueckeSchluessel()/
+				// renderMcpBrueckeStatus().
+				'mcpBrueckeAktiv'                   => __( 'Key active ✓', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'mcpBrueckeInaktiv'                 => __( 'No key generated yet', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'mcpBrueckeErzeugenLoading'         => __( 'Generating...', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'mcpBrueckeErzeugenSuccess'         => __( 'Key generated - copy it now, it will not be shown again.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'mcpBrueckeErzeugenFailed'          => __( 'Generating the key failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'mcpBrueckeErzeugenFailedPrefix'    => __( 'Generating the key failed: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'mcpBrueckeWiderrufenLoading'       => __( 'Revoking...', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'mcpBrueckeWiderrufenSuccess'       => __( 'Key revoked.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'mcpBrueckeWiderrufenFailed'        => __( 'Revoking the key failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'mcpBrueckeWiderrufenFailedPrefix'  => __( 'Revoking the key failed: ', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
 	);
@@ -596,20 +711,12 @@ function ki_berater_render_settings_page() {
 								</label>
 							</div>
 
-							<!-- Gefundene Luecke im Preismodell (ARCHITECTURE.md, "BYOK umgeht die
-							Katalog-Groessen-Grenze"): NUR sichtbar, solange tarifstufe === 'free' IST
-							UND noch kein Schluessel hinterlegt ist (js/settings.js renderSettingsForm()) -
-							erklaert, warum die BYOK-Radio-Option oben dort zusaetzlich deaktiviert
-							ist. Gleiches Sichtbarkeits-/Hinweis-Prinzip wie
-							#ki-berater-settings-wissenspool-free-hint unten. BESTANDSSCHUTZ: ein
-							Gratis-Mandant, der BYOK bereits VOR dieser Einschraenkung eingerichtet
-							hatte, sieht diesen Hinweis NICHT - die Option bleibt fuer ihn bedienbar
-							(admin/tenant_registration.py update_tenant_settings() blockt nur den NEUEN
-							Uebergang 'platform' -> 'byok', nicht das Beibehalten/Abwaehlen eines
-							bereits bestehenden 'byok'-Werts). -->
-							<p id="ki-berater-settings-byok-free-hint" class="text-xs text-muted-foreground" style="display:none;">
-								<?php esc_html_e( 'Only available on paid pricing tiers.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
-							</p>
+							<!-- DT-100 (Entscheidung DT 19.10.2026): der fruehere Hinweis
+							"Only available on paid pricing tiers" ist entfallen - BYOK ist jetzt
+							auch in der Gratis-Stufe waehlbar, siehe admin/tenant_registration.py
+							update_tenant_settings() und core/tracking/agent.py
+							run_agent_turn_stream() (50-Gespraeche-Grenze gilt dort unabhaengig von
+							llm_sourcing). -->
 
 							<!--
 							Folgeauftrag "Mistral-Adapter" TEIL C: Anbieter-Auswahl, NUR
@@ -668,6 +775,32 @@ function ki_berater_render_settings_page() {
 										</span>
 									</span>
 								</label>
+								<!--
+								BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT
+								23.10.2026): dritter Anbieter OpenAI - fehlte hier
+								bisher komplett, obwohl byok_anbieter='openai' bereits
+								db/schema.sql-seitig moeglich ist (DT-101).
+								-->
+								<label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3">
+									<input
+										type="radio"
+										name="ki-berater-settings-byok-anbieter"
+										id="ki-berater-settings-byok-anbieter-openai"
+										value="openai"
+										class="mt-0.5"
+										aria-label="<?php echo esc_attr__( 'OpenAI', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
+									/>
+									<span>
+										<span class="block text-sm font-medium">
+											<?php esc_html_e( 'OpenAI', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+											<?php
+											ki_berater_render_tooltip_icon(
+												__( 'Get an API key directly from OpenAI at platform.openai.com.', 'dtpm-ai-sale-assistant-woocommerce' )
+											);
+											?>
+										</span>
+									</span>
+								</label>
 							</div>
 
 							<!--
@@ -704,6 +837,23 @@ function ki_berater_render_settings_page() {
 									<?php // Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben fuer die Begruendung (hier: das <label for> traegt jetzt zusaetzlich den Tooltip-Text). ?>
 									aria-label="<?php echo esc_attr__( 'Anthropic API key', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 								/>
+								<?php
+								/**
+								 * DT-112 (BYOK-Modellwahl, Entscheidung DT 23.10.2026): leer
+								 * beim Rendern (admin/js/settings.js ladeUndBefuelleByokModellDropdowns()
+								 * befuellt es per GET /tenants/byok-modelle) - js/settings.js
+								 * updateByokRowVisibility() blendet es zusammen mit der Zeile
+								 * selbst ein/aus, keine eigene Sichtbarkeits-Logik noetig.
+								 */
+								?>
+								<label for="ki-berater-settings-byok-modell-anthropic" class="mt-3 mb-1.5 block text-sm font-medium">
+									<?php esc_html_e( 'Model', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+								</label>
+								<select
+									id="ki-berater-settings-byok-modell-anthropic"
+									class="flex h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+									aria-label="<?php echo esc_attr__( 'Anthropic model', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
+								></select>
 							</p>
 
 							<!--
@@ -729,6 +879,49 @@ function ki_berater_render_settings_page() {
 									<?php // Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben. ?>
 									aria-label="<?php echo esc_attr__( 'Mistral API key', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 								/>
+								<?php // DT-112 (BYOK-Modellwahl) - siehe Kommentar bei der Anthropic-Zeile oben. ?>
+								<label for="ki-berater-settings-byok-modell-mistral" class="mt-3 mb-1.5 block text-sm font-medium">
+									<?php esc_html_e( 'Model', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+								</label>
+								<select
+									id="ki-berater-settings-byok-modell-mistral"
+									class="flex h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+									aria-label="<?php echo esc_attr__( 'Mistral model', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
+								></select>
+							</p>
+
+							<!--
+							BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT
+							23.10.2026): OpenAI-Gegenstueck zur Anthropic-/Mistral-Zeile
+							oben - nur sichtbar, wenn BYOK ausgewaehlt UND OpenAI als
+							Anbieter gewaehlt ist.
+							-->
+							<p id="ki-berater-settings-byok-key-row-openai" style="display:none;">
+								<label for="ki-berater-settings-byok-key-input-openai" class="mb-1.5 block text-sm font-medium">
+									<?php esc_html_e( 'OpenAI API key', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+									<?php
+									ki_berater_render_tooltip_icon(
+										__( 'Your own key, created directly with OpenAI - not the credentials that connect this plugin to our service.', 'dtpm-ai-sale-assistant-woocommerce' )
+									);
+									?>
+								</label>
+								<input
+									type="password"
+									id="ki-berater-settings-byok-key-input-openai"
+									class="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none placeholder:text-muted-foreground md:text-sm"
+									placeholder="sk-..."
+									autocomplete="off"
+									aria-label="<?php echo esc_attr__( 'OpenAI API key', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
+								/>
+								<?php // DT-112 (BYOK-Modellwahl) - siehe Kommentar bei der Anthropic-Zeile oben. ?>
+								<label for="ki-berater-settings-byok-modell-openai" class="mt-3 mb-1.5 block text-sm font-medium">
+									<?php esc_html_e( 'Model', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+								</label>
+								<select
+									id="ki-berater-settings-byok-modell-openai"
+									class="flex h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+									aria-label="<?php echo esc_attr__( 'OpenAI model', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
+								></select>
 							</p>
 
 							<!--
@@ -1006,7 +1199,6 @@ function ki_berater_render_settings_page() {
 							</button>
 						</div>
 					</div>
-
 					<!-- Card: Wissenspool-Teilnahme (lg:col-span-2, wie im v0-Mockup) -->
 					<div
 						data-slot="card"

@@ -1696,6 +1696,18 @@ msgid ""
 "in a moment."
 msgstr ""
 
+#: frontend/chat-widget.php:664
+msgid "Order lookup unavailable."
+msgstr ""
+
+#: frontend/chat-widget.php:670
+msgid "Too many attempts - please try again later."
+msgstr ""
+
+#: frontend/chat-widget.php:678
+msgid "We could not find an order matching the given details."
+msgstr ""
+
 #: frontend/chat-widget.php:491
 msgid "Not connected."
 msgstr ""
@@ -2041,4 +2053,143 @@ msgstr ""
 
 #: admin/settings-page.php:291
 msgid ")."
+msgstr ""
+
+#: admin/settings-page.php
+msgid "Service Assistant Policies"
+msgstr ""
+
+#: admin/settings-page.php
+msgid "Pick the pages on your site that answer shipping, returns, withdrawal and payment questions - their text is kept in sync automatically."
+msgstr ""
+
+#: admin/settings-page.php
+msgid "Shipping"
+msgstr ""
+
+#: admin/settings-page.php
+msgid "Returns"
+msgstr ""
+
+#: admin/settings-page.php
+msgid "Withdrawal"
+msgstr ""
+
+#: admin/settings-page.php
+msgid "Payment"
+msgstr ""
+
+#: admin/settings-page.php
+msgid "FAQ"
+msgstr ""
+
+#: admin/settings-page.php
+msgid "— Not configured —"
+msgstr ""
+
+#: admin/settings-page.php
+msgid "Save page selection"
+msgstr ""
+
+#: admin/settings-page.php
+msgid "Page selection saved."
+msgstr ""
+
+#: frontend/chat-widget.php:375
+msgid "This would be forwarded to our team - you can still edit it:"
+msgstr ""
+
+#: frontend/chat-widget.php:376
+msgid "This message will be sent by email to our shop."
+msgstr ""
+
+#: frontend/chat-widget.php:377
+msgid "How can we reach you?"
+msgstr ""
+
+#: frontend/chat-widget.php:378
+msgid "Email address (required)"
+msgstr ""
+
+#: frontend/chat-widget.php:379
+msgid "Phone number (optional)"
+msgstr ""
+
+#: frontend/chat-widget.php:380
+msgid "Yes, send now"
+msgstr ""
+
+#: frontend/chat-widget.php:381
+msgid "No, not now"
+msgstr ""
+
+#: frontend/chat-widget.php:383
+msgid "Sent - the reply will arrive by email at "
+msgstr ""
+
+#: frontend/chat-widget.php:384
+msgid "Sending failed. Please contact us directly instead: "
+msgstr ""
+
+#: frontend/chat-widget.php:385 frontend/chat-widget.php:1035
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: frontend/chat-widget.php:390
+msgid "The customer chose not to send this."
+msgstr ""
+
+#: frontend/chat-widget.php:391
+msgid ""
+"Only one handover is allowed per conversation; a handover was already sent "
+"earlier in this chat."
+msgstr ""
+
+#: frontend/chat-widget.php:819 frontend/chat-widget.php:918
+msgid "Please log in to your account to view order details."
+msgstr ""
+
+#: frontend/chat-widget.php:1014
+msgid "Please enter a message before sending."
+msgstr ""
+
+#: frontend/chat-widget.php:1024 frontend/chat-widget.php:1059
+#: frontend/chat-widget.php:1109
+msgid "Sending failed - please try again later."
+msgstr ""
+
+#: frontend/chat-widget.php:1065
+msgid "Message forwarding is not available for this store."
+msgstr ""
+
+#: frontend/chat-widget.php:1076
+msgid "New chat handover from %s"
+msgstr ""
+
+#: frontend/chat-widget.php:1082
+msgid "Contact details"
+msgstr ""
+
+#: admin/dashboard-page.php admin/help-page.php
+msgid "Service Agent"
+msgstr ""
+
+#: admin/help-page.php
+msgid ""
+"Alongside product advice, a second, separate agent automatically handles "
+"service-type questions - order status, a customer's own past orders, "
+"shipping, returns, and other policy questions - and can hand a "
+"conversation to your team by email, with the customer's explicit "
+"confirmation, when it cannot help further. Which agent answers is decided "
+"automatically for each message; there is nothing to switch between."
+msgstr ""
+
+#: admin/help-page.php
+msgid ""
+"%1$s On the \"%2$s\" tab, pick the pages on your site that answer "
+"shipping, returns, withdrawal, payment and FAQ questions (their text is "
+"kept in sync automatically), enter a fallback meta key if your shipping "
+"plugin does not use the official WooCommerce Shipment Tracking format, "
+"and, if you want to manage these settings from an MCP-capable AI client, "
+"generate an MCP Bridge key there."
 msgstr ""

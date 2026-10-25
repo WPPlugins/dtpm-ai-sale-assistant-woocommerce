@@ -249,6 +249,47 @@
  * Reload duerfen die Symbole fuer eine wiederhergestellte alte Antwort
  * ruhig erneut erscheinen (siehe Auftrag), die Restore-Logik oben ruft
  * renderFeedbackPrompt() deshalb bewusst NICHT auf.
+ *
+ * DT-102 ZWEI-AGENTEN-ROUTER (Plugin-Anbindung, Entscheidung DT
+ * 23.10.2026 "weiter im Plan" - admin/chat.py Modul-Docstring nannte
+ * diesen Schritt ausdruecklich als spaeter folgend): callAgentTurn()
+ * (Name bewusst UNVERAENDERT, nur die URL/der Vertrag darunter wechselt -
+ * kein Aufrufer ausserhalb dieser Datei) ruft jetzt POST /chat/turn
+ * (admin/chat.py) statt POST /agent/turn - EIN Aufruf fuer JEDE neue
+ * Kundennachricht,
+ * unabhaengig davon, ob die Beratung oder der Service-Agent
+ * (core/tracking/service_agent.py) antwortet ("ein Chat im Widget, der
+ * Kunde merkt vom Wechsel nichts"). Jede fertig/pause-Antwort traegt
+ * jetzt zusaetzlich agent ("beratung"|"service", siehe
+ * admin/chat.py ChatTurnResponse) - letzterAgent (neue, zu konversationId
+ * GLEICHWERTIGE Zustandsvariable: null bei neuem Gespraech/aelterer
+ * gespeicherter Sitzung ohne das Feld, sonst IMMER der zuletzt
+ * geantwortete Agent) wird bei JEDEM Aufruf als letzter_agent mitgeschickt
+ * und bei JEDER Antwort aus result.agent uebernommen - GENAU dasselbe
+ * Round-Trip-Prinzip wie konversationId (DT-75), Server statt Client
+ * entscheidet.
+ *
+ * Service-Antworten durchlaufen DENSELBEN Rendering-Pfad wie Beratungs-
+ * Antworten (handleSendMessage() unten) - admin/chat.py ChatTurnResponse
+ * ist eine Vereinigung beider Antwortformen, die beratungsspezifischen
+ * Felder (empfehlungen/abschluss_frage/erkannte_wuensche) bleiben beim
+ * Service-Agenten einfach bei ihrem leeren/None-Default, das bestehende
+ * Rendering zeigt dann schlicht keine Produktkarten/Wunschbox an, KEIN
+ * eigener Codepfad noetig.
+ *
+ * PAUSE-WEITERLEITUNG (admin/chat.py Modul-Docstring: "eine Pause betrifft
+ * immer GENAU den Agenten, der sie ausgeloest hat"): status
+ * "benoetigt_live_daten" kommt AUSSCHLIESSLICH von der Beratung
+ * (preise_und_verfuegbarkeit_abrufen existiert nur in deren Werkzeugsatz) -
+ * callAgentContinueWithLiveData() bleibt deshalb UNVERAENDERT, keine
+ * Fallunterscheidung noetig. status "benoetigt_bestelldaten"
+ * (bestellung_abrufen, DT-103) existiert dagegen bei BEIDEN Agenten -
+ * continueAgentLoopForOrder() unten verzweigt deshalb anhand
+ * result.agent zwischen POST /agent/continue-with-order-data (admin/
+ * agent.py) und dem neuen callServiceAgentContinueWithOrderData() (POST
+ * /service-agent/continue-with-order-data, admin/service_agent.py) - exakt
+ * die vom Server verlangte Weiterleitung an den "richtigen bestehenden
+ * Continue-Endpunkt".
  */
 ( function () {
 	'use strict';
@@ -273,6 +314,19 @@
 	var ajaxUrl = config.ajaxUrl || '';
 	var fetchProductsBySkusAction = config.fetchProductsBySkusAction || 'ki_berater_fetch_products_by_skus';
 	var fetchProductsBySkusNonce = config.fetchProductsBySkusNonce || '';
+	// DT-103: bestellung_abrufen-Pause, gleiches Muster wie oben.
+	var fetchOrderAction = config.fetchOrderAction || 'ki_berater_fetch_order';
+	var fetchOrderNonce = config.fetchOrderNonce || '';
+	// DT-96: bestellhistorie_abrufen-Pause, gleiches Muster wie oben.
+	var fetchBestellhistorieAction = config.fetchBestellhistorieAction || 'ki_berater_fetch_bestellhistorie';
+	var fetchBestellhistorieNonce = config.fetchBestellhistorieNonce || '';
+	// DT-104: an_mitarbeiter_uebergeben-Bestaetigung, gleiches Muster wie oben.
+	var sendUebergabeAction = config.sendUebergabeAction || 'ki_berater_send_uebergabe';
+	var sendUebergabeNonce = config.sendUebergabeNonce || '';
+	// DT-104: entscheidet, ob renderUebergabeBestaetigung() ein
+	// Kontaktformular zeigt (Gast) oder die Konto-E-Mail als bereits
+	// bekannt voraussetzt (eingeloggt) - siehe dortigen Docblock.
+	var isLoggedIn = !! config.isLoggedIn;
 	// Folgeauftrag "Token-Reduktion Systemprompt" TEIL A - siehe
 	// core/tracking/agent.py Modul-Docstring. Leeres Array auf jeder
 	// Nicht-Produktseite (chat-widget.php ki_berater_produktseiten_kategorie_ids()).
@@ -360,6 +414,30 @@
 	var STR_TOO_MANY_LIVE_DATA_REQUESTS =
 		strings.tooManyLiveDataRequests || 'Too many consecutive live-data requests.';
 	var STR_GENERIC_ERROR_RETRY = strings.genericErrorRetry || 'Something went wrong - please try again.';
+	// DT-104 (Entscheidung DT 24.10.2026) - siehe renderUebergabeBestaetigung()/
+	// sendUebergabe() unten.
+	var STR_UEBERGABE_SUMMARY_INTRO =
+		strings.uebergabeSummaryIntro || 'This would be forwarded to our team - you can still edit it:';
+	var STR_UEBERGABE_PURPOSE_NOTE =
+		strings.uebergabePurposeNote || 'This message will be sent by email to our shop.';
+	var STR_UEBERGABE_CONTACT_HEADING = strings.uebergabeContactHeading || 'How can we reach you?';
+	var STR_UEBERGABE_EMAIL_LABEL = strings.uebergabeEmailLabel || 'Email address (required)';
+	var STR_UEBERGABE_PHONE_LABEL = strings.uebergabePhoneLabel || 'Phone number (optional)';
+	var STR_UEBERGABE_SEND_BUTTON = strings.uebergabeSendButton || 'Yes, send now';
+	var STR_UEBERGABE_CANCEL_BUTTON = strings.uebergabeCancelButton || 'No, not now';
+	var STR_UEBERGABE_SUCCESS_PREFIX =
+		strings.uebergabeSuccessPrefix || 'Sent - the reply will arrive by email at ';
+	var STR_UEBERGABE_FAILURE_PREFIX =
+		strings.uebergabeFailurePrefix || 'Sending failed. Please contact us directly instead: ';
+	var STR_UEBERGABE_INVALID_EMAIL_ERROR =
+		strings.uebergabeInvalidEmailError || 'Please enter a valid email address.';
+	// Werden als bereits lokalisierter tool_result-Hinweis an die Kern-API
+	// durchgereicht (siehe continueAgentLoopForUebergabe() unten), NICHT nur
+	// im Widget angezeigt.
+	var STR_UEBERGABE_DECLINED_HINT = strings.uebergabeDeclinedHint || 'The customer chose not to send this.';
+	var STR_UEBERGABE_LIMIT_REACHED_HINT =
+		strings.uebergabeLimitReachedHint ||
+		'Only one handover is allowed per conversation; a handover was already sent earlier in this chat.';
 	var STR_DEFAULT_WIDGET_TITLE = strings.defaultWidgetTitle || 'Start assistant';
 	// Auftrag "Widget Phase 2" (06.10.2026, V5 "sichtbare KI-Kennzeichnung
 	// bleibt") - NEU, siehe Modul-Docstring/chat-widget.php.
@@ -446,6 +524,12 @@
 	// Pruefung vollstaendig).
 	var konversationId = null;
 
+	// DT-102 (siehe Modul-Docstring, "ZWEI-AGENTEN-ROUTER"): welcher Agent
+	// die letzte Kundennachricht beantwortet hat - null bei neuem Gespraech/
+	// aelterer gespeicherter Sitzung ohne das Feld, gleiches Round-Trip-
+	// Prinzip wie konversationId oben.
+	var letzterAgent = null;
+
 	// Rein client-seitiger Render-/Persistenz-Cache (siehe Modul-Docstring,
 	// "SITZUNGSPERSISTENZ") - {rolle: "kunde"|"bot", text, empfehlungen?},
 	// aeltere zuerst. Wird NICHT an die Kern-API geschickt (anders als die
@@ -464,6 +548,10 @@
 	// innerhalb EINER Kundennachricht, analog zu
 	// core/tracking/agent.py _MAX_TOOL_CALLS_PER_TURN serverseitig.
 	var MAX_LIVE_DATA_ROUNDS = 5;
+
+	// DT-103: gleiches Prinzip wie MAX_LIVE_DATA_ROUNDS oben, fuer
+	// "benoetigt_bestelldaten"-Runden (bestellung_abrufen).
+	var MAX_ORDER_LOOKUP_ROUNDS = 5;
 
 	function hasStoredConsent() {
 		try {
@@ -707,27 +795,30 @@
 	}
 
 	/**
-	 * POST /agent/turn (admin/agent.py, core/tracking/agent.py
-	 * run_agent_turn_stream()) - startet/setzt eine Agenten-Runde fort.
-	 * Schickt tenant_id + messages (verfuegbare_subcategories bewusst
-	 * weggelassen - wird serverseitig aus tenant_id geladen, siehe
-	 * admin/agent.py Modul-Docstring, "einfacherer Vertrag") PLUS
-	 * produktseiten_external_category_ids (Folgeauftrag "Token-Reduktion
-	 * Systemprompt" TEIL A) - leeres Array auf jeder Nicht-Produktseite,
-	 * admin/agent.py behandelt das identisch zum bisherigen Verhalten
-	 * (voller Subkategorien-Katalog). PLUS seiten_sprache (Auftrag
-	 * "Sprachfallback fuer erste Antwort...", siehe oben). onEvent wird
-	 * fuer JEDES Zwischenereignis aufgerufen (siehe handleSendMessage()),
-	 * das Promise-Ergebnis bleibt {status, antwort_text, empfehlungen,
-	 * skus, messages} - siehe Modul-Docstring fuer die Bedeutung von
-	 * status.
+	 * DT-102 (siehe Modul-Docstring, "ZWEI-AGENTEN-ROUTER"): POST /chat/turn
+	 * (admin/chat.py) ERSETZT das frueher hier aufgerufene POST /agent/turn -
+	 * EIN einheitlicher Eintrittspunkt fuer JEDE neue Kundennachricht,
+	 * unabhaengig davon, welcher Agent am Ende antwortet. Schickt tenant_id +
+	 * messages (verfuegbare_subcategories bewusst weggelassen - wird
+	 * serverseitig aus tenant_id geladen, siehe admin/agent.py Modul-
+	 * Docstring, "einfacherer Vertrag") PLUS produktseiten_external_category_ids
+	 * (Folgeauftrag "Token-Reduktion Systemprompt" TEIL A, nur fuer den
+	 * Beratung-Zweig relevant, admin/chat.py ignoriert das Feld sonst) -
+	 * leeres Array auf jeder Nicht-Produktseite. PLUS seiten_sprache (Auftrag
+	 * "Sprachfallback fuer erste Antwort...", siehe oben) UND letzter_agent
+	 * (siehe Variablendeklaration oben - null bei der allerersten Nachricht
+	 * eines neuen Gespraechs/einer aelteren gespeicherten Sitzung). onEvent
+	 * wird fuer JEDES Zwischenereignis aufgerufen (siehe handleSendMessage()),
+	 * das Promise-Ergebnis bleibt {status, agent, antwort_text, empfehlungen,
+	 * skus, messages, ...} - siehe admin/chat.py ChatTurnResponse.
 	 */
 	function callAgentTurn( currentMessages, onEvent ) {
 		return streamAgentEndpoint(
-			apiUrl + '/agent/turn',
+			apiUrl + '/chat/turn',
 			{
 				tenant_id: tenantId,
 				messages: currentMessages,
+				letzter_agent: letzterAgent,
 				produktseiten_external_category_ids: productPageCategoryIds,
 				seiten_sprache: seitenSprache,
 				// DT-75: siehe Variablendeklaration oben - null bei der
@@ -764,6 +855,140 @@
 				// ZWEITER Aufruf fuer DIESELBE Kundennachricht, admin/agent.py
 				// behandelt das serverseitig entsprechend
 				// (ist_fortsetzung_bestehender_zug).
+				konversation_id: konversationId,
+			},
+			onEvent
+		);
+	}
+
+	/**
+	 * DT-103 (Entscheidung DT 19.10.2026): POST /agent/continue-with-order-data
+	 * (admin/agent.py) - setzt eine durch bestellung_abrufen pausierte Runde
+	 * fort. Gegenstueck zu callAgentContinueWithLiveData() oben, aber GENAU
+	 * eines von bestellung/fehlermeldung wird mitgeschickt (siehe
+	 * fetchOrder() unten) - die Kern-API validiert das (admin/agent.py
+	 * AgentContinueWithOrderRequest), ein Verstoss waere ein Client-Bug.
+	 */
+	function callAgentContinueWithOrderData( currentMessages, bestellung, fehlermeldung, onEvent ) {
+		return streamAgentEndpoint(
+			apiUrl + '/agent/continue-with-order-data',
+			{
+				tenant_id: tenantId,
+				messages: currentMessages,
+				bestellung: bestellung,
+				fehlermeldung: fehlermeldung,
+				produktseiten_external_category_ids: productPageCategoryIds,
+				seiten_sprache: seitenSprache,
+				konversation_id: konversationId,
+			},
+			onEvent
+		);
+	}
+
+	/**
+	 * DT-102 (siehe Modul-Docstring, "ZWEI-AGENTEN-ROUTER" - PAUSE-WEITERLEITUNG):
+	 * Service-Gegenstueck zu callAgentContinueWithOrderData() oben - POST
+	 * /service-agent/continue-with-order-data (admin/service_agent.py) statt
+	 * /agent/continue-with-order-data, sonst IDENTISCHER Vertrag (genau
+	 * eines von bestellung/fehlermeldung). KEIN produktseiten_external_category_ids -
+	 * admin/service_agent.py ServiceAgentContinueWithOrderRequest kennt das
+	 * Feld nicht (der Service-Agent kennt keine Subkategorien).
+	 */
+	function callServiceAgentContinueWithOrderData( currentMessages, bestellung, fehlermeldung, onEvent ) {
+		return streamAgentEndpoint(
+			apiUrl + '/service-agent/continue-with-order-data',
+			{
+				tenant_id: tenantId,
+				messages: currentMessages,
+				bestellung: bestellung,
+				fehlermeldung: fehlermeldung,
+				seiten_sprache: seitenSprache,
+				konversation_id: konversationId,
+			},
+			onEvent
+		);
+	}
+
+	/**
+	 * DT-96 (Entscheidung DT 23.10.2026): POST /agent/continue-with-bestellhistorie
+	 * (admin/agent.py) - setzt eine durch bestellhistorie_abrufen pausierte
+	 * Runde fort. Gegenstueck zu callAgentContinueWithOrderData() oben, aber
+	 * GENAU eines von bestellungen/fehlermeldung wird mitgeschickt (siehe
+	 * fetchBestellhistorie() unten) - bestellungen=[] ist dabei KEIN Fehler
+	 * (siehe admin/agent.py AgentContinueWithBestellhistorieRequest).
+	 */
+	function callAgentContinueWithBestellhistorie( currentMessages, bestellungen, fehlermeldung, onEvent ) {
+		return streamAgentEndpoint(
+			apiUrl + '/agent/continue-with-bestellhistorie',
+			{
+				tenant_id: tenantId,
+				messages: currentMessages,
+				bestellungen: bestellungen,
+				fehlermeldung: fehlermeldung,
+				produktseiten_external_category_ids: productPageCategoryIds,
+				seiten_sprache: seitenSprache,
+				konversation_id: konversationId,
+			},
+			onEvent
+		);
+	}
+
+	/**
+	 * DT-96: Service-Gegenstueck zu callAgentContinueWithBestellhistorie()
+	 * oben - POST /service-agent/continue-with-bestellhistorie statt
+	 * /agent/continue-with-bestellhistorie, sonst identischer Vertrag
+	 * (gleiches Prinzip wie callServiceAgentContinueWithOrderData() oben).
+	 */
+	function callServiceAgentContinueWithBestellhistorie( currentMessages, bestellungen, fehlermeldung, onEvent ) {
+		return streamAgentEndpoint(
+			apiUrl + '/service-agent/continue-with-bestellhistorie',
+			{
+				tenant_id: tenantId,
+				messages: currentMessages,
+				bestellungen: bestellungen,
+				fehlermeldung: fehlermeldung,
+				seiten_sprache: seitenSprache,
+				konversation_id: konversationId,
+			},
+			onEvent
+		);
+	}
+
+	/**
+	 * DT-104 (Entscheidung DT 24.10.2026): POST /agent/continue-with-uebergabe
+	 * (admin/agent.py) - setzt eine durch an_mitarbeiter_uebergeben
+	 * pausierte Runde fort. ergebnis kommt bereits FERTIG aus
+	 * renderUebergabeBestaetigung()/sendUebergabe() (siehe dortige
+	 * Docblocks) - diese Funktion schickt es nur unveraendert weiter.
+	 */
+	function callAgentContinueWithUebergabe( currentMessages, ergebnis, onEvent ) {
+		return streamAgentEndpoint(
+			apiUrl + '/agent/continue-with-uebergabe',
+			{
+				tenant_id: tenantId,
+				messages: currentMessages,
+				ergebnis: ergebnis,
+				produktseiten_external_category_ids: productPageCategoryIds,
+				seiten_sprache: seitenSprache,
+				konversation_id: konversationId,
+			},
+			onEvent
+		);
+	}
+
+	/**
+	 * DT-104: Service-Gegenstueck zu callAgentContinueWithUebergabe() oben -
+	 * POST /service-agent/continue-with-uebergabe statt
+	 * /agent/continue-with-uebergabe, sonst identischer Vertrag.
+	 */
+	function callServiceAgentContinueWithUebergabe( currentMessages, ergebnis, onEvent ) {
+		return streamAgentEndpoint(
+			apiUrl + '/service-agent/continue-with-uebergabe',
+			{
+				tenant_id: tenantId,
+				messages: currentMessages,
+				ergebnis: ergebnis,
+				seiten_sprache: seitenSprache,
 				konversation_id: konversationId,
 			},
 			onEvent
@@ -922,6 +1147,113 @@
 					throw new Error( ( body.data && body.data.message ) || STR_PRODUCT_FETCH_FAILED_GENERIC );
 				}
 				return body.data.products;
+			} );
+	}
+
+	/**
+	 * DT-103 (Entscheidung DT 19.10.2026): WP-AJAX ki_berater_ajax_fetch_order()
+	 * (siehe frontend/chat-widget.php) - Gegenstueck zu fetchProductsBySkus()
+	 * oben, fuer die bestellung_abrufen-Pause (result.bestellnummer bei
+	 * status "benoetigt_bestelldaten"). Liefert bei Erfolg
+	 * { bestellung: {...} }, bei jedem Fehlschlag (Berechtigung, fehlender
+	 * Login ODER Rate-Limit - das Plugin unterscheidet das bewusst NICHT
+	 * nach aussen, siehe dortiger Docblock) { fehlermeldung: string } - NIE
+	 * eine Ablehnung dieses Promise fuer einen "normalen"
+	 * Berechtigungsfehlschlag, damit continueAgentLoop() die Fehlermeldung
+	 * regulaer als tool_result an die Kern-API weiterreichen kann (siehe
+	 * callAgentContinueWithOrderData()), statt den gesamten Gespraechszug
+	 * mit einem JS-Fehler abzubrechen.
+	 *
+	 * BUGFIX (Entscheidung DT 23.10.2026, "nur nach Login Auskunft"): kein
+	 * email-Parameter mehr - der Gast-Pfad (Bestellnummer + E-Mail statt
+	 * Login) entfaellt ERSATZLOS (siehe frontend/chat-widget.php
+	 * ki_berater_ajax_fetch_order()).
+	 */
+	function fetchOrder( bestellnummer ) {
+		var params = new URLSearchParams();
+		params.set( 'action', fetchOrderAction );
+		params.set( 'nonce', fetchOrderNonce );
+		params.set( 'bestellnummer', bestellnummer || '' );
+
+		return fetch( ajaxUrl + '?' + params.toString() )
+			.then( function ( response ) {
+				return response.json().then( function ( body ) {
+					if ( ! response.ok || ! body.success ) {
+						return { fehlermeldung: ( body.data && body.data.message ) || STR_GENERIC_ERROR_RETRY };
+					}
+					return { bestellung: body.data.bestellung };
+				} );
+			} );
+	}
+
+	/**
+	 * DT-96 (Entscheidung DT 23.10.2026): WP-AJAX
+	 * ki_berater_ajax_fetch_bestellhistorie() (siehe frontend/chat-widget.php) -
+	 * Gegenstueck zu fetchOrder() oben, fuer die bestellhistorie_abrufen-Pause
+	 * (status "benoetigt_bestellhistorie") - KEIN Parameter noetig (anders
+	 * als fetchOrder(), das Plugin ermittelt alles aus dem eingeloggten
+	 * Account). Liefert bei Erfolg { bestellungen: [...] } (ggf. LEER -
+	 * siehe PHP-Handler-Docblock, das ist kein Fehler), bei jedem
+	 * Fehlschlag (fehlender Login ODER Rate-Limit) { fehlermeldung: string } -
+	 * NIE eine Ablehnung dieses Promise, gleiches Prinzip wie fetchOrder().
+	 */
+	function fetchBestellhistorie() {
+		var params = new URLSearchParams();
+		params.set( 'action', fetchBestellhistorieAction );
+		params.set( 'nonce', fetchBestellhistorieNonce );
+
+		return fetch( ajaxUrl + '?' + params.toString() )
+			.then( function ( response ) {
+				return response.json().then( function ( body ) {
+					if ( ! response.ok || ! body.success ) {
+						return { fehlermeldung: ( body.data && body.data.message ) || STR_GENERIC_ERROR_RETRY };
+					}
+					return { bestellungen: body.data.bestellungen };
+				} );
+			} );
+	}
+
+	/**
+	 * DT-104 (Entscheidung DT 24.10.2026): WP-AJAX ki_berater_ajax_send_uebergabe()
+	 * (siehe frontend/chat-widget.php) - fuehrt den tatsaechlichen E-Mail-
+	 * Versand aus, NACH der Kundenbestaetigung (renderUebergabeBestaetigung()
+	 * unten). NIE eine Ablehnung dieses Promise (gleiches Prinzip wie
+	 * fetchOrder()/fetchBestellhistorie()) - jeder Fehlschlag (Validierung,
+	 * Rate-Limit, Versandfehler) kommt als { versendet: false, hinweis }
+	 * zurueck, damit der Aufrufer einheitlich behandeln kann.
+	 */
+	function sendUebergabe( zusammenfassung, kontaktadresse, telefon ) {
+		var body = new URLSearchParams();
+		body.set( 'action', sendUebergabeAction );
+		body.set( 'nonce', sendUebergabeNonce );
+		body.set( 'zusammenfassung', zusammenfassung || '' );
+		// DT-104-Sicherheitsnachtrag (Befund 1, unabhaengige Pruefung
+		// 24.10.2026): ki_berater_ajax_send_uebergabe() verlangt das jetzt,
+		// um bei der Kern-API nachzuweisen, dass hier tatsaechlich eine
+		// echte an_mitarbeiter_uebergeben-Pause stattgefunden hat - siehe
+		// dortigen Docblock.
+		body.set( 'konversation_id', konversationId || '' );
+		if ( kontaktadresse ) {
+			body.set( 'kontaktadresse', kontaktadresse );
+		}
+		if ( telefon ) {
+			body.set( 'telefon', telefon );
+		}
+
+		return fetch( ajaxUrl, { method: 'POST', body: body } )
+			.then( function ( response ) {
+				return response.json().then( function ( result ) {
+					if ( ! response.ok || ! result.success ) {
+						return {
+							versendet: false,
+							hinweis: ( result.data && result.data.message ) || STR_GENERIC_ERROR_RETRY,
+						};
+					}
+					return { versendet: true, kontaktadresse: result.data.kontaktadresse };
+				} );
+			} )
+			.catch( function () {
+				return { versendet: false, hinweis: STR_GENERIC_ERROR_RETRY };
 			} );
 	}
 
@@ -1915,7 +2247,7 @@
 					// loadStoredSession() prueft beim naechsten Laden, ob
 					// dieser Zeitstempel laenger als INACTIVITY_RESET_MS
 					// zurueckliegt.
-					JSON.stringify( { messages: messages, renderedTurns: renderedTurns, konversationId: konversationId, panelOpen: ! panel.hidden, lastActivityAt: Date.now() } )
+					JSON.stringify( { messages: messages, renderedTurns: renderedTurns, konversationId: konversationId, letzterAgent: letzterAgent, panelOpen: ! panel.hidden, lastActivityAt: Date.now() } )
 				);
 			} catch ( error ) {
 				// Speichern fehlgeschlagen (z. B. Privacy-Modus/voller Storage) -
@@ -2210,6 +2542,9 @@
 			// (gleichwertig zu "neues Gespraech", siehe Variablendeklaration
 			// oben), kein Sonderfall noetig.
 			konversationId = storedSession.konversationId || null;
+			// DT-102: gleiches Prinzip wie konversationId oben - eine vor
+			// diesem Auftrag gespeicherte Sitzung hat kein letzterAgent-Feld.
+			letzterAgent = storedSession.letzterAgent || null;
 			renderedTurns.forEach( function ( turn ) {
 				renderMessageElement( turn.rolle, turn.text );
 				if ( turn.rolle === 'bot' && turn.erkannte_wuensche ) {
@@ -2674,6 +3009,15 @@
 		 * Netzwerk-Aufruf (siehe handleSendMessage()).
 		 */
 		function continueAgentLoop( result, round, onEvent ) {
+			if ( result.status === 'benoetigt_bestelldaten' ) {
+				return continueAgentLoopForOrder( result, round, onEvent );
+			}
+			if ( result.status === 'benoetigt_bestellhistorie' ) {
+				return continueAgentLoopForBestellhistorie( result, round, onEvent );
+			}
+			if ( result.status === 'benoetigt_uebergabe_bestaetigung' ) {
+				return continueAgentLoopForUebergabe( result, round, onEvent );
+			}
 			if ( result.status !== 'benoetigt_live_daten' ) {
 				return Promise.resolve( result );
 			}
@@ -2708,6 +3052,287 @@
 					buildLiveProduktdaten( products ),
 					onEvent
 				).then( function ( nextResult ) {
+					// DT-102: admin/agent.py AgentTurnResponse (anders als
+					// admin/chat.py ChatTurnResponse) kennt kein agent-Feld -
+					// dieser Pausentyp ist ohnehin IMMER die Beratung (siehe
+					// Modul-Docstring, "PAUSE-WEITERLEITUNG"), deshalb hier
+					// unbedingt vom aufloesenden result uebernommen, damit
+					// letzterAgent am Ende von handleSendMessage() nicht auf
+					// undefined faellt.
+					nextResult.agent = result.agent;
+					return continueAgentLoop( nextResult, round + 1, onEvent );
+				} );
+			} );
+		}
+
+		/**
+		 * DT-103 (Entscheidung DT 19.10.2026): Gegenstueck zu
+		 * continueAgentLoop() oben, fuer "benoetigt_bestelldaten"
+		 * (bestellung_abrufen) - gleiches BUGFIX-DT-75-Prinzip (konversationId
+		 * MUSS vor dem callAgentContinueWithOrderData()-Aufruf uebernommen
+		 * werden). fetchOrder() wirft NIE fuer einen normalen
+		 * Berechtigungsfehlschlag (siehe dortiger Docblock) - dessen
+		 * Fehlermeldung wird stattdessen regulaer als tool_result an die
+		 * Kern-API weitergereicht, der Agent entscheidet selbst, wie er das
+		 * dem Kunden mitteilt (z. B. um Login bitten, oder erneut nach der
+		 * Bestellnummer fragen).
+		 *
+		 * DT-102 (siehe Modul-Docstring, "PAUSE-WEITERLEITUNG"): bestellung_abrufen
+		 * existiert bei BEIDEN Agenten - result.agent (von admin/chat.py
+		 * ChatTurnResponse, IMMER gesetzt fuer die Pause, die diese Runde
+		 * ausgeloest hat) entscheidet, welcher bestehende Continue-Endpunkt
+		 * die Fortsetzung bekommt. Weder admin/agent.py AgentTurnResponse
+		 * noch admin/service_agent.py ServiceAgentTurnResponse kennen selbst
+		 * ein agent-Feld - nextResult.agent wird deshalb unbedingt vom
+		 * aufloesenden result uebernommen (identisches Prinzip wie in
+		 * continueAgentLoop() oben).
+		 */
+		function continueAgentLoopForOrder( result, round, onEvent ) {
+			if ( round >= MAX_ORDER_LOOKUP_ROUNDS ) {
+				throw new Error( STR_GENERIC_ERROR_RETRY );
+			}
+
+			konversationId = result.konversation_id;
+			var callContinueWithOrderData =
+				result.agent === 'service' ? callServiceAgentContinueWithOrderData : callAgentContinueWithOrderData;
+
+			return fetchOrder( result.bestellnummer ).then( function ( lookup ) {
+				return callContinueWithOrderData(
+					result.messages,
+					lookup.bestellung,
+					lookup.fehlermeldung,
+					onEvent
+				).then( function ( nextResult ) {
+					nextResult.agent = result.agent;
+					return continueAgentLoop( nextResult, round + 1, onEvent );
+				} );
+			} );
+		}
+
+		/**
+		 * DT-96 (Entscheidung DT 23.10.2026): Gegenstueck zu
+		 * continueAgentLoopForOrder() oben, fuer "benoetigt_bestellhistorie"
+		 * (bestellhistorie_abrufen) - identisches Prinzip, inklusive der
+		 * result.agent-basierten Weiterleitung an den richtigen bestehenden
+		 * Continue-Endpunkt (siehe dortigen Docblock, "PAUSE-WEITERLEITUNG").
+		 * Teilt sich MAX_ORDER_LOOKUP_ROUNDS mit continueAgentLoopForOrder()
+		 * (gleiche Art Obergrenze, kein eigener dritter Zaehler noetig).
+		 */
+		function continueAgentLoopForBestellhistorie( result, round, onEvent ) {
+			if ( round >= MAX_ORDER_LOOKUP_ROUNDS ) {
+				throw new Error( STR_GENERIC_ERROR_RETRY );
+			}
+
+			konversationId = result.konversation_id;
+			var callContinueWithBestellhistorie =
+				result.agent === 'service'
+					? callServiceAgentContinueWithBestellhistorie
+					: callAgentContinueWithBestellhistorie;
+
+			return fetchBestellhistorie().then( function ( lookup ) {
+				return callContinueWithBestellhistorie(
+					result.messages,
+					lookup.bestellungen,
+					lookup.fehlermeldung,
+					onEvent
+				).then( function ( nextResult ) {
+					nextResult.agent = result.agent;
+					return continueAgentLoop( nextResult, round + 1, onEvent );
+				} );
+			} );
+		}
+
+		/**
+		 * DT-104 (Entscheidung DT 24.10.2026): zeigt die vom Modell erstellte
+		 * Zusammenfassung EDITIERBAR an, zusammen mit Empfaenger/Zweck-Hinweis
+		 * (inkl. Datenschutz-Link) und - fuer einen NICHT eingeloggten Kunden -
+		 * einem Kontaktformular (E-Mail Pflicht, Telefon optional). Liefert
+		 * ein Promise, das sich NIE ablehnt (gleiches Prinzip wie fetchOrder()):
+		 * "Nein, doch nicht" loest sofort mit einem abgelehnten Ergebnis auf,
+		 * "Ja, jetzt senden" validiert bei einem Gast zuerst die E-Mail
+		 * client-seitig, ruft dann sendUebergabe() (echter Versand, siehe
+		 * dortigen Docblock) - ein FEHLSCHLAG dort haelt das Promise bewusst
+		 * OFFEN (Buttons werden wieder freigegeben, der Kunde kann erneut
+		 * senden oder abbrechen), NUR Erfolg oder "Nein" loesen auf.
+		 */
+		function renderUebergabeBestaetigung( zusammenfassung ) {
+			return new Promise( function ( resolve ) {
+				var wrapper = document.createElement( 'div' );
+				wrapper.className = 'kb-uebergabe';
+
+				var introP = document.createElement( 'p' );
+				introP.className = 'kb-uebergabe-intro';
+				introP.textContent = STR_UEBERGABE_SUMMARY_INTRO;
+				wrapper.appendChild( introP );
+
+				var textarea = document.createElement( 'textarea' );
+				textarea.className = 'kb-uebergabe-summary';
+				textarea.value = zusammenfassung || '';
+				wrapper.appendChild( textarea );
+
+				var purposeP = document.createElement( 'p' );
+				purposeP.className = 'kb-uebergabe-purpose';
+				purposeP.textContent = STR_UEBERGABE_PURPOSE_NOTE + ' ';
+				if ( privacyPolicyUrl ) {
+					var privacyLink = document.createElement( 'a' );
+					privacyLink.href = privacyPolicyUrl;
+					privacyLink.target = '_blank';
+					privacyLink.rel = 'noopener noreferrer';
+					privacyLink.textContent = STR_PRIVACY_POLICY_LINK_TEXT;
+					purposeP.appendChild( privacyLink );
+				}
+				wrapper.appendChild( purposeP );
+
+				var emailInput = null;
+				var phoneInput = null;
+				if ( ! isLoggedIn ) {
+					var contactHeading = document.createElement( 'p' );
+					contactHeading.className = 'kb-uebergabe-contact-heading';
+					contactHeading.textContent = STR_UEBERGABE_CONTACT_HEADING;
+					wrapper.appendChild( contactHeading );
+
+					emailInput = document.createElement( 'input' );
+					emailInput.type = 'email';
+					emailInput.placeholder = STR_UEBERGABE_EMAIL_LABEL;
+					emailInput.className = 'kb-uebergabe-email';
+					wrapper.appendChild( emailInput );
+
+					phoneInput = document.createElement( 'input' );
+					phoneInput.type = 'tel';
+					phoneInput.placeholder = STR_UEBERGABE_PHONE_LABEL;
+					phoneInput.className = 'kb-uebergabe-phone';
+					wrapper.appendChild( phoneInput );
+				}
+
+				var errorP = document.createElement( 'p' );
+				errorP.className = 'kb-uebergabe-error';
+				errorP.style.display = 'none';
+				wrapper.appendChild( errorP );
+
+				var buttonRow = document.createElement( 'div' );
+				buttonRow.className = 'kb-uebergabe-buttons';
+
+				var sendButton = document.createElement( 'button' );
+				sendButton.type = 'button';
+				sendButton.className = 'kb-uebergabe-send-button';
+				sendButton.textContent = STR_UEBERGABE_SEND_BUTTON;
+
+				var cancelButton = document.createElement( 'button' );
+				cancelButton.type = 'button';
+				cancelButton.className = 'kb-uebergabe-cancel-button';
+				cancelButton.textContent = STR_UEBERGABE_CANCEL_BUTTON;
+
+				function lockButtons( loading ) {
+					sendButton.disabled = loading;
+					cancelButton.disabled = loading;
+				}
+
+				cancelButton.addEventListener( 'click', function () {
+					lockButtons( true );
+					wrapper.innerHTML = '';
+					var declinedP = document.createElement( 'p' );
+					declinedP.className = 'kb-uebergabe-declined';
+					declinedP.textContent = STR_UEBERGABE_CANCEL_BUTTON;
+					wrapper.appendChild( declinedP );
+					resolve( { versendet: false, hinweis: STR_UEBERGABE_DECLINED_HINT } );
+				} );
+
+				sendButton.addEventListener( 'click', function () {
+					errorP.style.display = 'none';
+					var kontaktadresse = null;
+					var telefon = '';
+					if ( ! isLoggedIn ) {
+						kontaktadresse = ( emailInput.value || '' ).trim();
+						telefon = ( phoneInput.value || '' ).trim();
+						// Bewusst nur eine grobe Plausibilitaetspruefung - die
+						// verbindliche Pruefung (is_email()) passiert serverseitig
+						// in ki_berater_ajax_send_uebergabe(), siehe dortigen
+						// Docblock.
+						if ( ! kontaktadresse || kontaktadresse.indexOf( '@' ) === -1 ) {
+							errorP.textContent = STR_UEBERGABE_INVALID_EMAIL_ERROR;
+							errorP.style.display = 'block';
+							return;
+						}
+					}
+
+					lockButtons( true );
+					sendUebergabe( textarea.value, kontaktadresse, telefon ).then( function ( ergebnis ) {
+						if ( ! ergebnis.versendet ) {
+							lockButtons( false );
+							errorP.textContent = ergebnis.hinweis || STR_UEBERGABE_FAILURE_PREFIX;
+							errorP.style.display = 'block';
+							return;
+						}
+						wrapper.innerHTML = '';
+						var resultP = document.createElement( 'p' );
+						resultP.className = 'kb-uebergabe-success';
+						resultP.textContent = STR_UEBERGABE_SUCCESS_PREFIX + ergebnis.kontaktadresse + '.';
+						wrapper.appendChild( resultP );
+						resolve( ergebnis );
+					} );
+				} );
+
+				buttonRow.appendChild( sendButton );
+				buttonRow.appendChild( cancelButton );
+				wrapper.appendChild( buttonRow );
+
+				messagesEl.appendChild( wrapper );
+				scrollMessagesToEnd();
+			} );
+		}
+
+		/**
+		 * DT-104 (Entscheidung DT 24.10.2026): Gegenstueck zu
+		 * continueAgentLoopForOrder() oben, fuer "benoetigt_uebergabe_bestaetigung"
+		 * (an_mitarbeiter_uebergeben) - identisches result.agent-Weiterleitungs-
+		 * prinzip. ANDERS als die uebrigen Pause-Typen: die eigentliche
+		 * Kundeninteraktion (renderUebergabeBestaetigung()) steht VOR dem
+		 * Continue-Aufruf, nicht ein einfacher Datenabruf.
+		 *
+		 * EINMAL-JE-GESPRAECH-GRENZE (Entscheidung DT 24.10.2026, client-seitig,
+		 * siehe Linear-Kommentar DT-104 fuer die Begruendung gegen eine
+		 * serverseitige/migrationspflichtige Variante): sessionStorage merkt
+		 * sich je konversation_id, ob bereits ERFOLGREICH gesendet wurde - bei
+		 * einer erneuten Pause in DERSELBEN Konversation wird die Bestaetigungs-
+		 * UI gar nicht erst angezeigt, sondern direkt ein ablehnendes Ergebnis
+		 * mit erklaerendem Hinweis an die Kern-API gemeldet (das Modell relayt
+		 * das in eigenen Worten). Bewusst NUR ein UX-Limit, kein
+		 * Sicherheitsmechanismus (sessionStorage ist loeschbar) - der
+		 * eigentliche Missbrauchsschutz bleibt die IP-/Sitzungs-Rate-Begrenzung
+		 * in frontend/chat-widget.php (DT-99/DT-103-Muster).
+		 */
+		function continueAgentLoopForUebergabe( result, round, onEvent ) {
+			if ( round >= MAX_ORDER_LOOKUP_ROUNDS ) {
+				throw new Error( STR_GENERIC_ERROR_RETRY );
+			}
+
+			konversationId = result.konversation_id;
+			var callContinueWithUebergabe =
+				result.agent === 'service' ? callServiceAgentContinueWithUebergabe : callAgentContinueWithUebergabe;
+
+			var bereitsGesendetKey = 'ki_berater_uebergabe_gesendet_' + ( konversationId || '' );
+			var bereitsGesendet = false;
+			try {
+				bereitsGesendet = window.sessionStorage.getItem( bereitsGesendetKey ) === 'true';
+			} catch ( error ) {
+				// sessionStorage evtl. nicht verfuegbar (z. B. Privacy-Modus) -
+				// konservativ weiter anbieten, kein hartes Scheitern.
+			}
+
+			var ergebnisPromise = bereitsGesendet
+				? Promise.resolve( { versendet: false, hinweis: STR_UEBERGABE_LIMIT_REACHED_HINT } )
+				: renderUebergabeBestaetigung( result.zusammenfassung );
+
+			return ergebnisPromise.then( function ( ergebnis ) {
+				if ( ergebnis.versendet ) {
+					try {
+						window.sessionStorage.setItem( bereitsGesendetKey, 'true' );
+					} catch ( error ) {
+						// Siehe oben - rein client-seitiges UX-Limit, kein Absturz.
+					}
+				}
+				return callContinueWithUebergabe( result.messages, ergebnis, onEvent ).then( function ( nextResult ) {
+					nextResult.agent = result.agent;
 					return continueAgentLoop( nextResult, round + 1, onEvent );
 				} );
 			} );
@@ -2799,6 +3424,11 @@
 					// Antwort (auch bei einer Sperre), wird fuer die naechste
 					// Kundennachricht unveraendert wieder mitgeschickt.
 					konversationId = result.konversation_id;
+					// DT-102: siehe Variablendeklaration oben - result.agent ist
+					// an dieser Stelle IMMER gesetzt (direkt von /chat/turn, oder
+					// von continueAgentLoop()/continueAgentLoopForOrder() ueber
+					// eine Pause-Runde hinweg uebernommen).
+					letzterAgent = result.agent;
 
 					// TEIL B (siehe Modul-Docstring): der Agent kennt keine
 					// Bilder (empfehlungen hat kein Bild-Feld) - image_url
