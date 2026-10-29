@@ -655,8 +655,8 @@ msgstr ""
 msgid "Advisory widget title"
 msgstr ""
 
-#: admin/settings-page.php:586 frontend/chat-widget.php:231
-msgid "Start consultation"
+#: admin/settings-page.php:1056 frontend/chat-widget.php:309
+msgid "Ask Nori"
 msgstr ""
 
 #: admin/settings-page.php:589
@@ -1712,9 +1712,6 @@ msgstr ""
 msgid "Not connected."
 msgstr ""
 
-#: frontend/chat-widget.php:236
-msgid "Start assistant"
-msgstr ""
 
 #: frontend/chat-widget.php:236
 msgid "AI assistant for this catalog"

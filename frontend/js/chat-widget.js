@@ -202,8 +202,10 @@
  *
  * KONFIGURIERBARER WIDGET-TITEL (Folgeauftrag, siehe
  * admin/tenant_registration.py chat_widget_titel + dtpm-ai-sale-assistant-woocommerce/admin/
- * settings-page.php): DEFAULT_WIDGET_TITEL ('Beratung starten', matcht
- * db/schema.sql-Default) gilt sofort beim ersten Rendern (Bubble-Label UND
+ * settings-page.php): DEFAULT_WIDGET_TITEL (Quelltext 'Ask Nori', deutsche
+ * Uebersetzung 'Frag Nori'/'Fragen Sie Nori' - DT-124, 26.10.2026; der
+ * Datenbank-Default selbst ist seit der NULL-Migration kein fester String
+ * mehr, siehe KORREKTUR-Kommentare unten) gilt sofort beim ersten Rendern (Bubble-Label UND
  * Panel-Kopfbereich, siehe buildWidget() unten) - fetchTenantConfig()
  * (frueher fetchTenantEskalation(), hier verallgemeinert auf denselben
  * bereits vorhandenen GET /tenants/me-Ladepfad, siehe dortiger Aufrufer)
@@ -438,7 +440,7 @@
 	var STR_UEBERGABE_LIMIT_REACHED_HINT =
 		strings.uebergabeLimitReachedHint ||
 		'Only one handover is allowed per conversation; a handover was already sent earlier in this chat.';
-	var STR_DEFAULT_WIDGET_TITLE = strings.defaultWidgetTitle || 'Start assistant';
+	var STR_DEFAULT_WIDGET_TITLE = strings.defaultWidgetTitle || 'Ask Nori';
 	// Auftrag "Widget Phase 2" (06.10.2026, V5 "sichtbare KI-Kennzeichnung
 	// bleibt") - NEU, siehe Modul-Docstring/chat-widget.php.
 	var STR_PANEL_SUBTITLE = strings.panelSubtitle || 'AI assistant for this catalog';
@@ -478,6 +480,11 @@
 	// "leerer/fehlender Wert laesst DEFAULT_WIDGET_TITEL unangetastet" -
 	// das war VORHER nur eine theoretische Absicherung, tritt jetzt beim
 	// Normalfall "kein eigener Titel" tatsaechlich ein).
+	//
+	// KORREKTUR DT-124 (Entscheidung DT im Chat, 26.10.2026): der Quelltext
+	// "Start assistant" wird durch "Ask Nori" ersetzt - der Assistent
+	// bekommt einen Standardnamen. Bestandsschutz unveraendert: ein bereits
+	// gesetzter eigener Titel bleibt unberuehrt.
 	var DEFAULT_WIDGET_TITEL = STR_DEFAULT_WIDGET_TITLE;
 
 	// FIX 2 (4. Folgeauftrag, ANGEPASST siehe Modul-Docstring

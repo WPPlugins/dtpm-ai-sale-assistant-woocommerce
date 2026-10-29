@@ -7,7 +7,7 @@ Requires PHP: 8.2
 WC requires at least: 8.0
 WC tested up to: 11.2
 Requires Plugins: woocommerce
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,6 +107,10 @@ Use the support contact configured in the plugin's settings page (email or a lin
 8. A conversation in the chat widget: the assistant asks about budget and taste, then recommends matching products with an add-to-cart button.
 
 == Changelog ==
+
+= 1.4.2 =
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.1) - no Kern-API dependency change.
+* Changed: the assistant now has a default name, "Nori" - the chat button, panel title and settings placeholder now default to "Ask Nori" (German: "Frag Nori", or "Fragen Sie Nori" with formal address) instead of the previous generic "Start assistant"/"Start consultation" wording. You can still set your own title at any time; if you already have, this change does not affect you.
 
 = 1.4.1 =
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.0) - this is a documentation/translation-only release, no Kern-API dependency change.

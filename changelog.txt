@@ -1,5 +1,10 @@
 *** DT-PM AI Sale Assistant for WooCommerce Changelog ***
 
+2026-10-26 - version 1.4.2
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.1) - this is a plugin-only text/translation release, no Kern-API dependency change.
+* Changed - the assistant now has a default name, "Nori" (DT-124, decision in chat 26.10.2026): the chat bubble label, the chat panel title, and the placeholder text of the Settings tab's "Chat Widget" title field now default to "Ask Nori" (source text) instead of the previous "Start assistant" (chat bubble/panel) and the even older, previously-missed "Start consultation" (Settings placeholder). German translations: "Frag Nori" for de_DE/de_AT/de_CH, "Fragen Sie Nori" for de_DE_formal.
+* No change for merchants who have already set their own chat widget title (Settings tab, "Chat Widget" card) - that value is unaffected and continues to be shown as before. Merchants whose installation still carries the much older, literally-stored database default "Beratung starten" (from before the "Widget Phase 1 Teil 1" change on 2026-10-06) are likewise unaffected by this release - this would need a separate, deliberate data correction, not just a text change, and has not been done.
+
 2026-10-25 - version 1.4.1
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.0) - documentation/translation-only release, prompted by DT-136 (Infrastruktur, 25.10.2026): the readme shipped with 1.4.0 on the dt-pm.eu channel still only described the product-advice features and did not disclose the external-service data flows the Service Agent features (order lookup, handover, policy sync, MCP Bridge) added - dt-pm.eu already has 1.4.0 live with the old readme text, so this correction ships as 1.4.1 rather than editing the already-published 1.4.0 package.
 * Changed - readme.txt "Main features" now lists the Service Agent features added in 1.4.0; "External services" gained four new disclosure points (order data sent for order questions, policy page text synced on save/daily, handover email sent directly by the store's own WordPress installation rather than through our service, and what an MCP Bridge key can read/change).

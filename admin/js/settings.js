@@ -1758,12 +1758,14 @@
 		if ( eskalationUrlInput ) {
 			eskalationUrlInput.value = state.eskalation_typ === 'url' ? state.eskalation_ziel || '' : '';
 		}
-		// Folgeauftrag "Konfigurierbarer Widget-Titel": mit dem Standardwert
-		// vorbefuellt (state.chat_widget_titel kommt bereits mit dem
-		// db/schema.sql-Default 'Beratung starten' von GET /tenants/me,
-		// falls der Haendler noch keinen eigenen Titel gespeichert hat -
-		// state.chat_widget_titel ist deshalb NIE leer, das || ''-Fallback
-		// ist rein defensiv).
+		// Folgeauftrag "Konfigurierbarer Widget-Titel": urspruenglich war
+		// state.chat_widget_titel laut db/schema.sql-Default NIE leer - seit
+		// der NULL-Migration (siehe frontend/js/chat-widget.js KORREKTUR
+		// "Widget Phase 1 Teil 1") ist das GENAU der Normalfall fuer jeden
+		// Mandanten ohne eigenen Titel. Das || ''-Fallback ist deshalb nicht
+		// mehr bloss defensiv, sondern greift tatsaechlich auf jedem Shop
+		// ohne eigenen Titel - das Eingabefeld zeigt dann bewusst LEER
+		// (siehe sendSettings() unten fuer den Speicher-Fallback).
 		if ( widgetTitelInput ) {
 			widgetTitelInput.value = state.chat_widget_titel || '';
 		}
@@ -2139,7 +2141,21 @@
 		// String genauso speichern wie jeden anderen Text, siehe
 		// admin/tenant_registration.py) - deshalb hier defensiv der Default,
 		// falls der Haendler das Feld komplett leert.
-		var widgetTitel = widgetTitelInput && widgetTitelInput.value.trim() ? widgetTitelInput.value.trim() : 'Beratung starten';
+		//
+		// DT-124 (Entscheidung DT im Chat, 26.10.2026): Default-Text jetzt
+		// 'Frag Nori' statt 'Beratung starten' - bewusst weiterhin ein
+		// hartcodiertes, nicht uebersetztes Deutsch (siehe admin/settings-page.php
+		// Kommentar zu 'strings'), unabhaengig von der Sprache des wp-admin-
+		// Backoffice: der gespeicherte Wert landet unveraendert, OHNE jede
+		// .po-Uebersetzung, direkt auf der Storefront - anders als der
+		// Frontend-Fallback (frontend/chat-widget.php defaultWidgetTitle),
+		// der ueber die eigene .po/.mo-Uebersetzung bereits die passende
+		// Sprache zeigt. Ein Haendler, der die Einstellungen mit leerem
+		// Titel-Feld speichert, bekommt deshalb IMMER die deutsche Fassung
+		// fest in die DB geschrieben, auch auf einem nicht-deutschen Shop -
+		// dieselbe, schon vorher bestehende Einschraenkung, nicht neu durch
+		// diesen Auftrag.
+		var widgetTitel = widgetTitelInput && widgetTitelInput.value.trim() ? widgetTitelInput.value.trim() : 'Frag Nori';
 		// Folgeauftrag "Diagnose Chat-Widget/Fragevorschlaege/Cookie-Banner"
 		// TEIL B: clientseitig defensiv auf 0-400 begrenzt (gleiche Grenze
 		// wie das min/max der Eingabe selbst) - die eigentliche, verbindliche

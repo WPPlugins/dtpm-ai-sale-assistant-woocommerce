@@ -295,8 +295,18 @@ function ki_berater_enqueue_chat_widget() {
 			// Rendern. Bestehende Zeilen mit dem ALTEN deutschen Wert bleiben
 			// unveraendert (keine Datenmigration in diesem Auftrag, siehe
 			// Rueckmeldung).
+			//
+			// DT-124 (Entscheidung DT im Chat, 26.10.2026): "Start assistant"
+			// wird durch "Ask Nori" ersetzt - der Assistent bekommt einen
+			// Standardnamen, vom Haendler weiterhin ueber chat_widget_titel
+			// aenderbar. Bestandsschutz unveraendert: ein bereits gesetzter
+			// eigener Titel bleibt unberuehrt. Bestandsmandanten mit dem noch
+			// AELTEREN, in der DB gespeicherten Wert 'Beratung starten'
+			// bekommen diese reine Text-/Uebersetzungsaenderung NICHT
+			// automatisch mit (siehe Befund DT-124) - das war bewusst
+			// zurueckgestellt.
 			'strings'                   => array(
-				'defaultWidgetTitle'        => __( 'Start assistant', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'defaultWidgetTitle'        => __( 'Ask Nori', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'agentRequestFailed'        => __( 'Advisor request failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'streamEndedWithoutFinish'  => __( 'The response stream ended without a completion event.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'feedbackSendFailed'        => __( 'Feedback could not be sent (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),

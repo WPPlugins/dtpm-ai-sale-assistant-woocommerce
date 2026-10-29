@@ -301,11 +301,15 @@ function ki_berater_render_settings_page() {
 			// TEIL B: ALLE sichtbaren Text-Literale aus admin/js/settings.js
 			// extrahiert (siehe frontend/chat-widget.php Docblock fuer dieselbe
 			// Begruendung) - JS liest NUR noch aus diesem strings-Objekt.
-			// BEWUSST AUSGENOMMEN: der Default-Wert 'Beratung starten' fuer
-			// das Widget-Titel-Feld bleibt unveraendert deutsch - muss exakt
-			// den echten Datenbank-Default (tenants.chat_widget_titel,
-			// db/schema.sql) widerspiegeln, gleiche noch offene Entscheidung
-			// wie in frontend/js/chat-widget.js DEFAULT_WIDGET_TITEL.
+			// BEWUSST AUSGENOMMEN: der Default-Wert fuer das Widget-Titel-
+			// Feld (admin/js/settings.js sendSettings(), 'Frag Nori' seit
+			// DT-124, 26.10.2026) bleibt unveraendert hartcodiertes Deutsch,
+			// NICHT ueber dieses strings-Objekt uebersetzt - der gespeicherte
+			// Wert landet direkt, ohne jede .po-Uebersetzung, auf der
+			// Storefront (anders als der Frontend-Fallback in
+			// frontend/chat-widget.php defaultWidgetTitle, der ueber die
+			// eigene .po/.mo-Uebersetzung laeuft). Bestehende Einschraenkung,
+			// nicht neu durch DT-124.
 			'strings'                 => array(
 				'tonalityPresetFactualLabel'       => __( 'Factual and knowledgeable', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'tonalityPresetFactualDesc'        => __( 'Describe products precisely and with technical terms, avoid marketing fluff, and address customers formally.', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -1039,11 +1043,17 @@ function ki_berater_render_settings_page() {
 								<label for="ki-berater-settings-widget-titel-input" class="mb-1.5 block text-sm font-medium">
 									<?php esc_html_e( 'Advisory widget title', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 								</label>
+								<!-- DT-124 (26.10.2026): Platzhalter zeigte bisher "Start
+								consultation" - ein noch aelterer Wortlaut, der schon bei der
+								Umbenennung auf "Start assistant" (Auftrag "Widget Phase 1
+								Teil 1", 06.10.2026) uebersehen wurde. Jetzt "Ask Nori",
+								konsistent mit dem neuen Standardnamen (frontend/chat-widget.php
+								defaultWidgetTitle). -->
 								<input
 									type="text"
 									id="ki-berater-settings-widget-titel-input"
 									class="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none placeholder:text-muted-foreground md:text-sm"
-									placeholder="<?php echo esc_attr__( 'Start consultation', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
+									placeholder="<?php echo esc_attr__( 'Ask Nori', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 								/>
 								<p class="mt-1.5 text-xs text-muted-foreground">
 									<?php esc_html_e( 'Appears as a small label next to the closed chat button and as a heading in the opened consultation window.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
