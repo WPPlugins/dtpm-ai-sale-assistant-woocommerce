@@ -92,9 +92,7 @@
 	// Punkt 6 - title-Attribut auf dem <select> selbst, siehe buildMergeSelect().
 	var STR_MOVE_TO_OTHER_GROUP_TOOLTIP =
 		strings.moveToOtherGroupTooltip || 'Merges all categories from this group into another existing group.';
-	var STR_GROUP_MERGED_PREFIX = strings.groupMergedPrefix || 'Group "';
-	var STR_GROUP_MERGED_MIDDLE = strings.groupMergedMiddle || '" was merged into "';
-	var STR_GROUP_MERGED_SUFFIX = strings.groupMergedSuffix || '".';
+	var STR_GROUP_MERGED_MESSAGE = strings.groupMergedMessage || 'Group "%1$s" was merged into "%2$s".';
 	var STR_NO_GROUP_LABEL = strings.noGroupLabel || '(no group)';
 	var STR_NEW_GROUP_NAME_PROMPT = strings.newGroupNamePrompt || 'Name of the new group:';
 	var STR_MANUALLY_CREATED = strings.manuallyCreated || 'manually created';
@@ -686,7 +684,7 @@
 		mergeGroupInto( sourceGroupIndex, targetGroupIndex );
 		renderAll();
 		showStatusMessage(
-			STR_GROUP_MERGED_PREFIX + sourceName + STR_GROUP_MERGED_MIDDLE + targetName + STR_GROUP_MERGED_SUFFIX,
+			STR_GROUP_MERGED_MESSAGE.replace( '%1$s', sourceName ).replace( '%2$s', targetName ),
 			'success',
 			true
 		);

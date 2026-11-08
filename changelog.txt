@@ -1,5 +1,11 @@
 *** DT-PM AI Sale Assistant for WooCommerce Changelog ***
 
+2026-11-02 - version 1.4.4
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.2) - this is a plugin-only translation release, no Kern-API dependency change.
+* Added - around 100 strings to the bundled German/Austrian/Swiss/formal translation files that had been missing since before 1.4.0 (mainly the Settings, Service Agent, and Category Analysis admin screens had only the English source text in `.pot`, not in the four shipped `.po`/`.mo` files).
+* Fixed - prompted by German WordPress Polyglots team feedback on the translate.wordpress.org submission (02.11.2026): several bundled German translations did not yet use a non-breaking space before an em dash or in two-part abbreviations like "z. B.", per the Polyglots style guide; the "categories were merged into another group" admin message was built from three separately-translated sentence fragments around the group names instead of one sentence with placeholders, which made it hard to translate correctly and triggered translate.wordpress.org's length-mismatch warning; and three example placeholder texts in Settings (a contact-page URL and two example "your pages" URLs) had been translated into a German-sounding example domain when example URLs should stay as-is.
+* Removed - one translation string ("Only available on paid pricing tiers.") left over from a wording this plugin no longer uses since bringing your own API key (BYOK) became available on the free tier in 1.4.0.
+
 2026-10-26 - version 1.4.2
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.1) - this is a plugin-only text/translation release, no Kern-API dependency change.
 * Changed - the assistant now has a default name, "Nori" (DT-124, decision in chat 26.10.2026): the chat bubble label, the chat panel title, and the placeholder text of the Settings tab's "Chat Widget" title field now default to "Ask Nori" (source text) instead of the previous "Start assistant" (chat bubble/panel) and the even older, previously-missed "Start consultation" (Settings placeholder). German translations: "Frag Nori" for de_DE/de_AT/de_CH, "Fragen Sie Nori" for de_DE_formal.

@@ -223,9 +223,14 @@ function ki_berater_render_category_analysis_page() {
 				// TEIL B Punkt 6 - title-Attribut auf dem <select> selbst (siehe
 				// admin/js/category-analysis.js buildMergeSelect()).
 				'moveToOtherGroupTooltip'    => __( 'Merges all categories from this group into another existing group.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				'groupMergedPrefix'          => __( 'Group "', 'dtpm-ai-sale-assistant-woocommerce' ),
-				'groupMergedMiddle'          => __( '" was merged into "', 'dtpm-ai-sale-assistant-woocommerce' ),
-				'groupMergedSuffix'          => __( '".', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// Rueckmeldung Polyglots-Team (02.11.2026, Johannes Juelg): ein
+				// zusammenhaengender Satz mit numerierten Platzhaltern statt drei
+				// aneinandergeklebter Fragmente - sonst fehlt Uebersetzern der
+				// Satzkontext und GlotPress meldet Laengen-Warnungen je Fragment.
+				// Plugin-Check-Fund (1.4.3, Infrastruktur): translators-Kommentar
+				// fuer die beiden numerierten Platzhalter ergaenzt.
+				/* translators: %1$s: name of the group categories were merged from, %2$s: name of the group they were merged into */
+				'groupMergedMessage'         => __( 'Group "%1$s" was merged into "%2$s".', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'noGroupLabel'               => __( '(no group)', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'newGroupNamePrompt'         => __( 'Name of the new group:', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'manuallyCreated'            => __( 'manually created', 'dtpm-ai-sale-assistant-woocommerce' ),

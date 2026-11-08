@@ -798,18 +798,6 @@ msgstr ""
 msgid "Move to another group..."
 msgstr ""
 
-#: admin/category-analysis-page.php:208
-msgid "Group \""
-msgstr ""
-
-#: admin/category-analysis-page.php:209
-msgid "\" was merged into \""
-msgstr ""
-
-#: admin/category-analysis-page.php:210
-msgid "\"."
-msgstr ""
-
 #: admin/category-analysis-page.php:211
 msgid "(no group)"
 msgstr ""
@@ -1712,7 +1700,6 @@ msgstr ""
 msgid "Not connected."
 msgstr ""
 
-
 #: frontend/chat-widget.php:236
 msgid "AI assistant for this catalog"
 msgstr ""
@@ -1873,10 +1860,6 @@ msgid ""
 "reconnect this shop - as long as a slot is available."
 msgstr ""
 
-#: admin/settings-page.php:603
-msgid "Only available on paid pricing tiers."
-msgstr ""
-
 #: admin/settings-page.php:627 admin/settings-page.php:631
 msgid "Anthropic (Claude)"
 msgstr ""
@@ -2028,16 +2011,18 @@ msgstr ""
 #: ki-berater.php:462
 msgid ""
 "I agree to the Data Processing Agreement (version %1$s) - %2$sread the "
-"agreement%3$s (German, legally binding) or the %4$sEnglish translation"
-"%3$s."
+"agreement%3$s (German, legally binding) or the %4$sEnglish translation%3$s."
 msgstr ""
 
 #: ki-berater.php:479
-msgid "Could not load the Data Processing Agreement - please reload this page in a moment."
+msgid ""
+"Could not load the Data Processing Agreement - please reload this page in a "
+"moment."
 msgstr ""
 
 #: admin/dashboard-page.php:219
-msgid "Your chat widget keeps working in the meantime - this is just a reminder."
+msgid ""
+"Your chat widget keeps working in the meantime - this is just a reminder."
 msgstr ""
 
 #: admin/dashboard-page.php:226
@@ -2057,7 +2042,9 @@ msgid "Service Assistant Policies"
 msgstr ""
 
 #: admin/settings-page.php
-msgid "Pick the pages on your site that answer shipping, returns, withdrawal and payment questions - their text is kept in sync automatically."
+msgid ""
+"Pick the pages on your site that answer shipping, returns, withdrawal and "
+"payment questions - their text is kept in sync automatically."
 msgstr ""
 
 #: admin/settings-page.php
@@ -2175,18 +2162,185 @@ msgstr ""
 msgid ""
 "Alongside product advice, a second, separate agent automatically handles "
 "service-type questions - order status, a customer's own past orders, "
-"shipping, returns, and other policy questions - and can hand a "
-"conversation to your team by email, with the customer's explicit "
-"confirmation, when it cannot help further. Which agent answers is decided "
-"automatically for each message; there is nothing to switch between."
+"shipping, returns, and other policy questions - and can hand a conversation "
+"to your team by email, with the customer's explicit confirmation, when it "
+"cannot help further. Which agent answers is decided automatically for each "
+"message; there is nothing to switch between."
 msgstr ""
 
 #: admin/help-page.php
 msgid ""
-"%1$s On the \"%2$s\" tab, pick the pages on your site that answer "
-"shipping, returns, withdrawal, payment and FAQ questions (their text is "
-"kept in sync automatically), enter a fallback meta key if your shipping "
-"plugin does not use the official WooCommerce Shipment Tracking format, "
-"and, if you want to manage these settings from an MCP-capable AI client, "
-"generate an MCP Bridge key there."
+"%1$s On the \"%2$s\" tab, pick the pages on your site that answer shipping, "
+"returns, withdrawal, payment and FAQ questions (their text is kept in sync "
+"automatically), enter a fallback meta key if your shipping plugin does not "
+"use the official WooCommerce Shipment Tracking format, and, if you want to "
+"manage these settings from an MCP-capable AI client, generate an MCP Bridge "
+"key there."
+msgstr ""
+
+#: admin/settings-page.php:927
+msgid "OpenAI model"
+msgstr ""
+
+#: admin/settings-page.php:908
+msgid ""
+"Your own key, created directly with OpenAI - not the credentials that "
+"connect this plugin to our service."
+msgstr ""
+
+#: admin/settings-page.php:905 admin/settings-page.php:918
+msgid "OpenAI API key"
+msgstr ""
+
+#: admin/settings-page.php:893
+msgid "Mistral model"
+msgstr ""
+
+#: admin/settings-page.php:859
+msgid "Anthropic model"
+msgstr ""
+
+#: admin/settings-page.php:854 admin/settings-page.php:888
+#: admin/settings-page.php:922
+msgid "Model"
+msgstr ""
+
+#: admin/settings-page.php:802
+msgid "Get an API key directly from OpenAI at platform.openai.com."
+msgstr ""
+
+#: admin/settings-page.php:795 admin/settings-page.php:799
+msgid "OpenAI"
+msgstr ""
+
+#: admin/settings-page.php:411
+msgid "Revoking the key failed: "
+msgstr ""
+
+#: admin/settings-page.php:410
+msgid "Revoking the key failed (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:409
+msgid "Key revoked."
+msgstr ""
+
+#: admin/settings-page.php:408
+msgid "Revoking..."
+msgstr ""
+
+#: admin/settings-page.php:407
+msgid "Generating the key failed: "
+msgstr ""
+
+#: admin/settings-page.php:406
+msgid "Generating the key failed (HTTP "
+msgstr ""
+
+#: admin/settings-page.php:405
+msgid "Key generated - copy it now, it will not be shown again."
+msgstr ""
+
+#: admin/settings-page.php:403
+msgid "No key generated yet"
+msgstr ""
+
+#: admin/settings-page.php:402
+msgid "Key active ✓"
+msgstr ""
+
+#: admin/settings-page.php:398
+msgid "— Could not load models —"
+msgstr ""
+
+#: admin/settings-page.php:397
+msgid "— Use default —"
+msgstr ""
+
+#: admin/settings-page.php:394
+msgid "Tracking key saved."
+msgstr ""
+
+#: admin/service-agent-page.php:233
+msgid "New key - copy it now, it will not be shown again:"
+msgstr ""
+
+#: admin/service-agent-page.php:227
+msgid "Generate key"
+msgstr ""
+
+#: admin/service-agent-page.php:220
+msgid "Revoke key"
+msgstr ""
+
+#: admin/service-agent-page.php:211
+msgid "Bridge key"
+msgstr ""
+
+#: admin/service-agent-page.php:206
+msgid ""
+"Let an MCP-capable AI client (e.g. Claude) read and change these settings on"
+" your behalf. Generate a key below and enter it as a Bearer token in your "
+"MCP client."
+msgstr ""
+
+#: admin/service-agent-page.php:203
+msgid "MCP Bridge"
+msgstr ""
+
+#: admin/service-agent-page.php:174
+msgid "Save tracking key"
+msgstr ""
+
+#: admin/service-agent-page.php:156
+msgid "Custom tracking number meta key (optional)"
+msgstr ""
+
+#: admin/service-agent-page.php:150
+msgid ""
+"The assistant automatically checks the official WooCommerce Shipment "
+"Tracking format. If your shipping plugin stores tracking numbers "
+"differently, enter its order meta key here as a fallback."
+msgstr ""
+
+#: admin/service-agent-page.php:147
+msgid "Shipment Tracking"
+msgstr ""
+
+#: admin/category-analysis-page.php:287
+msgid " deleted."
+msgstr ""
+
+#: admin/category-analysis-page.php:286
+msgid "groups"
+msgstr ""
+
+#: admin/category-analysis-page.php:285
+msgid "group"
+msgstr ""
+
+#: admin/category-analysis-page.php:284
+msgid ". Continue?"
+msgstr ""
+
+#: admin/category-analysis-page.php:283
+msgid ""
+"The following groups will be permanently deleted, including their causal "
+"chains and processed products: "
+msgstr ""
+
+#: admin/category-analysis-page.php:282
+msgid "Saving changes failed: "
+msgstr ""
+
+#: admin/category-analysis-page.php:281
+msgid "Saving changes failed (HTTP "
+msgstr ""
+
+#: admin/category-analysis-page.php:280
+msgid "Save changes"
+msgstr ""
+
+#: admin/category-analysis-page.php:208
+msgid "Group \"%1$s\" was merged into \"%2$s\"."
 msgstr ""

@@ -7,7 +7,7 @@ Requires PHP: 8.2
 WC requires at least: 8.0
 WC tested up to: 11.2
 Requires Plugins: woocommerce
-Stable tag: 1.4.2
+Stable tag: 1.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,31 +15,30 @@ AI-powered WooCommerce assistant using a merchant-reviewed decision model per ca
 
 == Description ==
 
-DT-PM AI Sale Assistant for WooCommerce (DT-PM AI Sale Assistant for short) is not a generic AI chatbot bolted onto search, and it does not just match keywords in a product's title or description. For each product category, it builds an explicit "causal chain" - a structured model of the actual questions and criteria your customers weigh when choosing between products (e.g. intended use, must-have features, budget) - and you, the merchant, review and confirm that model before it ever talks to a shopper. Every recommendation the assistant makes is then reasoned through that confirmed, category-specific model, not generated from an unstructured prompt or a plain product search.
+Turn your WooCommerce shop visitors into buyers with an AI sales assistant that actually understands how your customers make buying decisions—not just keyword matching.
 
-**Main features:**
+Unlike generic chatbots that guess or quote full product texts, DT-PM AI Sale Assistant uses structured causal decision chains. It asks the right questions (e.g., intended use, must-have features, budget) to guide shoppers directly to the right product—just like an expert salesperson in a physical store.
 
-* **Chat widget for your storefront** - a friendly assistant your customers can talk to on any page of your storefront (product pages, homepage, cart, checkout, and more), asking questions and getting personalized product suggestions, with direct "Add to cart" buttons.
-* **Category analysis** - reviews your existing WooCommerce categories and groups them into sensible subcategories for the advisor to reason about.
-* **Causal chain builder** - an AI-assisted, merchant-reviewable model of what actually drives a purchase decision in each subcategory (e.g. intended use, must-have features, budget), which you can review and adjust before it goes live.
-* **Product coverage tools** - prepares your product catalog (descriptions, attributes) so the assistant can match real products to real customer needs, with an overview of what is already covered and what is outstanding.
-* **Customizable tone of voice** - match the assistant's writing style to your brand, either written manually or generated from example pages of your own site.
-* **Configurable escalation** - let customers reach a human via email or a link of your choice when the assistant can't help.
-* **Customer feedback loop** - shoppers can rate recommendations, and negative feedback is summarized for you so the underlying model can be improved over time.
-* **Status tab** - see your current pricing tier, catalog usage against your plan's limit, and (on the free tier) remaining purchased conversation credit, with direct links to upgrade or top up.
-* **Service Agent** - a second assistant mode, separate from product advice, that handles order and support questions for logged-in customers:
-  * looks up a customer's own order history, or one specific order by number, to answer status/shipping/tracking questions without asking for details it can already see;
-  * when it can't help further, drafts a short summary and - only after the customer reviews it and clicks "Yes, send" - emails it to your configured support contact;
-  * answers shipping, returns, withdrawal, payment, and FAQ questions from pages you pick on your own site, kept in sync automatically;
-  * reports shipment tracking numbers, including a fallback for shipping plugins that don't use the official WooCommerce Shipment Tracking format.
-* **Bring your own AI model** - on any tier, including free, use your own Anthropic, Mistral, or OpenAI API key and pick a specific model per provider instead of our platform default.
-* **MCP Bridge** - optionally generate a key so an MCP-capable AI client (e.g. Claude) can read and change most of this plugin's settings on your behalf.
+**What you get:**
 
-**How it works:** this plugin is a thin WordPress/WooCommerce interface. The actual AI processing (analyzing your categories, building the causal model, generating recommendations) runs on our own hosted backend service, which this plugin talks to over HTTPS. See "External services" below for exactly what is sent and when.
+* **Smart Sales Advisor (Storefront Widget)** - interactive chat widget placed anywhere on your store with personalized recommendations and direct "Add to Cart" buttons.
+* **Causal Decision Chains** - merchant-reviewed decision models per category; you control how the AI recommends products before it ever speaks to a customer.
+* **Order Tracking & Support Agent** - handles order status queries, tracking numbers, shipping info, and FAQs for logged-in customers automatically, reducing repetitive support tickets.
+* **Bring Your Own Key (BYOK)** - use your own Anthropic, Mistral, or OpenAI API keys (and pick your preferred models) on any plan, including the free tier.
+* **Smart Escalation & Human Handover** - smoothly transfers unresolved customer queries via email summary straight to your support team.
+* **Custom Brand Voice** - tailor the assistant's tone of voice to match your brand style using presets or by analyzing existing shop pages.
+* **MCP Bridge Included** - manage plugin settings remotely using standard Model Context Protocol (MCP) workflows with tools like Claude.
 
-**Free to start, paid tiers for growing stores:** every store gets a free tier with a usage allowance and a one-time trial month. Larger product catalogs or higher usage require a paid plan - see the plugin's Status tab for your current tier, catalog usage, and an upgrade link.
+**How it works, in 3 simple steps:**
 
-**Requirements:** an active WooCommerce installation. An outbound HTTPS connection from your server to our backend service (see "External services") is required for the plugin to function.
+1. **Connect & Analyze** - connect your store and let the plugin structure your WooCommerce categories into sensible subcategories.
+2. **Review the model** - verify the purchase criteria (causal chain) for each category, ensuring the AI gives accurate recommendations.
+3. **Go live & convert** - activate the widget and let your AI sales assistant guide customers and handle support 24/7.
+
+**Pricing & getting started:**
+
+* **Free tier included** - includes a free trial month and a one-time conversation allowance, granted once you start processing your catalog.
+* **Pay as you grow** - flexible tiers for larger product catalogs or additional conversation credit; check your status anytime in the plugin dashboard.
 
 == External services ==
 
@@ -107,6 +106,11 @@ Use the support contact configured in the plugin's settings page (email or a lin
 8. A conversation in the chat widget: the assistant asks about budget and taste, then recommends matching products with an add-to-cart button.
 
 == Changelog ==
+
+= 1.4.4 =
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.2) - this is a translation-only release, no Kern-API dependency change.
+* Added: around 100 strings to the bundled German/Austrian/Swiss/formal translations that had been missing since before 1.4.0 (mainly Settings, Service Agent, and Category Analysis screens).
+* Fixed: several bundled German translations did not yet follow the WordPress German Polyglots team's style guide (non-breaking space before an em dash and in two-part abbreviations like "z. B."); an admin-only "categories were merged" message was restructured so translators get the full sentence instead of three separate fragments; a couple of example placeholder texts had been translated when they should have stayed as-is; one outdated string ("Only available on paid pricing tiers.") was removed.
 
 = 1.4.2 =
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.1) - no Kern-API dependency change.
