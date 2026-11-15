@@ -157,9 +157,13 @@ function ki_berater_enqueue_chat_widget() {
 		KI_BERATER_VERSION
 	);
 
+	// DT-196 (ab 1.5.0): plattformneutraler Widget-Kern + WordPress-Adapter
+	// statt des frueheren chat-widget.js. widget-sdk-bundle.js wird von
+	// widget-sdk/scripts/build.mjs erzeugt und eingecheckt, der lesbare
+	// Quelltext liegt daneben in frontend/js/widget-sdk-src/.
 	wp_enqueue_script(
 		'ki-berater-chat-widget',
-		KI_BERATER_PLUGIN_URL . 'frontend/js/chat-widget.js',
+		KI_BERATER_PLUGIN_URL . 'frontend/js/widget-sdk-bundle.js',
 		array(),
 		KI_BERATER_VERSION,
 		true
@@ -179,7 +183,8 @@ function ki_berater_enqueue_chat_widget() {
 			// automatische, KI-gesteuerte Eskalation bei niedriger Konfidenz
 			// ist NICHT Teil dieses Schritts (haengt von der spaeteren
 			// /recommend-Anbindung ab, siehe Auftrag).
-			'adminEmail'                => get_option( 'admin_email' ),
+			// DT-196: im Kern heisst dieses Feld shopEmail, nicht adminEmail.
+			'shopEmail'                 => get_option( 'admin_email' ),
 			// Empfehlungs-Anbindung: direkter Aufruf der Kern-API aus dem
 			// Shop-Frontend, gleiches Muster wie admin/js/*.js
 			// (apiUrl+tenantId).
@@ -240,7 +245,13 @@ function ki_berater_enqueue_chat_widget() {
 			// agent.py _build_system_prompt() Abschnitt 19), NICHT als
 			// Ersatz fuer die eigentliche, aus der tatsaechlichen
 			// Kundennachricht erkannte Sprache - siehe dortige Begruendung.
-			'seitenSprache'            => get_locale(),
+			// DT-196: im Kern heisst dieses Feld pageLanguage, dazu zusaetzlich
+			// locale (bisher kein getrenntes Feld noetig, da WordPress nur
+			// EINE get_locale() fuer beide Zwecke hat - siehe
+			// VORSCHLAG-DT-196-adapter-schnittstelle-luecken-2026-11-14.md
+			// Gap 2, von DT bestaetigt).
+			'pageLanguage'             => get_locale(),
+			'locale'                   => get_locale(),
 			// Auftrag "Widget Phase 1" Teil A Punkt 3 (06.10.2026, V2 "Zahlen
 			// und Preise nach Shop-/WooCommerce-Einstellung, nicht nach
 			// Widget-Sprache"): chat-widget.js haengte Preise bisher IMMER mit
@@ -266,7 +277,54 @@ function ki_berater_enqueue_chat_widget() {
 			// selbst '') - chat-widget.js blendet den Link in diesem Fall aus,
 			// KEIN Rueckfall auf den alten festen Slug (der koennte auf einer
 			// anderen Website ins Leere laufen).
-			'privacyPolicyUrl'         => function_exists( 'get_privacy_policy_url' ) ? get_privacy_policy_url() : '',
+			// DT-196: im Kern heisst dieses Feld privacyUrl, nicht privacyPolicyUrl.
+			'privacyUrl'               => function_exists( 'get_privacy_policy_url' ) ? get_privacy_policy_url() : '',
+			// DT-196 Punkt 5 (D8): die bisher hartkodierten Selektor-/CSS-
+			// Variablenlisten (THEME_BUTTON_SELECTORS/GLOBAL_STYLES_*_SLUGS/
+			// GENERIC_COLOR_SOURCES, ehemals chat-widget.js Zeilen 1439-1537)
+			// wandern unveraendert hierher, als theme.stages fuer
+			// resolveThemeDesignValues() im Kern - 1:1 dieselbe Reihenfolge/
+			// Werte wie im Original, nur jetzt adapterseitig statt im Kern
+			// hartkodiert.
+			'theme'                    => array(
+				'stages' => array(
+					array(
+						'type'       => 'element',
+						'candidates' => array(
+							array( 'selector' => '.single_add_to_cart_button', 'colorProperty' => 'backgroundColor' ),
+							array( 'selector' => '.add_to_cart_button', 'colorProperty' => 'backgroundColor' ),
+							array( 'selector' => '.wp-element-button', 'colorProperty' => 'backgroundColor' ),
+							array( 'selector' => '.wc-block-components-button', 'colorProperty' => 'backgroundColor' ),
+							array( 'selector' => '.button.alt', 'colorProperty' => 'backgroundColor' ),
+						),
+					),
+					array(
+						'type'           => 'css-custom-property',
+						'colorNames'     => array(
+							'--wp--preset--color--primary',
+							'--wp--preset--color--contrast',
+							'--wp--preset--color--accent',
+							'--wp--preset--color--accent-1',
+							'--wp--preset--color--secondary',
+						),
+						'fontNames'      => array(
+							'--wp--preset--font-family--body',
+							'--wp--preset--font-family--heading',
+							'--wp--preset--font-family--system-font',
+							'--wp--preset--font-family--system-sans-serif',
+						),
+						'radiusSelectors' => array( '.wp-element-button', '.wc-block-components-button', 'button' ),
+					),
+					array(
+						'type'       => 'element',
+						'candidates' => array(
+							array( 'selector' => 'input[type="submit"]', 'colorProperty' => 'backgroundColor' ),
+							array( 'selector' => '.button', 'colorProperty' => 'backgroundColor' ),
+							array( 'selector' => 'a', 'colorProperty' => 'color' ),
+						),
+					),
+				),
+			),
 			// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache"
 			// TEIL B: ALLE sichtbaren Text-Literale aus frontend/js/chat-widget.js
 			// extrahiert - JS selbst kann WordPress-Uebersetzungsfunktionen
@@ -347,6 +405,10 @@ function ki_berater_enqueue_chat_widget() {
 				'feedbackThanks'            => __( 'Thanks for your feedback!', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'tooManyLiveDataRequests'   => __( 'Too many consecutive live-data requests.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'genericErrorRetry'         => __( 'Something went wrong - please try again.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// DT-196 A7: Antwort bei HTTP 429 (Rate-Limit der Kern-API).
+				/* translators: %d: number of seconds the visitor should wait before sending again. */
+				'rateLimited'               => __( 'Too many requests right now - please try again in %d seconds.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'rateLimitedGeneric'        => __( 'Too many requests right now - please wait a moment and try again.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				// Auftrag "Widget Phase 2" (06.10.2026, V5 "sichtbare KI-
 				// Kennzeichnung bleibt") - NEU: Untertitel im Kopfbereich +
 				// Fusstext, beide verstaerken die KI-Kennzeichnung strukturell
@@ -401,6 +463,14 @@ function ki_berater_enqueue_chat_widget() {
 				'uebergabeLimitReachedHint' => __( 'Only one handover is allowed per conversation; a handover was already sent earlier in this chat.', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
+	);
+
+	// widget-sdk-bundle.js liefert das globale DTPM ({init,
+	// createWordPressAdapter}). Der Kern wartet selbst auf DOMContentLoaded
+	// (A15), deshalb kann init() hier sofort laufen.
+	wp_add_inline_script(
+		'ki-berater-chat-widget',
+		'kiBeraterChatWidgetConfig.adapter = DTPM.createWordPressAdapter( kiBeraterChatWidgetConfig ); DTPM.init( kiBeraterChatWidgetConfig );'
 	);
 }
 

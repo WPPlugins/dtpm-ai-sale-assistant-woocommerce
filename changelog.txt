@@ -1,5 +1,18 @@
 *** DT-PM AI Sale Assistant for WooCommerce Changelog ***
 
+2026-11-15 - version 1.5.0
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.5) - the new widget core calls exactly the same Kern-API endpoints as the previous chat-widget.js, no new Kern-API dependency.
+* Changed - the storefront chat widget now runs on the platform-independent widget core 1.0.0 (DT-196): `frontend/js/widget-sdk-bundle.js` (minified, built by `widget-sdk/scripts/build.mjs`) replaces `frontend/js/chat-widget.js`, with the human-readable source shipped in `frontend/js/widget-sdk-src/`. `chat-widget.js` is no longer part of the package.
+* Changed - lazy loading: before the first click on the chat button, the widget makes no server request and writes nothing to browser storage. The configured widget title and bottom offset therefore take effect once the chat has been opened.
+* Changed - the cross-page memory of detected shop colors in browser storage has been removed; each page derives the colors itself.
+* Added - HTTP 429 from the Kern-API is shown as a clear "too many requests" message, with the wait time from `Retry-After` where available, and is not retried automatically. Two new strings, translated in the bundled German files.
+
+2026-11-10 - version 1.4.5
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.4) - no new Kern-API dependency, though this release also removes a Kern-API endpoint (see below) - a Kern-API that still has the removed endpoint, or one that has already had it removed, both work fine with this plugin version.
+Prompted by WooCommerce Marketplace's review response on our pending submission (10.11.2026).
+* Removed - the "Switch to dt-pm.eu" button and its voucher-code flow in the Status tab's "Your Plan" card, together with the server-side gate and voucher endpoint it called (`POST /tenants/{id}/kanalwechsel-zu-dtpm`). WooCommerce Marketplace's review flagged this as a mechanism that moves a customer's subscription away from their channel, which is against their vendor agreement. The removed endpoint had never been reachable in production (its two required environment variables were never configured there), so no store was ever actually affected - this is a pure code removal, not a behavior change for anyone.
+* Changed - the plugin's main file header now states a plain, customer-facing description ("AI-powered WooCommerce assistant using a merchant-reviewed decision model per category...") instead of an internal architecture note, and sets Author/Author URI ("DT PM GmbH" / https://dt-pm.eu) - previously missing/generic. Also prompted by the same WooCommerce Marketplace review.
+
 2026-11-02 - version 1.4.4
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.2) - this is a plugin-only translation release, no Kern-API dependency change.
 * Added - around 100 strings to the bundled German/Austrian/Swiss/formal translation files that had been missing since before 1.4.0 (mainly the Settings, Service Agent, and Category Analysis admin screens had only the English source text in `.pot`, not in the four shipped `.po`/`.mo` files).

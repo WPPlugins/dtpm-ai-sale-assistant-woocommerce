@@ -1,9 +1,10 @@
 <?php
 /**
  * Plugin Name: DT-PM AI Sale Assistant for WooCommerce
- * Description: Thin wp-admin interface for the AI product advisor (ARCHITECTURE.md section 2.1). Renders no business logic itself, only calls the Kern-API.
- * Version: 1.4.4
- * Author: KI-Produktberater-Team
+ * Description: AI-powered WooCommerce assistant using a merchant-reviewed decision model per category - not keyword search or generic AI chat.
+ * Version: 1.5.0
+ * Author: DT PM GmbH
+ * Author URI: https://dt-pm.eu
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: dtpm-ai-sale-assistant-woocommerce
@@ -11,13 +12,13 @@
  * WC requires at least: 8.0
  * WC tested up to: 11.2
  * Requires Plugins: woocommerce
- *
- * Kapselungsregel (ARCHITECTURE.md Abschnitt 2): Dieses Plugin gehoert zur
- * Integration Layer, nicht zur Kern-Anwendung. Es kennt nur WooCommerce/
- * wp-admin und ruft die shopsystem-agnostische Kern-API (admin/ FastAPI-
- * Modul) ausschliesslich per HTTP auf - kein direkter Python-Import,
- * keine geteilte Datenbankverbindung.
  */
+
+// Kapselungsregel (ARCHITECTURE.md Abschnitt 2): Dieses Plugin gehoert zur
+// Integration Layer, nicht zur Kern-Anwendung. Es kennt nur WooCommerce/
+// wp-admin und ruft die shopsystem-agnostische Kern-API (admin/ FastAPI-
+// Modul) ausschliesslich per HTTP auf - kein direkter Python-Import,
+// keine geteilte Datenbankverbindung.
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Kein Direktzugriff.
@@ -63,7 +64,7 @@ define( 'KI_BERATER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 // Header oben halten, bei jeder Aenderung an admin/js/*.js ODER admin/css/*.css
 // BEIDE hochzaehlen (war zuletzt auseinandergelaufen - 0.1.13 im Header,
 // 0.1.12 hier - hiermit wieder angeglichen).
-define( 'KI_BERATER_VERSION', '1.4.4' );
+define( 'KI_BERATER_VERSION', '1.5.0' );
 
 require_once KI_BERATER_PLUGIN_DIR . 'admin/diagnosis-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/category-analysis-page.php';

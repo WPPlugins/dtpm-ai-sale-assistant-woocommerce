@@ -1947,37 +1947,12 @@ msgid ""
 "already paid period."
 msgstr ""
 
-#: admin/status-page.php:95
-msgid ""
-"Switch to dt-pm.eu? You will receive a voucher code for the remaining time "
-"on your current plan, to use on your next dt-pm.eu purchase. Your "
-"WooCommerce Marketplace subscription keeps running until you redeem it and "
-"connect the new dt-pm.eu license key."
-msgstr ""
-
-#: admin/status-page.php:96
-msgid "Requesting your voucher..."
-msgstr ""
-
-#: admin/status-page.php:98
-msgid "Voucher code: {code}. Redeem it on dt-pm.eu: {link}"
-msgstr ""
-
-#: admin/status-page.php:99
-msgid ""
-"Your account now runs via dt-pm.eu instead of the WooCommerce Marketplace."
-msgstr ""
-
 #: admin/status-page.php:141
 msgid "Your Plan"
 msgstr ""
 
 #: admin/status-page.php:150
 msgid "Catalog Usage"
-msgstr ""
-
-#: admin/status-page.php:197
-msgid "Switch to dt-pm.eu"
 msgstr ""
 
 #: admin/status-page.php:225
@@ -2343,4 +2318,12 @@ msgstr ""
 
 #: admin/category-analysis-page.php:208
 msgid "Group \"%1$s\" was merged into \"%2$s\"."
+msgstr ""
+
+#: frontend/chat-widget.php:410
+msgid "Too many requests right now - please try again in %d seconds."
+msgstr ""
+
+#: frontend/chat-widget.php:411
+msgid "Too many requests right now - please wait a moment and try again."
 msgstr ""

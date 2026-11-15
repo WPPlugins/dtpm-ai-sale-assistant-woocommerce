@@ -91,12 +91,6 @@ function ki_berater_render_status_page() {
 				'cancelInProgress'         => __( 'Cancelling...', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'cancelFailedPrefix'       => __( 'This could not be cancelled right now: ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'cancelSucceeded'          => __( 'Your subscription has been cancelled. It stays active until the end of the already paid period.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026) Teil 2.
-				'kanalwechselConfirmPrompt' => __( 'Switch to dt-pm.eu? You will receive a voucher code for the remaining time on your current plan, to use on your next dt-pm.eu purchase. Your WooCommerce Marketplace subscription keeps running until you redeem it and connect the new dt-pm.eu license key.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				'kanalwechselInProgress'    => __( 'Requesting your voucher...', 'dtpm-ai-sale-assistant-woocommerce' ),
-				'kanalwechselFailedPrefix'  => __( 'This could not be started right now: ', 'dtpm-ai-sale-assistant-woocommerce' ),
-				'kanalwechselSucceededTemplate' => __( 'Voucher code: {code}. Redeem it on dt-pm.eu: {link}', 'dtpm-ai-sale-assistant-woocommerce' ),
-				'kanalwechselHinweisText'   => __( 'Your account now runs via dt-pm.eu instead of the WooCommerce Marketplace.', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
 	);
@@ -108,25 +102,6 @@ function ki_berater_render_status_page() {
 			class="group/alert relative col-span-full grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground"
 			style="display:none;"
 		></div>
-
-		<!-- Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026) Teil 2,
-		Punkt 2: nur sichtbar bei kanalwechsel_hinweis_aktiv=true (js/status.js
-		renderKanalwechselHinweis()) - quittierbar ueber den Knopf darin (PATCH
-		/tenants/settings). -->
-		<div
-			id="ki-berater-status-kanalwechsel-hinweis"
-			class="group/alert relative col-span-full grid w-full gap-2 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground"
-			style="display:none;"
-		>
-			<span id="ki-berater-status-kanalwechsel-hinweis-text"></span>
-			<div>
-				<button
-					type="button"
-					id="ki-berater-status-kanalwechsel-hinweis-dismiss"
-					class="button button-secondary"
-				><?php esc_html_e( 'Got it', 'dtpm-ai-sale-assistant-woocommerce' ); ?></button>
-			</div>
-		</div>
 
 		<!-- Card: Aktueller Tarif -->
 		<div
@@ -184,25 +159,9 @@ function ki_berater_render_status_page() {
 						class="button button-secondary"
 						style="display:none;"
 					><?php esc_html_e( 'Cancel subscription', 'dtpm-ai-sale-assistant-woocommerce' ); ?></a>
-					<!-- Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026)
-					Teil 2, Punkt 3: nur fuer aktive Marketplace-Mandanten sichtbar
-					(js/status.js renderTarifKarte()) - der EINE bewusst vorgesehene
-					Wechselweg (siehe admin/tenant_registration.py
-					kanalwechsel_zu_dtpm()-Docstring). -->
-					<a
-						id="ki-berater-status-kanalwechsel-link"
-						href="#"
-						class="button button-secondary"
-						style="display:none;"
-					><?php esc_html_e( 'Switch to dt-pm.eu', 'dtpm-ai-sale-assistant-woocommerce' ); ?></a>
 				</div>
 				<div
 					id="ki-berater-status-cancel-confirmation"
-					class="group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground"
-					style="display:none;"
-				></div>
-				<div
-					id="ki-berater-status-kanalwechsel-result"
 					class="group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground"
 					style="display:none;"
 				></div>

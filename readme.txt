@@ -7,7 +7,7 @@ Requires PHP: 8.2
 WC requires at least: 8.0
 WC tested up to: 11.2
 Requires Plugins: woocommerce
-Stable tag: 1.4.4
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -94,6 +94,10 @@ Deactivating the plugin stops the scheduled check-ins described in "External ser
 
 Use the support contact configured in the plugin's settings page (email or a link of your choice) - this is the same contact your customers see when the assistant escalates a conversation to a human.
 
+= Where is the source code of the minified chat widget script? =
+
+The storefront chat widget loads `frontend/js/widget-sdk-bundle.js`, a minified build. Its human-readable source ships with the plugin in `frontend/js/widget-sdk-src/`, together with a `README.txt` describing the build command.
+
 == Screenshots ==
 
 1. Settings: connection status and connecting a purchase (WooCommerce.com contract number or dt-pm.eu license key).
@@ -106,6 +110,17 @@ Use the support contact configured in the plugin's settings page (email or a lin
 8. A conversation in the chat widget: the assistant asks about budget and taste, then recommends matching products with an add-to-cart button.
 
 == Changelog ==
+
+= 1.5.0 =
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.5) - the new widget core calls exactly the same Kern-API endpoints as before, no new Kern-API dependency.
+* Changed: the storefront chat widget now runs on a new, platform-independent widget core (`frontend/js/widget-sdk-bundle.js`, readable source in `frontend/js/widget-sdk-src/`) instead of the previous single script. It looks and behaves the same, with these deliberate differences:
+* Changed: the widget loads lazily - before a visitor first opens the chat, it only shows the chat button, contacts no server and writes nothing to the browser's storage. Your configured widget title and bottom spacing therefore apply once the chat has been opened; until then the button uses the default label and position.
+* Changed: the widget no longer remembers your shop's detected colors across pages in the browser's storage; each page detects them on its own.
+* Added: if our service briefly limits the number of requests, the chat now says so and, where known, how many seconds to wait, instead of a generic error.
+
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.4) - no new Kern-API dependency, though this release also removes a Kern-API endpoint (see below).
+* Removed: the "Switch to dt-pm.eu" button and voucher flow in the Status tab, only ever shown to stores activated through a WooCommerce Marketplace contract - this channel is not yet live, so no store was actually affected.
+* Changed: the plugin's own description, author, and author URI (shown in your Plugins list and on WordPress.org) now use plain, customer-facing wording instead of internal architecture notes.
 
 = 1.4.4 =
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.2) - this is a translation-only release, no Kern-API dependency change.

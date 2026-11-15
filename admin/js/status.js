@@ -66,19 +66,6 @@
 	var STR_CANCEL_SUCCEEDED =
 		strings.cancelSucceeded ||
 		'Your subscription has been cancelled. It stays active until the end of the already paid period.';
-	// Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026) Teil 2.
-	var STR_KANALWECHSEL_CONFIRM_PROMPT =
-		strings.kanalwechselConfirmPrompt ||
-		'Switch to dt-pm.eu? You will receive a voucher code for the remaining time on your current plan.';
-	var STR_KANALWECHSEL_IN_PROGRESS = strings.kanalwechselInProgress || 'Requesting your voucher...';
-	var STR_KANALWECHSEL_FAILED_PREFIX =
-		strings.kanalwechselFailedPrefix || 'This could not be started right now: ';
-	var STR_KANALWECHSEL_SUCCEEDED_TEMPLATE =
-		strings.kanalwechselSucceededTemplate || 'Voucher code: {code}. Redeem it on dt-pm.eu: {link}';
-	var STR_KANALWECHSEL_HINWEIS_TEXT =
-		strings.kanalwechselHinweisText ||
-		'Your account now runs via dt-pm.eu instead of the WooCommerce Marketplace.';
-
 	function showErrorMessage( message ) {
 		var el = document.getElementById( 'ki-berater-status-error-message' );
 		if ( ! el ) {
@@ -265,121 +252,6 @@
 	}
 
 	/**
-	 * Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026) Teil 2,
-	 * Punkt 3: Klick-Handler fuer "Switch to dt-pm.eu" - ruft
-	 * POST /{tenant_id}/kanalwechsel-zu-dtpm auf (admin/tenant_registration.py
-	 * kanalwechsel_zu_dtpm()), zeigt den Gutschein-Code/-Link danach INLINE an
-	 * (eigener Bereich #ki-berater-status-kanalwechsel-result, GLEICHES
-	 * Prinzip wie showCancelMessage() oben) - KEIN Redirect: der Haendler
-	 * muss den Code bewusst selbst auf dt-pm.eu einloesen, der eigentliche
-	 * Kanalwechsel bei uns passiert ohnehin erst spaeter, beim Eintragen des
-	 * dabei erhaltenen neuen Lizenzschluessels (siehe dortiger Docstring).
-	 */
-	function showKanalwechselResult( message, istFehler ) {
-		var el = document.getElementById( 'ki-berater-status-kanalwechsel-result' );
-		if ( ! el ) {
-			return;
-		}
-		el.textContent = message;
-		el.style.display = 'block';
-		el.style.padding = '10px';
-		el.style.border = '1px solid ' + ( istFehler ? '#d63638' : '#72aee6' );
-		el.style.background = istFehler ? '#fcf0f1' : '#f0f6fc';
-		el.style.color = istFehler ? '#8a2424' : '#1d4f76';
-	}
-
-	function handleKanalwechselClick( event ) {
-		event.preventDefault();
-		var link = event.currentTarget;
-		if ( link.getAttribute( 'aria-disabled' ) === 'true' ) {
-			return;
-		}
-		if ( ! window.confirm( STR_KANALWECHSEL_CONFIRM_PROMPT ) ) {
-			return;
-		}
-		link.setAttribute( 'aria-disabled', 'true' );
-		showKanalwechselResult( STR_KANALWECHSEL_IN_PROGRESS, false );
-
-		fetch( apiUrl + '/tenants/' + encodeURIComponent( tenantId ) + '/kanalwechsel-zu-dtpm', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				'X-Tenant-Secret': apiSecret,
-			},
-			body: JSON.stringify( {} ),
-		} )
-			.then( function ( response ) {
-				if ( ! response.ok ) {
-					return response
-						.json()
-						.catch( function () {
-							return {};
-						} )
-						.then( function ( body ) {
-							throw new Error( body.detail || 'HTTP ' + response.status );
-						} );
-				}
-				return response.json();
-			} )
-			.then( function ( body ) {
-				link.removeAttribute( 'aria-disabled' );
-				showKanalwechselResult(
-					STR_KANALWECHSEL_SUCCEEDED_TEMPLATE.replace( '{code}', body.gutschein_code ).replace(
-						'{link}',
-						body.gutschein_link
-					),
-					false
-				);
-			} )
-			.catch( function ( error ) {
-				link.removeAttribute( 'aria-disabled' );
-				showKanalwechselResult( STR_KANALWECHSEL_FAILED_PREFIX + ( error.message || '' ), true );
-			} );
-	}
-
-	/**
-	 * Teil 2, Punkt 2: Transparenz-Hinweis, falls ein Kanalwechsel
-	 * stattgefunden hat (state.kanalwechsel_hinweis_aktiv, GET /tenants/me) -
-	 * quittierbar ueber PATCH /tenants/settings (gleiches Muster wie die
-	 * uebrigen Teilupdate-Felder in js/settings.js, HIER dupliziert statt
-	 * importiert - kein gemeinsames JS-Hilfsmodul zwischen admin/js/*.js-
-	 * Dateien in diesem Plugin, etabliertes Muster).
-	 */
-	function renderKanalwechselHinweis( state ) {
-		var el = document.getElementById( 'ki-berater-status-kanalwechsel-hinweis' );
-		var textEl = document.getElementById( 'ki-berater-status-kanalwechsel-hinweis-text' );
-		var dismissButton = document.getElementById( 'ki-berater-status-kanalwechsel-hinweis-dismiss' );
-		if ( ! el || ! textEl || ! dismissButton ) {
-			return;
-		}
-		if ( ! state.kanalwechsel_hinweis_aktiv ) {
-			el.style.display = 'none';
-			return;
-		}
-		textEl.textContent = STR_KANALWECHSEL_HINWEIS_TEXT;
-		el.style.display = 'grid';
-		dismissButton.onclick = function () {
-			dismissButton.disabled = true;
-			fetch( apiUrl + '/tenants/settings', {
-				method: 'PATCH',
-				headers: {
-					'Content-Type': 'application/json',
-					'X-Tenant-Secret': apiSecret,
-				},
-				body: JSON.stringify( { tenant_id: tenantId, kanalwechsel_hinweis_aktiv: false } ),
-			} )
-				.then( function ( response ) {
-					if ( response.ok ) {
-						el.style.display = 'none';
-					}
-				} )
-				.finally( function () {
-					dismissButton.disabled = false;
-				} );
-		};
-	}
-
-	/**
 	 * Vorab-Klaerung im Auftrag (Antwort geprueft, nicht angenommen): es
 	 * gibt HEUTE KEINE serverseitige Durchsetzung der Katalog-Obergrenze bei
 	 * bezahlten Tarifen bei der ersten Umsetzung dieses Tabs (core/tenant/
@@ -476,7 +348,6 @@
 		var tarifstufeEl = document.getElementById( 'ki-berater-status-tarifstufe-value' );
 		var upgradeLink = document.getElementById( 'ki-berater-status-upgrade-link' );
 		var cancelLink = document.getElementById( 'ki-berater-status-cancel-link' );
-		var kanalwechselLink = document.getElementById( 'ki-berater-status-kanalwechsel-link' );
 		if ( tarifstufeEl ) {
 			tarifstufeEl.textContent = state.tarifstufe || 'free';
 		}
@@ -506,18 +377,6 @@
 			}
 		}
 
-		// Teil 2, Punkt 3: NUR fuer aktive Marketplace-Mandanten sichtbar - der
-		// EINE bewusst vorgesehene Wechselweg (siehe admin/tenant_registration.py
-		// kanalwechsel_zu_dtpm()-Docstring). dt-pm.eu-Mandanten sind bereits auf
-		// dt-pm.eu, 'keiner' hat noch keinen Vertrag zum Wechseln.
-		if ( kanalwechselLink ) {
-			if ( 'woocommerce_marketplace' === state.einkaufskanal && 'aktiv' === state.abo_status ) {
-				kanalwechselLink.style.display = 'inline-block';
-				kanalwechselLink.onclick = handleKanalwechselClick;
-			} else {
-				kanalwechselLink.style.display = 'none';
-			}
-		}
 		renderKatalogAuslastung( state );
 	}
 
@@ -560,7 +419,6 @@
 			.then( function ( state ) {
 				hideErrorMessage();
 				renderTarifKarte( state );
-				renderKanalwechselHinweis( state );
 				// Guthaben wirkt ausschliesslich als Verlaengerung der
 				// Gratis-Stufe (core/tracking/guthaben.py Docstring) - gleiche
 				// Sichtbarkeitsregel wie settings-page.php.
