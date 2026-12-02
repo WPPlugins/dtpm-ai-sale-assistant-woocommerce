@@ -1,6 +1,6 @@
 <?php
 /**
- * Taeglicher Lagerstatus-Sync (siehe Auftrag): fuer alle Subkategorien mit
+ * Taeglicher Lagerstatus-Sync: fuer alle Subkategorien mit
  * bestaetigter Kausalkette wird der aktuelle WooCommerce-Lagerstatus ihrer
  * zugeordneten Produkte ermittelt und per POST /content/availability an die
  * Kern-API gemeldet (admin/content.py, upsert ueber
@@ -8,7 +8,7 @@
  * match_product_embeddings() (db/schema.sql): schliesst nicht verfuegbare
  * Produkte direkt in der Datenbank aus der Vektorsuche aus.
  *
- * ZWEITER SCHRITT (Folgeauftrag, TEIL B - "verwaiste" statt nur
+ * ZWEITER SCHRITT ("verwaiste" statt nur
  * ausverkaufte Produkte): meldet zusaetzlich die aktuelle, VOLLSTAENDIGE
  * SKU-Liste je Subkategorie per POST /content/prune-orphaned
  * (admin/content.py) - dort werden product_embeddings-/
@@ -17,7 +17,7 @@
  * (nicht nur "ausverkauft", das bleibt Aufgabe des ersten Schritts oben -
  * siehe ki_berater_prune_orphaned_products_for_subcategory()).
  *
- * Kapselungsregel (ARCHITECTURE.md Abschnitt 2): wc_get_product()/
+ * Kapselungsregel: wc_get_product()/
  * is_in_stock() bleiben bewusst hier in der Integration Layer - die
  * Kern-API bekommt nur sku/available, kein WooCommerce-Wissen. Registrierung
  * (wp_schedule_event()) und Deregistrierung des Cron-Jobs passiert in
@@ -30,13 +30,11 @@
  * ki_berater_fetch_sample_products() selbst keinen Lagerstatus liefert
  * (wird fuer die Kategorien-Analyse/Kausalketten-Kandidaten/Produktabdeckung
  * gebraucht, dort ist der Lagerstatus irrelevant). KEINE Preis-Meldung
- * hier oder anderswo per Cron (siehe Auftrag) - Preise werden weiterhin
+ * hier oder anderswo per Cron - Preise werden weiterhin
  * ausschliesslich LIVE im finalize-Schritt der Kern-API aus WooCommerce
  * abgefragt, kein zweiter, potenziell veraltender Preis-Datenbestand.
  *
- * DRITTER SCHRITT (Folgeauftrag, KVP Mechanismus 1 "Automatischer
- * Abdeckungs-Check", siehe ARCHITECTURE.md "KVP - Kontinuierlicher
- * Verbesserungsprozess"): eigener WOECHENTLICHER Cron-Job (eigener
+ * DRITTER SCHRITT (automatischer Abdeckungs-Check): eigener WOECHENTLICHER Cron-Job (eigener
  * wp_schedule_event() mit dem hier neu registrierten 'weekly'-Intervall,
  * NICHT im taeglichen Hook mitgezaehlt - andere Zeitsteuerung verdient
  * einen eigenen WP-Cron-Hook statt eines selbstgebauten
@@ -130,12 +128,12 @@ function ki_berater_unschedule_coverage_check() {
  * zurueck statt zu werfen).
  */
 function ki_berater_run_availability_sync() {
-	// Folgeauftrag "AK-63, konkreter Fix": OHNE JEDE Netzwerkanfrage
+	// OHNE JEDE Netzwerkanfrage
 	// abbrechen, falls lokal noch keine vollstaendig eingerichtete
 	// Verbindung besteht (siehe ki-berater.php
-	// ki_berater_hat_eingerichtete_verbindung()) - vorher wurde hier NUR
-	// tenant_id geprueft, ein fehlendes api_secret loeste die Anfrage
-	// trotzdem aus, sie scheiterte dann erst serverseitig mit 401.
+	// ki_berater_hat_eingerichtete_verbindung()) - nur tenant_id zu pruefen
+	// reicht nicht, ein fehlendes api_secret wuerde die Anfrage trotzdem
+	// ausloesen, sie scheiterte dann erst serverseitig mit 401.
 	if ( ! ki_berater_hat_eingerichtete_verbindung() || ! function_exists( 'wc_get_product' ) ) {
 		return;
 	}
@@ -166,7 +164,7 @@ function ki_berater_fetch_causal_chain_overview_for_sync( $tenant_id ) {
 	$response = wp_remote_get(
 		trailingslashit( KI_BERATER_API_URL ) . 'causal-chains/overview?tenant_id=' . rawurlencode( $tenant_id ),
 		array(
-			// Folgeauftrag "Zugriffsschutz" TEIL A: GET /causal-chains/overview
+			// GET /causal-chains/overview
 			// nimmt tenant_id entgegen, braucht deshalb X-Tenant-Secret (siehe
 			// ki_berater_auth_headers()).
 			'headers' => ki_berater_auth_headers(),
@@ -187,8 +185,7 @@ function ki_berater_fetch_causal_chain_overview_for_sync( $tenant_id ) {
  * gleiches Fehlerverhalten wie ki_berater_fetch_causal_chain_overview_for_sync()
  * oben (leeres Array statt Exception).
  *
- * Folgeauftrag "Zugriffsschutz fuer die verbleibenden Endpunkte": nimmt
- * jetzt tenant_id entgegen, braucht deshalb X-Tenant-Secret (siehe
+ * Nimmt tenant_id entgegen, braucht deshalb X-Tenant-Secret (siehe
  * ki_berater_auth_headers()).
  */
 function ki_berater_fetch_external_categories_for_sync( $subcategory_id, $tenant_id ) {
@@ -214,7 +211,7 @@ function ki_berater_fetch_external_categories_for_sync( $subcategory_id, $tenant
  * zugeordneten Produkte und meldet ihn per POST /content/availability,
  * meldet danach zusaetzlich die vollstaendige SKU-Liste per POST
  * /content/prune-orphaned (siehe ki_berater_prune_orphaned_products_for_subcategory()
- * unten - ZWEITER SCHRITT, Folgeauftrag TEIL B). Bricht bei jedem
+ * unten - ZWEITER SCHRITT). Bricht bei jedem
  * Zwischenschritt still ab (return), statt eine Exception zu werfen - ein
  * Cron-Callback ohne eigenen Aufrufer/Fehlerkanal, ein Abbruch hier wuerde
  * nur den WordPress-Cron-Lauf insgesamt stoeren, ohne dass es jemand sieht.
@@ -245,12 +242,11 @@ function ki_berater_sync_availability_for_subcategory( $subcategory_id, $tenant_
 	// is_in_stock()-Filter, denn "ausverkauft" heisst nicht "existiert nicht
 	// mehr".
 	//
-	// DT-43 (Entscheidung DT 24.10.2026): VORHER wurde hier nach
-	// vaterprodukt_id dedupliziert - trugen zwei TATSAECHLICH
-	// unterschiedliche Produkte (Katalogfehler, nicht dasselbe Produkt in
-	// zwei Kategorien) zufaellig dieselbe vaterprodukt_id, verschmolz das
-	// sie faelschlich zu einer Zeile, die andere SKU verschwand
-	// stillschweigend aus BEIDEN Payloads unten. sku ist der eigentliche
+	// Bewusst NICHT nach vaterprodukt_id dedupliziert - tragen zwei
+	// TATSAECHLICH unterschiedliche Produkte (Katalogfehler, nicht dasselbe
+	// Produkt in zwei Kategorien) zufaellig dieselbe vaterprodukt_id,
+	// wuerden sie sonst faelschlich zu einer Zeile verschmelzen, die andere
+	// SKU verschwaende stillschweigend aus BEIDEN Payloads unten. sku ist der eigentliche
 	// Identitaetsschluessel fuer beide Payloads (siehe wp_list_pluck()
 	// unten) - vaterprodukt_id bleibt nur die Grundlage fuer den
 	// is_in_stock()-Aufruf selbst.
@@ -261,7 +257,7 @@ function ki_berater_sync_availability_for_subcategory( $subcategory_id, $tenant_
 		}
 	}
 
-	// Cache je vaterprodukt_id (DT-43): mehrere SKUs koennen weiterhin
+	// Cache je vaterprodukt_id: mehrere SKUs koennen weiterhin
 	// dieselbe vaterprodukt_id tragen (z. B. echte Varianten eines
 	// Elternprodukts) - ohne diesen Cache wuerde wc_get_product() dafuer
 	// mehrfach denselben Datensatz laden.
@@ -287,7 +283,7 @@ function ki_berater_sync_availability_for_subcategory( $subcategory_id, $tenant_
 		wp_remote_post(
 			trailingslashit( KI_BERATER_API_URL ) . 'content/availability',
 			array(
-				// Folgeauftrag "Zugriffsschutz" TEIL A: POST /content/availability
+				// POST /content/availability
 				// nimmt tenant_id entgegen, braucht deshalb X-Tenant-Secret.
 				'headers' => array_merge(
 					array( 'Content-Type' => 'application/json' ),
@@ -305,7 +301,7 @@ function ki_berater_sync_availability_for_subcategory( $subcategory_id, $tenant_
 		);
 	}
 
-	// Zweiter Schritt (Folgeauftrag TEIL B) - bewusst NICHT durch das
+	// Zweiter Schritt - bewusst NICHT durch das
 	// "if (empty($availability))" oben blockiert: existing_skus baut
 	// direkt auf $products_by_sku auf (der rohen, vollstaendigen
 	// Fetch-Liste), nicht auf $availability (die zusaetzlich vom Erfolg
@@ -317,8 +313,7 @@ function ki_berater_sync_availability_for_subcategory( $subcategory_id, $tenant_
 }
 
 /**
- * Zweiter Schritt des taeglichen Cron-Laufs (Folgeauftrag, TEIL B -
- * "verwaiste" statt nur ausverkaufte Produkte, siehe Docblock oben):
+ * Zweiter Schritt des taeglichen Cron-Laufs ("verwaiste" statt nur ausverkaufte Produkte, siehe Docblock oben):
  * meldet existing_skus (die aktuelle, VOLLSTAENDIGE SKU-Liste dieser
  * Subkategorie aus WooCommerce, VOR dem is_in_stock()-Filter des
  * Aufrufers) per POST /content/prune-orphaned (admin/content.py) - dort
@@ -340,7 +335,7 @@ function ki_berater_prune_orphaned_products_for_subcategory( $subcategory_id, $t
 	wp_remote_post(
 		trailingslashit( KI_BERATER_API_URL ) . 'content/prune-orphaned',
 		array(
-			// Folgeauftrag "Zugriffsschutz" TEIL A: POST /content/prune-orphaned
+			// POST /content/prune-orphaned
 			// nimmt tenant_id entgegen, braucht deshalb X-Tenant-Secret.
 			'headers' => array_merge(
 				array( 'Content-Type' => 'application/json' ),
@@ -367,7 +362,7 @@ function ki_berater_prune_orphaned_products_for_subcategory( $subcategory_id, $t
  * uebrigen nicht verhindern).
  */
 function ki_berater_run_coverage_check() {
-	// Folgeauftrag "AK-63, konkreter Fix": siehe
+	// Siehe
 	// ki_berater_run_availability_sync() oben fuer die volle Begruendung.
 	if ( ! ki_berater_hat_eingerichtete_verbindung() || ! function_exists( 'wc_get_products' ) ) {
 		return;
@@ -396,9 +391,7 @@ function ki_berater_run_coverage_check() {
  * (Kapselungsregel). Bricht bei fehlenden externen Kategorien/Produkten
  * still ab, gleiches Prinzip wie ki_berater_sync_availability_for_subcategory().
  *
- * Folgeauftrag "Zugriffsschutz-Luecke GET /causal-chains/state auf alle
- * verbleibenden subcategory_id-Endpunkte uebertragen": POST
- * /causal-chains/coverage-check nimmt jetzt tenant_id entgegen, braucht
+ * POST /causal-chains/coverage-check nimmt tenant_id entgegen, braucht
  * deshalb X-Tenant-Secret (siehe ki_berater_auth_headers()) - gleiches
  * Muster wie POST /content/availability/prune-orphaned oben.
  */
@@ -417,7 +410,7 @@ function ki_berater_run_coverage_check_for_subcategory( $subcategory_id, $tenant
 
 	$products_per_category = ki_berater_fetch_sample_products( $categories, -1 );
 
-	// DT-43: ueber sku dedupliziert, nicht ueber vaterprodukt_id - siehe
+	// Ueber sku dedupliziert, nicht ueber vaterprodukt_id - siehe
 	// Begruendung in ki_berater_sync_availability_for_subcategory() oben.
 	$products_by_sku = array();
 	foreach ( $products_per_category as $products ) {
@@ -442,12 +435,11 @@ function ki_berater_run_coverage_check_for_subcategory( $subcategory_id, $tenant
 					'subcategory_id'  => $subcategory_id,
 					'tenant_id'       => $tenant_id,
 					'sample_products' => array_values( $products_by_sku ),
-					// Folgeauftrag "Sprachweitergabe an admin-seitige Claude-
-					// Aufrufe": get_bloginfo('language') statt get_locale() -
+					// get_bloginfo('language') statt get_locale() -
 					// dieser Cron-Callback laeuft ohne eingeloggten Benutzer,
 					// get_locale() wuerde hier ohnehin auf die Website-Sprache
-					// zurueckfallen, get_bloginfo('language') ist aber das an
-					// allen anderen Stellen dieses Folgeauftrags einheitlich
+					// zurueckfallen, get_bloginfo('language') ist aber das bei
+					// allen admin-seitigen Claude-Aufrufen einheitlich
 					// genutzte Feld (siehe admin/causal-chain-page.php).
 					'sprache'         => get_bloginfo( 'language' ),
 				)

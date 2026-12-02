@@ -1,8 +1,24 @@
 *** DT-PM AI Sale Assistant for WooCommerce Changelog ***
 
+2026-12-02 - version 1.6.0
+Requires Kern-API >= v1.9.0 for the batch functions (POST /causal-chains/draft-batch, GET/DELETE /causal-chains/entwuerfe); with an older Kern-API the causal chain page works unchanged without them. Shipment tracking links and anliegen_melden need Kern-API >= v1.7.6.
+* Added - Causal Chain page: batch draft for all open subcategories, generated in the background by the Kern-API; review list with status per subcategory, individual approval via "Save", discard draft, next finished draft.
+* Added - Product Coverage: "Process all" queue via WP-Cron (custom 5-minute interval, `admin/verarbeitung-warteschlange.php`); skips subcategories with unconfirmed variation attributes, detects a stalled run, can be stopped; the resume check skips the subcategory active in the queue. Cron event is cleared on deactivation.
+* Added - order data for the chat includes shipments (provider, https link) from WooCommerce Shipment Tracking; https links in chat answers are clickable.
+* Added - "report an issue" (anliegen_melden) for logged-in customers and their own orders: authorised by the Kern-API, email sent with wp_mail to the escalation address, claim released on failure.
+* Added - Status tab hint while no product has been processed, linking to Product Coverage (no gate).
+* Added - Causal Chain: HTTP 502 from the Kern-API (>= v1.7.7, incomplete AI draft) shows "The AI draft was incomplete. Please request the draft again."
+* Changed - Requires at least 6.4 (was 7.0), Requires PHP 7.4 (was 8.2); below WordPress 6.8 the Domain Path of the bundled translations is registered via set_custom_path(). Tested up to 7.2, WC tested up to 11.3.
+* Changed - Causal Chain draft: a fixed stage heading is shown only once per category.
+* Changed - fixed UTM parameters on the dt-pm.eu upgrade and top-up links in the Status tab (no store-related data; existing utm_* parameters are kept; cancel link without UTM).
+* Changed - widget core 1.2.0 (frontend/js/widget-sdk-bundle.js, source in frontend/js/widget-sdk-src/): fixed allow-list of Kern-API paths checked before every request, optional config.chatPath (not set by WordPress), clickable https links, anliegen_melden.
+* Changed - ticket and project references removed from code comments; code unchanged.
+* Fixed - readme.txt: restored the missing "= 1.4.5 =" changelog heading.
+* Translations - 54 new strings (one obsolete string removed) in the .pot and the bundled de_DE, de_DE_formal, de_AT and de_CH files.
+
 2026-11-15 - version 1.5.0
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.5) - the new widget core calls exactly the same Kern-API endpoints as the previous chat-widget.js, no new Kern-API dependency.
-* Changed - the storefront chat widget now runs on the platform-independent widget core 1.0.0 (DT-196): `frontend/js/widget-sdk-bundle.js` (minified, built by `widget-sdk/scripts/build.mjs`) replaces `frontend/js/chat-widget.js`, with the human-readable source shipped in `frontend/js/widget-sdk-src/`. `chat-widget.js` is no longer part of the package.
+* Changed - the storefront chat widget now runs on the platform-independent widget core 1.0.0: `frontend/js/widget-sdk-bundle.js` (minified, built by `widget-sdk/scripts/build.mjs`) replaces `frontend/js/chat-widget.js`, with the human-readable source shipped in `frontend/js/widget-sdk-src/`. `chat-widget.js` is no longer part of the package.
 * Changed - lazy loading: before the first click on the chat button, the widget makes no server request and writes nothing to browser storage. The configured widget title and bottom offset therefore take effect once the chat has been opened.
 * Changed - the cross-page memory of detected shop colors in browser storage has been removed; each page derives the colors itself.
 * Added - HTTP 429 from the Kern-API is shown as a clear "too many requests" message, with the wait time from `Retry-After` where available, and is not retried automatically. Two new strings, translated in the bundled German files.
@@ -21,11 +37,11 @@ Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.2) - this is a plugin-on
 
 2026-10-26 - version 1.4.2
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.1) - this is a plugin-only text/translation release, no Kern-API dependency change.
-* Changed - the assistant now has a default name, "Nori" (DT-124, decision in chat 26.10.2026): the chat bubble label, the chat panel title, and the placeholder text of the Settings tab's "Chat Widget" title field now default to "Ask Nori" (source text) instead of the previous "Start assistant" (chat bubble/panel) and the even older, previously-missed "Start consultation" (Settings placeholder). German translations: "Frag Nori" for de_DE/de_AT/de_CH, "Fragen Sie Nori" for de_DE_formal.
+* Changed - the assistant now has a default name, "Nori": the chat bubble label, the chat panel title, and the placeholder text of the Settings tab's "Chat Widget" title field now default to "Ask Nori" (source text) instead of the previous "Start assistant" (chat bubble/panel) and the even older, previously-missed "Start consultation" (Settings placeholder). German translations: "Frag Nori" for de_DE/de_AT/de_CH, "Fragen Sie Nori" for de_DE_formal.
 * No change for merchants who have already set their own chat widget title (Settings tab, "Chat Widget" card) - that value is unaffected and continues to be shown as before. Merchants whose installation still carries the much older, literally-stored database default "Beratung starten" (from before the "Widget Phase 1 Teil 1" change on 2026-10-06) are likewise unaffected by this release - this would need a separate, deliberate data correction, not just a text change, and has not been done.
 
 2026-10-25 - version 1.4.1
-Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.0) - documentation/translation-only release, prompted by DT-136 (Infrastruktur, 25.10.2026): the readme shipped with 1.4.0 on the dt-pm.eu channel still only described the product-advice features and did not disclose the external-service data flows the Service Agent features (order lookup, handover, policy sync, MCP Bridge) added - dt-pm.eu already has 1.4.0 live with the old readme text, so this correction ships as 1.4.1 rather than editing the already-published 1.4.0 package.
+Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.0) - documentation/translation-only release: the readme shipped with 1.4.0 on the dt-pm.eu channel still only described the product-advice features and did not disclose the external-service data flows the Service Agent features (order lookup, handover, policy sync, MCP Bridge) added - dt-pm.eu already has 1.4.0 live with the old readme text, so this correction ships as 1.4.1 rather than editing the already-published 1.4.0 package.
 * Changed - readme.txt "Main features" now lists the Service Agent features added in 1.4.0; "External services" gained four new disclosure points (order data sent for order questions, policy page text synced on save/daily, handover email sent directly by the store's own WordPress installation rather than through our service, and what an MCP Bridge key can read/change).
 * Changed - corrected the 1.4.0 changelog entries below for "Service Assistant Policies", "Shipment Tracking", and "MCP Bridge": they said "section in Settings" at the time of writing, but by release (commit `4aa1e8e`) all three had moved into their own "Service Agent" tab.
 * Added - the three German translations ("Service Agent" and its two Help-tab paragraphs) that were still missing from the bundled German/Austrian/Swiss translation files in 1.4.0 (only the `.pot` template had them).

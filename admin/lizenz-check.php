@@ -1,8 +1,7 @@
 <?php
 /**
- * Taegliche Lizenzschluessel-Hintergrundpruefung (Folgeauftrag "Zweiter
- * Kauf verbinden-Pfad fuer dt-pm.eu-Lizenzschluessel", TEIL D): meldet den
- * eigenen tenant_id per POST /tenants/lizenz-pruefen
+ * Taegliche Lizenzschluessel-Hintergrundpruefung (Kauf-verbinden-Pfad fuer
+ * dt-pm.eu-Lizenzschluessel): meldet den eigenen tenant_id per POST /tenants/lizenz-pruefen
  * (admin/tenant_registration.py pruefe_lizenz()) - die eigentliche
  * Ablauf-/Ratenbegrenzungs-Logik passiert DORT, rein anhand von bereits in
  * Supabase gespeicherten Daten (dtpm_lizenzschluessel,
@@ -13,14 +12,13 @@
  *
  * Gleiches Grundgeruest wie admin/testmonat-check.php - TAEGLICH (natives
  * WordPress-Intervall), obwohl der Lizenzdienst selbst nur "hoechstens
- * einmal taeglich je Installation" verlangt (siehe
- * ANTWORT-ai-sale-assistant-lizenzpruefung.md Abschnitt 3): die eigentliche
+ * einmal taeglich je Installation" verlangt: die eigentliche
  * Ratenbegrenzung erzwingt pruefe_lizenz() SERVERSEITIG
  * (tenants.lizenz_naechste_pruefung_ab) - ein taeglicher Cron-Aufruf, der
  * serverseitig als "noch nicht faellig" abgelehnt wird, verursacht KEINEN
  * zusaetzlichen Lizenzdienst-Netzwerkaufruf (siehe dort).
  *
- * Kapselungsregel (ARCHITECTURE.md Abschnitt 2): Registrierung
+ * Kapselungsregel: Registrierung
  * (wp_schedule_event()) und Deregistrierung des Cron-Jobs passiert in
  * ki-berater.php bei Plugin-Aktivierung/-Deaktivierung, ruft aber die
  * Funktionen dieser Datei auf - gleiches Prinzip wie bei
@@ -60,9 +58,9 @@ function ki_berater_unschedule_lizenz_check() {
  * zu stellen, falls lokal noch keine vollstaendig eingerichtete Verbindung
  * besteht (siehe ki-berater.php ki_berater_hat_eingerichtete_verbindung()) -
  * gleiches Prinzip wie in JEDEM anderen Cron-Callback dieses Plugins
- * (Folgeauftrag "AK-63, konkreter Fix": vorher wurde hier NUR tenant_id
- * geprueft, ein fehlendes api_secret loeste die Anfrage trotzdem aus, sie
- * scheiterte dann erst serverseitig mit 401).
+ * (nur tenant_id zu pruefen reicht nicht: ein fehlendes api_secret wuerde
+ * die Anfrage trotzdem ausloesen, sie scheiterte dann erst serverseitig
+ * mit 401).
  */
 function ki_berater_run_lizenz_check() {
 	if ( ! ki_berater_hat_eingerichtete_verbindung() ) {

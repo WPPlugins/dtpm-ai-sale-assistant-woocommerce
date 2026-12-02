@@ -1,29 +1,20 @@
 <?php
 /**
- * Folgeauftrag "Status-Tab (Tarif + Guthaben) und Upgrade-/Nachkauf-
- * Verlinkung" (26.09.2026): eigener, dedizierter Tab fuer den aktuellen
- * Tarif-/Guthaben-Stand PLUS ausgehende Verlinkung zum Upgraden/Nachkaufen -
- * beides gab es bisher NICHT im Plugin (die Einstellungsseite zeigt
- * Tarifstufe/Guthaben zwar bereits an, aber ohne Katalogauslastung und ohne
- * einen Upgrade-Weg fuer bezahlte Tarife, siehe Auftrag). Datenquelle:
- * GET /tenants/me (admin/tenant_registration.py, jetzt zusaetzlich mit
+ * Status-Tab: aktueller Tarif-/Guthaben-Stand, Katalogauslastung und
+ * ausgehende Verlinkung zum Upgraden/Nachkaufen. Datenquelle:
+ * GET /tenants/me (admin/tenant_registration.py, u. a.
  * verarbeitete_vaterprodukte/vaterprodukt_obergrenze/einkaufskanal/
  * tarif_upgrade_url) + POST /tenants/guthaben-stand (admin/guthaben.py,
- * jetzt kanal-bewusste aufladen_url) - reine Anzeige, KEIN eingebetteter
+ * kanal-bewusste aufladen_url) - reine Anzeige, KEIN eingebetteter
  * Checkout (Kapselungsregel: keine Zahlungslogik im Plugin), nur
  * Verlinkung nach draussen, passend zur bestehenden "Kauf verbinden"-
  * Architektur (settings-page.php).
  *
- * Kanal-Routing (dt-pm.eu vs. WooCommerce Marketplace): bis zum Auftrag
- * "Billing-API-Umstellung fuer Marketplace-konformen Kaufweg" (01.10.2026)
- * passierte das AUSSCHLIESSLICH serverseitig (tarif_upgrade_url/aufladen_url
- * waren bereits die fertig aufgeloeste Ziel-URL, dieses PHP/JS wusste nichts
- * von den beiden Kaufkanaelen selbst). Seit diesem Auftrag kaufen
- * Marketplace-Mandanten (tenants.woocommerce_vertrags_id) ausschliesslich
+ * Kanal-Routing (dt-pm.eu vs. WooCommerce Marketplace): Marketplace-Mandanten (tenants.woocommerce_vertrags_id) ausschliesslich
  * ueber die WooCommerce-Billing-API statt ueber dt-pm.eu - js/status.js
  * liest dafuer state.einkaufskanal (GET /tenants/me) und loest bei diesen
- * beiden Links je nach Kanal entweder weiterhin einen einfachen <a href>
- * (dt-pm.eu, unveraendert) oder einen eigenen, erst beim Klick aufgerufenen
+ * beiden Links je nach Kanal entweder einen einfachen <a href>
+ * (dt-pm.eu) oder einen eigenen, erst beim Klick aufgerufenen
  * Endpunkt aus (siehe js/status.js setzeLinkZiel()/handleMarketplaceLinkClick(),
  * admin/tenant_registration.py tarif_upgrade_link()/guthaben_aufladen_link()).
  *
@@ -70,22 +61,19 @@ function ki_berater_render_status_page() {
 				'loadFailedPrefix'         => __( 'Plan status could not be loaded: ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'productsProcessedOfLimit' => __( '{count} of {limit} products processed', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'productsProcessedNoLimit' => __( '{count} products processed', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Echte Durchsetzung der bezahlten Tarifgrenzen +
-				// Downgrade-Moeglichkeit": {limit} wird durch js/status.js
+				// {limit} wird durch js/status.js
 				// ersetzt - nur fuer bezahlte Tarife gezeigt (siehe dort,
 				// renderKatalogAuslastung()), Free hat keinen harten Stopp.
 				'limitReachedWarning'      => __( 'You have reached your plan\'s limit of {limit} products - new products will not be processed for AI-powered advice until you upgrade. Products already processed remain fully usable.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'guthabenTemplate'         => __( '{uebrig} of {gekauft} purchased conversations remaining', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'upgradeButton'            => __( 'Upgrade plan', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'topUpButton'              => __( 'Top up conversation credit', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Auftrag "Billing-API-Umstellung fuer Marketplace-konformen
-				// Kaufweg" (01.10.2026): nur fuer Marketplace-Mandanten
-				// sichtbar (siehe js/status.js handleMarketplaceLinkClick()) -
-				// dt-pm.eu-Mandanten sehen weiterhin den unveraenderten,
+				// Nur fuer Marketplace-Mandanten sichtbar (siehe js/status.js
+				// handleMarketplaceLinkClick()) - dt-pm.eu-Mandanten sehen den
 				// einfachen Link ohne eigene Ladezustaende.
 				'billingLinkLoading'       => __( 'Redirecting you to WooCommerce.com...', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'billingLinkFailedPrefix'  => __( 'This could not be started right now: ', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026) Teil 1.
+				// Abo kuendigen.
 				'cancelButton'             => __( 'Cancel subscription', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'cancelConfirmPrompt'      => __( 'Cancel your subscription? It stays active until the end of the already paid period, then your store falls back to the free tier.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'cancelInProgress'         => __( 'Cancelling...', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -127,28 +115,39 @@ function ki_berater_render_status_page() {
 				</div>
 				<!-- Nur sichtbar bei tarifstufe!='free' UND verarbeitete_vaterprodukte
 				>= Obergrenze (siehe js/status.js renderKatalogAuslastung()).
-				Folgeauftrag "Echte Durchsetzung der bezahlten Tarifgrenzen +
-				Downgrade-Moeglichkeit" (26.09.2026): admin/content.py
-				process_all_products() lehnt neue Produkte oberhalb dieser
-				Grenze jetzt TATSAECHLICH ab (echter harter Stopp, kein
-				automatisches Nachholen wie beim Free-Tarif) - dieser Hinweis
-				ist deshalb keine Vermutung mehr, sondern beschreibt einen
-				real greifenden Zustand. -->
+				admin/content.py process_all_products() lehnt neue Produkte
+				oberhalb dieser Grenze ab (harter Stopp, kein automatisches
+				Nachholen wie beim Free-Tarif). -->
 				<div
 					id="ki-berater-status-near-limit-warning"
 					class="group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground"
 					style="display:none;"
 				></div>
+				<!-- Nur sichtbar, solange noch kein Produkt verarbeitet ist
+				(js/status.js renderKatalogAuslastung()). Hinweis, kein Gate:
+				das Widget bleibt aktivierbar. Der Knopf liegt schon beim
+				Laden im DOM, damit tabs.js ihn wie jeden Tab-Ausloeser bindet. -->
+				<div
+					id="ki-berater-status-no-products-warning"
+					class="group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground"
+					style="display:none;padding:10px;border:1px solid #dba617;background:#fcf9e8;color:#614a00;"
+				>
+					<p style="margin:0;">
+						<?php esc_html_e( 'No products have been processed yet, so the assistant cannot recommend any products in your store.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+						<button type="button" class="ki-berater-tab-trigger text-primary underline-offset-4 hover:underline font-medium" data-tab-target="ki-berater-tab-panel-content">
+							<?php esc_html_e( 'Process products now', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+						</button>
+					</p>
+				</div>
 				<div class="flex items-center gap-2">
 					<a
 						id="ki-berater-status-upgrade-link"
-						href="https://dt-pm.eu/"
+						href="https://dt-pm.eu/?utm_source=plugin&amp;utm_medium=backoffice&amp;utm_campaign=status-upgrade"
 						target="_blank"
 						rel="noopener noreferrer"
 						class="button button-primary"
 					><?php esc_html_e( 'Upgrade plan', 'dtpm-ai-sale-assistant-woocommerce' ); ?></a>
-					<!-- Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026) Teil 1:
-					nur sichtbar, solange abo_status='aktiv' ist (js/status.js
+					<!-- Nur sichtbar, solange abo_status='aktiv' ist (js/status.js
 					renderTarifKarte()) - ohne laufendes bezahltes Abo gibt es nichts
 					zu kuendigen. -->
 					<a
@@ -190,12 +189,11 @@ function ki_berater_render_status_page() {
 					<span id="ki-berater-status-guthaben-value" class="font-mono text-xs"></span>
 				</div>
 				<div class="flex items-center gap-2">
-					<!-- Nachtrag "USD-Preisliste fuer Billing-API-Umstellung"
-					(01.10.2026): NUR fuer einkaufskanal='woocommerce_marketplace'
+					<!-- NUR fuer einkaufskanal='woocommerce_marketplace'
 					sichtbar (js/status.js setzeLinkZiel()) - die vier Paketgroessen
 					entsprechen admin/tenant_registration.py
 					_GUTHABEN_MARKETPLACE_PAKETE. dt-pm.eu-Mandanten sehen dieses
-					Auswahlfeld nie, waehlen ihre Paketgroesse weiterhin auf der
+					Auswahlfeld nie, waehlen ihre Paketgroesse auf der
 					dt-pm.eu-Seite selbst. -->
 					<select
 						id="ki-berater-status-guthaben-paket-auswahl"
@@ -208,7 +206,7 @@ function ki_berater_render_status_page() {
 					</select>
 					<a
 						id="ki-berater-status-topup-link"
-						href="https://dt-pm.eu/"
+						href="https://dt-pm.eu/?utm_source=plugin&amp;utm_medium=backoffice&amp;utm_campaign=guthaben-aufladen"
 						target="_blank"
 						rel="noopener noreferrer"
 						class="button button-secondary"

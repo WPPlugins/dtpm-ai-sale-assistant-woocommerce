@@ -2,19 +2,21 @@
 /**
  * Plugin Name: DT-PM AI Sale Assistant for WooCommerce
  * Description: AI-powered WooCommerce assistant using a merchant-reviewed decision model per category - not keyword search or generic AI chat.
- * Version: 1.5.0
+ * Version: 1.6.0
  * Author: DT PM GmbH
  * Author URI: https://dt-pm.eu
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: dtpm-ai-sale-assistant-woocommerce
  * Domain Path: /languages
+ * Requires at least: 6.4
+ * Requires PHP: 7.4
  * WC requires at least: 8.0
- * WC tested up to: 11.2
+ * WC tested up to: 11.3
  * Requires Plugins: woocommerce
  */
 
-// Kapselungsregel (ARCHITECTURE.md Abschnitt 2): Dieses Plugin gehoert zur
+// Kapselungsregel: Dieses Plugin gehoert zur
 // Integration Layer, nicht zur Kern-Anwendung. Es kennt nur WooCommerce/
 // wp-admin und ruft die shopsystem-agnostische Kern-API (admin/ FastAPI-
 // Modul) ausschliesslich per HTTP auf - kein direkter Python-Import,
@@ -28,10 +30,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Pflichtangabe): dieses Plugin liest/schreibt an keiner Stelle Bestelldaten
 // direkt ueber $wpdb/wp_posts/wp_postmeta, sondern ausschliesslich Produkte
 // (wc_get_product() u. Ae.) sowie den regulaeren wc-ajax=add_to_cart-Pfad -
-// beides unabhaengig davon, ob HPOS aktiv ist. Mit aktiviertem HPOS in der
-// lokalen Testumgebung funktionsgeprueft (Dashboard-/Diagnose-Seite, keine
-// Fehler), siehe RUECKMELDUNG-pruefung-woocommerce-marketplace-voraussetzungen.md
-// Punkt 2. class_exists()-Absicherung fuer WooCommerce-Versionen vor
+// beides unabhaengig davon, ob HPOS aktiv ist. Mit aktiviertem HPOS
+// funktionsgeprueft. class_exists()-Absicherung fuer WooCommerce-Versionen vor
 // Einfuehrung der Features-API (siehe "WC requires at least" oben).
 add_action(
 	'before_woocommerce_init',
@@ -42,11 +42,10 @@ add_action(
 	}
 );
 
-// Basis-URL der Kern-API. Produktiv-Standard (Folgeauftrag "Produktiv-API
-// als neuer Standardwert"): https://api.dt-pm.eu - JEDER Haendler (Willenbrock
-// und alle kuenftigen) bekommt die richtige Adresse automatisch mit dem
+// Basis-URL der Kern-API. Produktiv-Standard: https://api.dt-pm.eu - JEDER
+// Haendler bekommt die richtige Adresse automatisch mit dem
 // Plugin-Update, OHNE eigenes Backoffice-Feld und OHNE eigene
-// wp-config.php-Anpassung. NUR fuer unsere eigene lokale Entwicklung VOR
+// wp-config.php-Anpassung. NUR fuer die lokale Entwicklung VOR
 // diesem Plugin in wp-config.php ueberschreiben (z. B.
 // define('KI_BERATER_API_URL', 'http://localhost:8000');) - diese
 // Ueberschreibbarkeit bleibt technisch bestehen, ist aber ausschliesslich
@@ -57,14 +56,36 @@ if ( ! defined( 'KI_BERATER_API_URL' ) ) {
 
 define( 'KI_BERATER_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KI_BERATER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-// War lange bei '0.1.0' eingefroren, waehrend der Plugin-Header oben schon
-// weiterlief - dient als wp_enqueue_script()/wp_enqueue_style()-Cache-
-// Busting-Version, ein veralteter Wert liess den Browser also
-// stillschweigend alte JS-Bundles weiterservieren. Ab jetzt synchron mit dem
-// Header oben halten, bei jeder Aenderung an admin/js/*.js ODER admin/css/*.css
-// BEIDE hochzaehlen (war zuletzt auseinandergelaufen - 0.1.13 im Header,
-// 0.1.12 hier - hiermit wieder angeglichen).
-define( 'KI_BERATER_VERSION', '1.5.0' );
+// Dient als wp_enqueue_script()/wp_enqueue_style()-Cache-Busting-Version -
+// ein veralteter Wert liesse den Browser stillschweigend alte JS-Bundles
+// weiterservieren. Synchron mit dem Header oben halten, bei jeder Aenderung
+// an admin/js/*.js ODER admin/css/*.css BEIDE hochzaehlen.
+define( 'KI_BERATER_VERSION', '1.6.0' );
+
+// Bewusst KEIN load_plugin_textdomain()-Aufruf: seit WordPress 4.6 fuer im
+// Verzeichnis gelistete Plugins ueberfluessig - WordPress laedt die
+// passende .mo-Datei automatisch selbst (Uebersetzungen kommen von
+// translate.wordpress.org, sobald dort gepflegt). Die gebuendelten
+// languages/dtpm-ai-sale-assistant-woocommerce.pot/-de_DE.po/-de_DE.mo-
+// Dateien bleiben trotzdem Teil des Plugins.
+//
+// DT-289 (Requires at least 6.4): erst ab WordPress 6.8 registriert
+// wp-settings.php den "Domain Path" eines Plugins selbst fuer das
+// automatische Laden (set_custom_path()) - unter 6.4 bis 6.7 blieben die
+// gebuendelten Uebersetzungen sonst ungenutzt und das Plugin englisch,
+// solange kein Sprachpaket von translate.wordpress.org installiert ist
+// (auf 6.4.3 geprueft). Hier deshalb genau dieselbe Registrierung wie ab
+// 6.8 im Kern, nur fuer aeltere Fassungen; set_custom_path() gibt es seit
+// WordPress 6.1.
+//
+// Steht bewusst VOR allen require_once unten: unter WordPress < 6.8 merkt
+// sich WP_Textdomain_Registry beim ersten Uebersetzungsaufruf "keine
+// Uebersetzung" fuer die ganze Anfrage - ein __() auf Dateiebene in einer
+// der eingebundenen Dateien vor dieser Registrierung liesse das Plugin
+// sonst stillschweigend englisch.
+if ( version_compare( $GLOBALS['wp_version'], '6.8', '<' ) && isset( $GLOBALS['wp_textdomain_registry'] ) && method_exists( $GLOBALS['wp_textdomain_registry'], 'set_custom_path' ) ) {
+	$GLOBALS['wp_textdomain_registry']->set_custom_path( 'dtpm-ai-sale-assistant-woocommerce', KI_BERATER_PLUGIN_DIR . 'languages' );
+}
 
 require_once KI_BERATER_PLUGIN_DIR . 'admin/diagnosis-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/category-analysis-page.php';
@@ -73,9 +94,7 @@ require_once KI_BERATER_PLUGIN_DIR . 'admin/content-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/settings-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/service-agent-page.php';
 require_once KI_BERATER_PLUGIN_DIR . 'admin/status-page.php';
-// Sechster Tab "Hilfe" (Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter +
-// einfache Guided Tour" TEIL A) - rein statischer Inhalt, siehe Docblock
-// dort.
+// Tab "Hilfe" - rein statischer Inhalt, siehe Docblock dort.
 require_once KI_BERATER_PLUGIN_DIR . 'admin/help-page.php';
 // Fasst die vier obigen Seiten als Tab-Panels auf einer gemeinsamen Seite
 // zusammen (siehe Docblock dort) - ruft deren ki_berater_render_*_page()-
@@ -85,47 +104,38 @@ require_once KI_BERATER_PLUGIN_DIR . 'admin/dashboard-page.php';
 // ki_berater_fetch_sample_products() aus category-analysis-page.php oben,
 // deshalb erst danach eingebunden.
 require_once KI_BERATER_PLUGIN_DIR . 'admin/availability-sync.php';
-// Taegliche Testmonat-Hintergrundpruefung (Folgeauftrag "Gratis-Stufe mit
-// Mengengrenze, Testmonat und Vaterprodukt-Staffelung", TEIL B) - kein UI,
+// Taegliche Testmonat-Hintergrundpruefung - kein UI,
 // eigener Cron-Hook analog zu admin/availability-sync.php.
 require_once KI_BERATER_PLUGIN_DIR . 'admin/testmonat-check.php';
-// Taegliche Lizenzschluessel-Hintergrundpruefung (Folgeauftrag "Zweiter Kauf
-// verbinden-Pfad fuer dt-pm.eu-Lizenzschluessel" TEIL D) - kein UI, eigener
+// Taegliche Lizenzschluessel-Hintergrundpruefung (dt-pm.eu-Lizenzschluessel)
+// - kein UI, eigener
 // Cron-Hook analog zu admin/testmonat-check.php.
 require_once KI_BERATER_PLUGIN_DIR . 'admin/lizenz-check.php';
-// DT-101 (Richtlinientexte fuer den Service-Agent) - kein eigenes UI, aber
+// Richtlinientexte fuer den Service-Agent - kein eigenes UI, aber
 // braucht ki_berater_hat_eingerichtete_verbindung()/ki_berater_auth_headers()
 // (beide weiter unten in dieser Datei definiert - Funktionsaufloesung
 // passiert erst zur Laufzeit, die Require-Reihenfolge ist hier deshalb
 // unkritisch) - eigener Cron-Hook analog zu admin/lizenz-check.php,
 // zusaetzlich ein save_post-Hook (siehe dortiger Docblock).
 require_once KI_BERATER_PLUGIN_DIR . 'admin/richtlinien-sync.php';
-// Stuendlicher Fortsetzungs-Check fuer die Produktabdeckung-Verarbeitung
-// (Folgeauftrag "Zuverlaessigkeit der Produktabdeckung-Verarbeitung" TEIL B) -
+// Stuendlicher Fortsetzungs-Check fuer die Produktabdeckung-Verarbeitung -
 // kein UI, eigener Cron-Hook analog zu admin/availability-sync.php. Braucht
 // ki_berater_fetch_sample_products() aus admin/category-analysis-page.php
 // oben, deshalb erst danach eingebunden (siehe Docblock dort).
 require_once KI_BERATER_PLUGIN_DIR . 'admin/content-processing-resume.php';
-// Einmalige Secret-Rotation fuer DT-45 (Folgeauftrag "WooCommerce-Plugin:
-// Mandanten-Secret nicht mehr im Quelltext, Token serverseitig beziehen") -
+// Warteschlange fuer die kategorieuebergreifende Produktverarbeitung
+// (30.11.2026) - nutzt die Hilfsfunktionen des Fortsetzungs-Checks oben.
+require_once KI_BERATER_PLUGIN_DIR . 'admin/verarbeitung-warteschlange.php';
+// Einmalige Secret-Rotation nach der Umstellung auf serverseitig bezogene
+// Storefront-Token (Mandanten-Secret nicht mehr im Seitenquelltext) -
 // kein UI, eigener admin_init-Hook (siehe Docblock dort fuer die
 // Begruendung, warum kein Cron).
 require_once KI_BERATER_PLUGIN_DIR . 'admin/storefront-token-rotation.php';
-// Chat-Widget (ARCHITECTURE.md Abschnitt 4.8, Punkt 2): Shop-FRONTEND, kein
+// Chat-Widget: Shop-FRONTEND, kein
 // wp-admin - komplett getrennt von den obigen admin/*.php-Dateien (siehe
 // Docblock dort), eigener wp_enqueue_scripts()/wp_footer()-Hook statt
 // admin_enqueue_scripts()/add_menu_page().
 require_once KI_BERATER_PLUGIN_DIR . 'frontend/chat-widget.php';
-
-// Folgeauftrag "Plugin-Check-Einreichungswarnungen beheben": der fruehere
-// ki_berater_load_textdomain()-Aufruf (load_plugin_textdomain() auf
-// 'plugins_loaded') ist seit WordPress 4.6 fuer im Verzeichnis gelistete
-// Plugins ueberfluessig - WordPress laedt die passende .mo-Datei aus
-// languages/ dann automatisch selbst, sobald das Plugin auf
-// wordpress.org gelistet ist (Uebersetzungen kommen automatisch von
-// translate.wordpress.org, sobald dort gepflegt). Betrifft NUR diesen
-// manuellen Ladeaufruf - die languages/dtpm-ai-sale-assistant-woocommerce.pot/-de_DE.po/
-// -de_DE.mo-Dateien selbst bleiben unveraendert bestehen.
 
 register_activation_hook( __FILE__, 'ki_berater_activate' );
 register_deactivation_hook( __FILE__, 'ki_berater_deactivate' );
@@ -136,8 +146,8 @@ add_action( 'admin_enqueue_scripts', 'ki_berater_enqueue_styles' );
 // taeglichen Lagerstatus-Sync - Registrierung/Deregistrierung des Zeitplans
 // selbst passiert in ki_berater_activate()/ki_berater_deactivate() unten.
 add_action( KI_BERATER_AVAILABILITY_CRON_HOOK, 'ki_berater_run_availability_sync' );
-// Cron-Callback fuer den woechentlichen Abdeckungs-Check (KVP Mechanismus 1,
-// siehe admin/availability-sync.php) - gleiches Registrierungs-/
+// Cron-Callback fuer den woechentlichen Abdeckungs-Check (siehe
+// admin/availability-sync.php) - gleiches Registrierungs-/
 // Deregistrierungs-Prinzip wie oben.
 add_action( KI_BERATER_COVERAGE_CHECK_CRON_HOOK, 'ki_berater_run_coverage_check' );
 // Cron-Callback fuer die taegliche Testmonat-Hintergrundpruefung (siehe
@@ -161,25 +171,21 @@ add_action( 'save_post', 'ki_berater_richtlinien_on_save_post' );
 add_action( KI_BERATER_CONTENT_PROCESSING_RESUME_CRON_HOOK, 'ki_berater_run_content_processing_resume' );
 
 /**
- * WordPress.org-Review 28.09.2026 (Guideline 7, "automatically contact
- * external servers without explicit and authorized consent"): Bis 1.0.1
- * rief diese Funktion beim reinen Aktivieren des Plugins - OHNE jede
- * Haendlerhandlung ausser dem Aktivieren-Klick selbst - bereits
- * POST /tenants/register auf und uebertrug Shop-URL und -Name. Das ist
- * jetzt entfernt: register_activation_hook() feuert bei JEDER Aktivierung,
- * unabhaengig davon, ob der Haendler das Plugin ueberhaupt nutzen will -
- * kein Ersatz fuer eine ausdrueckliche Einwilligung.
+ * WordPress.org-Richtlinie 7 (keine Verbindung zu externen Servern ohne
+ * ausdrueckliche Einwilligung): diese Funktion ruft beim Aktivieren
+ * bewusst KEINEN Kern-API-Endpunkt auf und uebertraegt nichts -
+ * register_activation_hook() feuert bei JEDER Aktivierung, unabhaengig
+ * davon, ob der Haendler das Plugin ueberhaupt nutzen will - kein Ersatz
+ * fuer eine ausdrueckliche Einwilligung.
  *
- * Die eigentliche Tenant-Selbstregistrierung (ARCHITECTURE.md Abschnitt
- * 4.7 - der Haendler gibt weiterhin NIEMALS eine Tenant-ID manuell ein)
- * passiert jetzt erst durch einen expliziten Klick auf "Connect this
- * store" im Hinweis, den ki_berater_maybe_show_connection_notice() zeigt,
- * solange keine Tenant-ID lokal gespeichert ist - siehe
- * ki_berater_ajax_connect_store() unten fuer die eigentliche Anfrage
- * (identischer Aufruf/dieselbe Fehlerbehandlung wie zuvor hier, nur durch
- * eine ausdrueckliche Handlung ausgeloest statt automatisch).
+ * Die eigentliche Tenant-Selbstregistrierung (der Haendler gibt NIEMALS
+ * eine Tenant-ID manuell ein) passiert erst durch einen expliziten Klick
+ * auf "Connect this store" im Hinweis, den
+ * ki_berater_maybe_show_connection_notice() zeigt, solange keine Tenant-ID
+ * lokal gespeichert ist - siehe ki_berater_ajax_connect_store() unten fuer
+ * die eigentliche Anfrage.
  *
- * Registriert weiterhin den taeglichen Lagerstatus-Sync-Cron, den
+ * Registriert den taeglichen Lagerstatus-Sync-Cron, den
  * woechentlichen Abdeckungs-Check-Cron (beide siehe
  * admin/availability-sync.php), den taeglichen Testmonat-Check-Cron (siehe
  * admin/testmonat-check.php), den taeglichen Lizenzschluessel-Check-Cron
@@ -187,10 +193,9 @@ add_action( KI_BERATER_CONTENT_PROCESSING_RESUME_CRON_HOOK, 'ki_berater_run_cont
  * Fortsetzungs-Check (siehe admin/content-processing-resume.php) - rein
  * lokale wp_schedule_event()-Aufrufe ohne jeden Netzwerkzugriff. Jeder
  * dieser Cron-Callbacks bricht selbst OHNE jede Netzwerkanfrage ab, solange
- * ki_berater_hat_eingerichtete_verbindung() false liefert (Folgeauftrag
- * "AK-63, konkreter Fix", siehe dortige Definition) - vor dem expliziten
- * "Connect this store"-Klick ist das immer der Fall, es geht also
- * weiterhin KEINE automatische Anfrage vom Cron aus.
+ * ki_berater_hat_eingerichtete_verbindung() false liefert (siehe dortige
+ * Definition) - vor dem expliziten "Connect this store"-Klick ist das
+ * immer der Fall, es geht also KEINE automatische Anfrage vom Cron aus.
  */
 function ki_berater_activate() {
 	ki_berater_schedule_availability_sync();
@@ -204,8 +209,7 @@ function ki_berater_activate() {
 add_action( 'wp_ajax_ki_berater_connect_store', 'ki_berater_ajax_connect_store' );
 
 /**
- * DT-72 (Entscheidung DT/Infrastruktur 11.10.2026, siehe
- * VORSCHLAG-DT-72-avv-zustimmung-backoffice-2026-10-11.md): liefert die
+ * Liefert die
  * aktuelle AVV-Fassungsnummer (Auftragsverarbeitungsvertrag) + beide
  * Sprachfassungs-URLs von GET /avv/aktuelle-fassung
  * (admin/avv.py, BEWUSST OHNE X-Tenant-Secret - oeffentlicher,
@@ -237,13 +241,12 @@ function ki_berater_fetch_avv_fassung() {
  * Fuehrt die Tenant-Selbstregistrierung aus, ausgeloest durch den
  * "Connect this store"-Button in ki_berater_maybe_show_connection_notice()
  * (admin/js/connect.js) - siehe Docblock von ki_berater_activate() oben fuer
- * den Anlass. Inhaltlich identisch zur fruehen, jetzt entfernten
- * Aktivierungslogik: POST /tenants/register mit Shop-URL/-Name/-System,
+ * die Begruendung: POST /tenants/register mit Shop-URL/-Name/-System,
  * gespeicherte Tenant-ID (und, nur bei einer tatsaechlich NEUEN
  * Registrierung, das API-Secret - siehe admin/tenant_registration.py
  * RegisterResponse, "NUR EINMAL angezeigt, analog zu einem API-Schluessel").
  *
- * DT-72: nimmt zusaetzlich avv_fassung aus dem AJAX-Request entgegen (vom
+ * Nimmt zusaetzlich avv_fassung aus dem AJAX-Request entgegen (vom
  * Haken in ki_berater_maybe_show_connection_notice()/connect.js gesetzt)
  * und reicht sie unveraendert an POST /tenants/register weiter - dieser
  * Handler selbst validiert/vergleicht die Fassungsnummer NICHT (das
@@ -294,7 +297,7 @@ function ki_berater_ajax_connect_store() {
 }
 
 /**
- * Folgeauftrag "Zugriffsschutz" TEIL A: X-Tenant-Secret-Header fuer JEDEN
+ * X-Tenant-Secret-Header fuer JEDEN
  * Aufruf eines tenant_id-tragenden Kern-API-Endpunkts (siehe
  * admin/diagnosis_wizard.py verify_tenant_secret()) - EIN zentraler Helfer
  * statt den Header an jeder einzelnen wp_remote_post()/wp_remote_get()-
@@ -314,18 +317,17 @@ function ki_berater_auth_headers() {
 }
 
 /**
- * Folgeauftrag "AK-63, konkreter Fix": true, wenn LOKAL (wp_options) sowohl
+ * True, wenn LOKAL (wp_options) sowohl
  * eine tenant_id ALS AUCH ein api_secret hinterlegt sind - erst DANN ist
  * eine Verbindung tatsaechlich eingerichtet. JEDER Cron-Callback (siehe
  * admin/lizenz-check.php, admin/testmonat-check.php,
  * admin/availability-sync.php, admin/content-processing-resume.php) MUSS
  * dies VOR jedem wp_remote_post()/wp_remote_get() pruefen - "keine
- * Verbindung ohne ausdrueckliche Handlung": ein fehlendes api_secret loeste
- * bisher trotzdem eine ECHTE Netzwerkanfrage aus, die serverseitig ohnehin
- * nur mit 401 beantwortet worden waere (ki_berater_auth_headers() liefert
- * dann ein leeres Array, siehe admin/diagnosis_wizard.py
- * verify_tenant_secret()) - die Anfrage haette also GAR NICHT ERST gestellt
- * werden duerfen, statt sie serverseitig ins Leere laufen zu lassen. Bewusst
+ * Verbindung ohne ausdrueckliche Handlung": ohne api_secret wuerde eine
+ * Anfrage serverseitig ohnehin nur mit 401 beantwortet
+ * (ki_berater_auth_headers() liefert dann ein leeres Array, siehe
+ * admin/diagnosis_wizard.py verify_tenant_secret()) - sie darf also GAR
+ * NICHT ERST gestellt werden, statt serverseitig ins Leere zu laufen. Bewusst
  * EIN zentraler Helfer statt einer fuenffachen Kopie derselben
  * Zwei-Options-Pruefung - gleiche Ausnahme vom sonst ueblichen "kein
  * gemeinsames Hilfsmodul zwischen admin/*.php-Dateien"-Prinzip wie bei
@@ -337,8 +339,7 @@ function ki_berater_hat_eingerichtete_verbindung() {
 }
 
 /**
- * Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": gemeinsamer
- * Ausgabe-Helfer fuer das CSS-only-Tooltip-Muster (siehe admin/css/ki-
+ * Gemeinsamer Ausgabe-Helfer fuer das CSS-only-Tooltip-Muster (siehe admin/css/ki-
  * berater-design.css, .kb-tooltip/-icon/-content dort fuer die volle
  * Begruendung/Markup-Struktur) - EIN Helfer statt fuenffacher Kopie
  * derselben Markup-Zeile ueber die betroffenen admin/*-page.php-Dateien
@@ -350,9 +351,8 @@ function ki_berater_hat_eingerichtete_verbindung() {
  * wird ohnehin von JEDER admin/*-page.php vor deren eigenem Code geladen
  * (siehe require_once-Kette weiter unten).
  *
- * $text MUSS bereits am Aufrufort durch __()/_e() gelaufen sein
- * (Folgeauftraege "Sprachweitergabe an admin-seitige Claude-Aufrufe"/
- * "Umstellung auf Englisch als Quelltext-Sprache") - dieser Helfer selbst
+ * $text MUSS bereits am Aufrufort durch __()/_e() gelaufen sein -
+ * dieser Helfer selbst
  * uebersetzt nichts, escaped nur. Ein echtes <button> (nicht <span>) als
  * Icon-Traeger: per Tastatur fokussierbar, macht den Tooltip per
  * :focus-within sichtbar (siehe CSS) - aria-label traegt denselben Text
@@ -383,6 +383,7 @@ function ki_berater_deactivate() {
 	ki_berater_unschedule_testmonat_check();
 	ki_berater_unschedule_lizenz_check();
 	ki_berater_unschedule_content_processing_resume();
+	ki_berater_unschedule_verarbeitung_warteschlange();
 	ki_berater_unschedule_richtlinien_sync();
 }
 
@@ -422,9 +423,8 @@ function ki_berater_enqueue_styles() {
 /**
  * Zeigt auf allen DT-PM-AI-Sale-Assistant-Seiten einen Hinweis mit
  * "Connect this store"-Button, solange keine Tenant-ID gespeichert ist -
- * das ist seit der Entfernung der automatischen Registrierung aus
- * ki_berater_activate() (siehe dortiger Docblock) der NORMALE Zustand
- * direkt nach dem Aktivieren, kein Fehler mehr. Alle anderen
+ * das ist der NORMALE Zustand direkt nach dem Aktivieren (siehe Docblock
+ * von ki_berater_activate()), kein Fehler. Alle anderen
  * DT-PM-AI-Sale-Assistant-Seiten bleiben bis zum Klick unveraendert leer
  * (siehe admin/settings-page.php ki_berater_render_settings_page() u. a.
  * fuer denselben "kein Tenant-ID -> nichts rendern"-Guard) - dieser
@@ -444,7 +444,7 @@ function ki_berater_maybe_show_connection_notice() {
 		true
 	);
 
-	// DT-72: ohne die aktuelle Fassungsnummer gibt es keine informierte
+	// Ohne die aktuelle Fassungsnummer gibt es keine informierte
 	// Zustimmung - siehe ki_berater_fetch_avv_fassung()-Docblock. $avv ist
 	// null bei jedem Fehler, der Haken/Button erscheinen dann gar nicht
 	// erst (siehe Markup unten).
@@ -503,13 +503,12 @@ function ki_berater_maybe_show_connection_notice() {
 
 /**
  * Registriert den Hauptmenuepunkt "DT-PM AI Sale Assistant" in wp-admin. Einstellungen,
- * Kategorien-Analyse, Kausalketten und Produktabdeckung sind seit dem
- * Tab-Umbau (siehe admin/dashboard-page.php) keine eigenen Unterseiten mehr,
- * sondern Tab-Panels auf EINER gemeinsamen Seite - deshalb nur noch dieser
- * eine Eintrag statt vorher fuenf. Der Slug bleibt bewusst
- * 'ki-berater-categories' (nicht z. B. 'ki-berater-dashboard'), damit
- * ki_berater_is_own_screen() (strpos auf 'ki-berater') unveraendert
- * funktioniert und keine bestehende Logik an anderer Stelle angepasst
+ * Kategorien-Analyse, Kausalketten und Produktabdeckung sind keine eigenen
+ * Unterseiten, sondern Tab-Panels auf EINER gemeinsamen Seite (siehe
+ * admin/dashboard-page.php) - deshalb nur dieser eine Eintrag. Der Slug
+ * bleibt bewusst 'ki-berater-categories' (nicht z. B.
+ * 'ki-berater-dashboard'), damit ki_berater_is_own_screen() (strpos auf
+ * 'ki-berater') funktioniert und keine Logik an anderer Stelle angepasst
  * werden muss.
  */
 function ki_berater_register_menu() {
@@ -532,8 +531,8 @@ function ki_berater_register_menu() {
 		'ki_berater_render_diagnosis_page'
 	);
 
-	// Diagnose-Wizard (ARCHITECTURE.md Abschnitt 4.1, "Korrektur: interne
-	// Nutzung, kein Haendler-Self-Service"): bleibt regulaer als Submenue
+	// Diagnose-Wizard (interne Nutzung, kein Haendler-Self-Service): bleibt
+	// regulaer als Submenue
 	// registriert (Standard-WP-Technik) - das haelt die URL
 	// admin.php?page=ki-berater-diagnosis funktionsfaehig, inklusive der
 	// current_user_can()-Pruefung in ki_berater_render_diagnosis_page().

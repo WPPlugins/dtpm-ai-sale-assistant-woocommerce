@@ -1,13 +1,13 @@
 === DT-PM AI Sale Assistant for WooCommerce ===
 Contributors: dtpm
 Tags: woocommerce, ai, chatbot, product recommendations, artificial intelligence
-Requires at least: 7.0
-Tested up to: 7.1
-Requires PHP: 8.2
+Requires at least: 6.4
+Tested up to: 7.2
+Requires PHP: 7.4
 WC requires at least: 8.0
-WC tested up to: 11.2
+WC tested up to: 11.3
 Requires Plugins: woocommerce
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -54,13 +54,15 @@ This plugin relies on our own hosted backend service ("DT-PM AI Sale Assistant s
 
 5. **Every time one of your shoppers uses the chat widget:** their typed messages (and, where relevant, the product page they are viewing and your store's configured language) are sent to our service in order to generate a reply. Our service forwards that message to a third-party AI provider - by default Anthropic (Claude); if your store uses its own AI provider key (BYOK, available on every tier), your configured provider (Anthropic, Mistral AI, or OpenAI) and chosen model are used instead, under your own account with that provider. Separately, finding matching products for that reply uses Mistral AI's embedding service on our account, regardless of your BYOK setting. This only happens while a shopper is actively using the chat widget on your site - no shopper data is sent at any other time. To identify your store for these requests without exposing a long-lived credential to every visitor's browser, your WordPress server itself exchanges your store's permanent credential for a short-lived access token (valid 15 minutes) right before the widget needs one - this is only ever your store's own already-known account identifier, no new data.
 
-6. **When a logged-in customer asks about an order in the chat (their own order history, or one specific order by number):** that order's status, order date, line items, shipping method, and tracking numbers are sent to our service and on to the AI provider in use (see point 5) to generate the reply, the same way a chat message is. This only ever covers orders that already belong to the logged-in customer's own account - never a guest, and never another customer's order.
+6. **When a logged-in customer asks about an order in the chat (their own order history, or one specific order by number):** that order's status, order date, line items, shipping method, tracking numbers, and - where the official WooCommerce Shipment Tracking extension provides them - the shipping provider and tracking link are sent to our service and on to the AI provider in use (see point 5) to generate the reply, the same way a chat message is. This only ever covers orders that already belong to the logged-in customer's own account - never a guest, and never another customer's order.
 
 7. **Once you assign a page to a slot in the "Service Assistant Policies" section (Shipping, Returns, Withdrawal, Payment, FAQ):** that page's text is sent to our service when you save, and again once a day for as long as the slot stays assigned, so the assistant can answer from your own wording instead of guessing. Unassigning a slot (back to "— Not configured —") removes its stored text from our service.
 
 8. **When a customer agrees to a handover to your support team ("Yes, send") in the chat:** the conversation summary and the customer's contact details (email, and phone if given) are not sent to our service - your own WordPress installation emails them directly to your configured support contact (via WordPress's standard mail function), with the customer's address set as the reply-to, so a reply goes straight back to them. Immediately beforehand, the plugin confirms with our service that a genuine handover was actually offered for that conversation - only your store's account identifier and an internal conversation reference are sent for that check, never the summary or the customer's details.
 
-9. **If you generate a key in the "MCP Bridge" section of the Service Agent tab:** an MCP-capable AI client holding that key (entered there as a Bearer token) can read this store's current backoffice settings (e.g. AI provider/model choice, escalation target, widget title, knowledge-pool participation) from our service, and change most of them the same way the Settings page itself would - never your AI provider API keys, which stay in the browser-based Settings form only and are not exposed through this bridge. This only works while a key exists; revoking it stops it immediately.
+9. **When a logged-in customer asks to report a request about one of their own orders (cancellation, change of delivery address, return, or other) and confirms it ("Yes, send") in the chat:** as with a handover (point 8), the request and the customer's account email are not sent to our service - your own WordPress installation emails them directly to your configured support contact, together with the order number. The plugin first checks that the order belongs to the logged-in customer and confirms with our service that the request was genuinely offered in that conversation (only your store's account identifier and an internal conversation reference are sent for that check). The plugin never changes the order itself - your shop decides on the request.
+
+10. **If you generate a key in the "MCP Bridge" section of the Service Agent tab:** an MCP-capable AI client holding that key (entered there as a Bearer token) can read this store's current backoffice settings (e.g. AI provider/model choice, escalation target, widget title, knowledge-pool participation) from our service, and change most of them the same way the Settings page itself would - never your AI provider API keys, which stay in the browser-based Settings form only and are not exposed through this bridge. This only works while a key exists; revoking it stops it immediately.
 
 By using this plugin you agree to our [Terms of Service](https://dt-pm.eu/en/agb/).
 
@@ -94,6 +96,14 @@ Deactivating the plugin stops the scheduled check-ins described in "External ser
 
 Use the support contact configured in the plugin's settings page (email or a link of your choice) - this is the same contact your customers see when the assistant escalates a conversation to a human.
 
+= How can the assistant explain order statuses and expected delivery times? =
+
+The assistant only states what your shop has told it. Add a short section to the page you assign to the "FAQ" or "Shipping" slot in "Service Assistant Policies", for example:
+
+"Order status - Pending payment: we are waiting for your payment. Processing: payment received, we are packing your order. Completed: your order has been shipped; you will find the tracking number in your account. On hold: we will contact you. Delivery time: orders placed on working days before 2 pm are usually shipped the same day; delivery within Germany usually takes 1-3 working days."
+
+Adjust the wording and times to your shop. Without such a text the assistant names the status but does not promise a delivery date.
+
 = Where is the source code of the minified chat widget script? =
 
 The storefront chat widget loads `frontend/js/widget-sdk-bundle.js`, a minified build. Its human-readable source ships with the plugin in `frontend/js/widget-sdk-src/`, together with a `README.txt` describing the build command.
@@ -111,6 +121,22 @@ The storefront chat widget loads `frontend/js/widget-sdk-bundle.js`, a minified 
 
 == Changelog ==
 
+= 1.6.0 =
+Requires Kern-API >= v1.9.0 for the batch features below; with an older Kern-API the causal chain page works as before, without the batch functions. Order tracking links and the "report an issue" handover need Kern-API >= v1.7.6.
+* Added: Causal Chain page - create drafts for all open subcategories in one go. The drafts are generated in the background and shown in a review list; you still review and save each one individually, and can discard a draft or jump to the next finished one.
+* Added: Product Coverage - "Process all" queues every subcategory with a confirmed causal chain and processes them one after another in the background (WP-Cron, every 5 minutes). Subcategories with unconfirmed variation attributes are skipped, a stalled run is detected, and the queue can be stopped at any time.
+* Added: order questions in the chat can include the shipment tracking link (provider and https link) if WooCommerce Shipment Tracking is used. Links in chat answers are clickable (https only).
+* Added: logged-in customers can report an issue with their own order from the chat; the store's WordPress installation sends the handover email to your escalation address, as with the existing handover.
+* Added: the Status tab shows a hint with a link to Product Coverage as long as no product has been processed yet.
+* Added: a clear message if an AI draft of a causal chain was incomplete ("Please request the draft again") instead of a bare HTTP 502.
+* Changed: the plugin now runs on WordPress 6.4 or later and PHP 7.4 or later (previously 7.0 and 8.2); below WordPress 6.8 the bundled translations are registered by the plugin itself. Tested up to WordPress 7.2 and WooCommerce 11.3.
+* Changed: in the causal chain draft, a fixed stage heading appears only once per category.
+* Changed: upgrade and top-up links in the Status tab carry fixed, non-personal campaign parameters (utm_source=plugin, utm_medium=backoffice); no store data is added.
+* Changed: widget core 1.2.0 - every Kern-API call is checked against a fixed list of allowed paths before it is sent.
+* Changed: code comments cleaned up (no internal ticket references).
+* Fixed: the changelog heading for 1.4.5 was missing in this readme since 1.5.0.
+* New strings show in English on WordPress.org installations until the translations are available on translate.wordpress.org; the bundled German files already contain them.
+
 = 1.5.0 =
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.5) - the new widget core calls exactly the same Kern-API endpoints as before, no new Kern-API dependency.
 * Changed: the storefront chat widget now runs on a new, platform-independent widget core (`frontend/js/widget-sdk-bundle.js`, readable source in `frontend/js/widget-sdk-src/`) instead of the previous single script. It looks and behaves the same, with these deliberate differences:
@@ -118,6 +144,7 @@ Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.5) - the new widget core
 * Changed: the widget no longer remembers your shop's detected colors across pages in the browser's storage; each page detects them on its own.
 * Added: if our service briefly limits the number of requests, the chat now says so and, where known, how many seconds to wait, instead of a generic error.
 
+= 1.4.5 =
 Requires Kern-API >= commit 1dfcb9a (unchanged from 1.4.4) - no new Kern-API dependency, though this release also removes a Kern-API endpoint (see below).
 * Removed: the "Switch to dt-pm.eu" button and voucher flow in the Status tab, only ever shown to stores activated through a WooCommerce Marketplace contract - this channel is not yet live, so no store was actually affected.
 * Changed: the plugin's own description, author, and author URI (shown in your Plugins list and on WordPress.org) now use plain, customer-facing wording instead of internal architecture notes.

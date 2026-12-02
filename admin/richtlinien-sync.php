@@ -1,8 +1,6 @@
 <?php
 /**
- * DT-101 (Richtlinientexte fuer den Service-Agent, Entwurf 19.10.2026
- * 18:07 UTC Punkt 2, Freigabe 19:46 UTC, Umsetzung im Chat freigegeben
- * 21.10.2026): synchronisiert bis zu fuenf vom Haendler zugeordnete
+ * Richtlinientexte fuer den Service-Agent: synchronisiert bis zu fuenf vom Haendler zugeordnete
  * WordPress-Seiten (Versand/Retoure/Widerruf/Zahlung/FAQ,
  * ki_berater_richtlinien_seiten, siehe admin/settings-page.php Card
  * "Service Assistant Policies") mit PATCH /tenants/{tenant_id}/richtlinien
@@ -28,9 +26,8 @@
  * naechste Ausloeser (Hook oder Cron) versucht es dadurch automatisch
  * erneut, kein eigener Retry-Mechanismus noetig.
  *
- * TEXTEXTRAKTION (Hinweis aus der Projektsicht, Entscheidung DT 19.10.2026
- * Punkt 2: "Bitte in der Umsetzung festhalten, welchen Text das Plugin
- * tatsaechlich liest"): ki_berater_richtlinien_seitentext() liest
+ * TEXTEXTRAKTION (welchen Text das Plugin tatsaechlich liest):
+ * ki_berater_richtlinien_seitentext() liest
  * get_post()->post_content durch den 'the_content'-Filter (denselben
  * Filter, den auch die normale Frontend-Darstellung der Seite durchlaeuft)
  * und entfernt danach alle HTML-Tags (wp_strip_all_tags()). Bei Seiten,
@@ -39,10 +36,9 @@
  * UNVOLLSTAENDIG sein, wenn der jeweilige Builder seinen Inhalt NICHT ueber
  * den Standard-'the_content'-Filter in Text umwandelt (z. B. clientseitig
  * per JS gerendert oder in einem eigenen Post-Meta-Feld statt in
- * post_content gespeichert) - NICHT geprueft, bewusst nicht Teil dieses
- * Auftrags (Entscheidung DT 19.10.2026).
+ * post_content gespeichert) - bewusst NICHT geprueft.
  *
- * Kapselungsregel (ARCHITECTURE.md Abschnitt 2): Registrierung/
+ * Kapselungsregel: Registrierung/
  * Deregistrierung des Cron-Jobs passiert in ki-berater.php bei
  * Plugin-Aktivierung/-Deaktivierung, ruft aber die Funktionen dieser Datei
  * auf - gleiches Prinzip wie admin/lizenz-check.php.
@@ -184,9 +180,8 @@ function ki_berater_run_richtlinien_sync() {
 }
 
 /**
- * DT-101 (Entscheidung DT 21.10.2026 auf den ersten Schreibpfad-Kommentar:
- * "wird im Backoffice eine Seitenzuordnung entfernt, darf keine veraltete
- * Zeile in haendler_richtlinien zurueckbleiben") - ruft DELETE
+ * Wird im Backoffice eine Seitenzuordnung entfernt, darf keine veraltete
+ * Zeile in haendler_richtlinien zurueckbleiben - ruft deshalb DELETE
  * /tenants/{tenant_id}/richtlinien/{seiten_typ} (admin/tenant_registration.py
  * richtlinie_entfernen()) auf UND entfernt bei Erfolg zusaetzlich die
  * lokal gespeicherte Pruefsumme dieser Rolle - sonst wuerde eine SPAETERE
@@ -232,8 +227,7 @@ function ki_berater_richtlinien_entferne_rolle( $seiten_typ ) {
 /**
  * save_post-Hook (siehe ki-berater.php, add_action()) - feuert bei JEDEM
  * gespeicherten Beitrag/jeder gespeicherten Seite, deshalb die ueblichen
- * Autosave-/Revisions-Wachen VOR jeder Arbeit (dieses Plugin hatte vor
- * diesem Auftrag noch KEINEN eigenen save_post-Hook). Ruft die VOLLE
+ * Autosave-/Revisions-Wachen VOR jeder Arbeit. Ruft die VOLLE
  * Synchronisierung auf (nicht nur fuer $post_id selbst) - fuenf
  * get_post()-Aufrufe sind trivial billig, eine auf GENAU EINE Rolle
  * beschraenkte Variante waere zusaetzliche Komplexitaet ohne echten

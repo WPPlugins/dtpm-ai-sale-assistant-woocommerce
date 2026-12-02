@@ -68,9 +68,8 @@ msgstr ""
 
 #: admin/diagnosis-page.php:126
 msgid ""
-"Checklist from ARCHITECTURE.md section 5 (problem classes 1-11). Classes 1-8"
-" determine square/rectangle (section 3.2), classes 9-11 are a second, "
-"independent axis (cross-cutting)."
+"Checklist of problem classes 1-11. Classes 1-8 determine square/rectangle, "
+"classes 9-11 are a second, independent axis (cross-cutting)."
 msgstr ""
 
 #: admin/diagnosis-page.php:131
@@ -2326,4 +2325,236 @@ msgstr ""
 
 #: frontend/chat-widget.php:411
 msgid "Too many requests right now - please wait a moment and try again."
+msgstr ""
+
+#: admin/status-page.php:152
+msgid ""
+"No products have been processed yet, so the assistant cannot recommend any "
+"products in your store."
+msgstr ""
+
+#: admin/status-page.php:154
+msgid "Process products now"
+msgstr ""
+
+#. translators: %s: order number
+#: frontend/chat-widget.php
+msgid "This request about order %s would be forwarded to the shop, which decides on it - you can still edit it:"
+msgstr ""
+
+#: frontend/chat-widget.php
+msgid "Cancellation"
+msgstr ""
+
+#: frontend/chat-widget.php
+msgid "Change of delivery address"
+msgstr ""
+
+#: frontend/chat-widget.php
+msgid "Return"
+msgstr ""
+
+#: frontend/chat-widget.php
+msgid "Other request"
+msgstr ""
+
+#. translators: 1: request type (e.g. Cancellation), 2: order number, 3: shop name
+#: frontend/chat-widget.php
+msgid "%1$s request for order %2$s (%3$s)"
+msgstr ""
+
+#. translators: %s: request type (e.g. Cancellation)
+#: frontend/chat-widget.php
+msgid "Request type: %s"
+msgstr ""
+
+#. translators: %s: order number
+#: frontend/chat-widget.php
+msgid "Order: %s"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "The AI draft was incomplete. Please request the draft again."
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Create drafts for all open subcategories"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid ""
+"The drafts are created one after another in the background. You then review "
+"and approve each causal chain individually."
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Drafts awaiting your approval"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid ""
+"This draft was created in the batch from automatically selected example "
+"products. Check it, adjust the wording if necessary and approve it with "
+"\"Save\" - or create it again with your own product selection via "
+"\"Redraft\"."
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Discard draft"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Next draft"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Collecting example products: "
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid ""
+"The drafts are being created in the background. You can leave this page - "
+"the review list updates itself."
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid ""
+"Drafts are already being created for this shop. Please wait until they are "
+"finished."
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "The batch draft could not be started (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "All open subcategories already have a draft."
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Skipped because no example products were found: "
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid ". Please create these drafts individually."
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Ready for review: "
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Still being drafted: "
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Failed: "
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Review"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "waiting"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "being drafted"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "draft ready"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "failed - please create this draft individually"
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "The draft could not be discarded (HTTP "
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "Draft discarded."
+msgstr ""
+
+#: admin/causal-chain-page.php
+msgid "The drafts could not be loaded (HTTP "
+msgstr ""
+
+#: admin/content-page.php
+msgid "Process all subcategories"
+msgstr ""
+
+#: admin/content-page.php
+msgid ""
+"Processes every subcategory with an approved causal chain one after another "
+"in the background. You can leave this page. Subcategories whose variation "
+"attributes still need confirming are skipped - confirm them below and start "
+"again."
+msgstr ""
+
+#: admin/content-page.php
+msgid "Process all"
+msgstr ""
+
+#: admin/content-page.php
+msgid "Stop queue"
+msgstr ""
+
+#: admin/content-page.php
+msgid "Running: "
+msgstr ""
+
+#: admin/content-page.php
+msgid "Done: "
+msgstr ""
+
+#: admin/content-page.php
+msgid "No processing queue is running."
+msgstr ""
+
+#: admin/content-page.php
+msgid "Starting - the first subcategory follows within a few minutes."
+msgstr ""
+
+#: admin/content-page.php
+msgid "Queue finished."
+msgstr ""
+
+#: admin/content-page.php
+msgid "variation attributes not yet confirmed"
+msgstr ""
+
+#: admin/content-page.php
+msgid "no WooCommerce category assigned"
+msgstr ""
+
+#: admin/content-page.php
+msgid "processing did not progress"
+msgstr ""
+
+#: admin/content-page.php
+msgid "could not be loaded"
+msgstr ""
+
+#: admin/content-page.php
+msgid "Skipped: "
+msgstr ""
+
+#: admin/content-page.php
+msgid "The processing queue could not be updated."
+msgstr ""
+
+#: admin/verarbeitung-warteschlange.php
+msgid "Every 5 minutes (AI Sale Assistant processing queue)"
+msgstr ""
+
+#: admin/verarbeitung-warteschlange.php
+msgid "The processing queue is already running."
+msgstr ""
+
+#: admin/verarbeitung-warteschlange.php
+msgid "There are no subcategories with an approved causal chain yet."
 msgstr ""

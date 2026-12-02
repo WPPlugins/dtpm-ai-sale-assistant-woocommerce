@@ -1,21 +1,18 @@
 /**
- * DT-196 Punkt 7 (A4): WordPress-/WooCommerce-Adapter fuer den
+ * A4: WordPress-/WooCommerce-Adapter fuer den
  * plattformneutralen Kern (../../src/core.js) - implementiert die
  * Adapter-Schnittstelle, indem es GENAU die admin-ajax.php-Aktionen und das
  * wc-ajax=add_to_cart der bereits produktiven
- * dtpm-ai-sale-assistant-woocommerce/frontend/chat-widget.php/chat-widget.js
- * aufruft (D3-D7, siehe BERICHT-DT-196.md Abschnitt 5 fuer die vollstaendige
- * Fundstellen-/Antwortform-Dokumentation). ABSICHTLICH NICHT in das
- * produktiv ausgelieferte Plugin verdrahtet - dieses Modul existiert
- * parallel, siehe Punkt 7.
+ * dtpm-ai-sale-assistant-woocommerce/frontend/chat-widget.php (vormals
+ * chat-widget.js) aufruft (D3-D7).
  *
  * KEIN Platzbezug-Verbot hier (anders als src/core.js, A1) - das IST der
  * Ort, an dem WordPress-/WooCommerce-Eigennamen hingehoeren, deshalb
  * absichtlich AUSSERHALB von src/ (test/a1-no-platform-refs.test.mjs scannt
  * nur src/*.js).
  *
- * config (vom kuenftigen chat-widget.php-Verdrahtungspunkt 1:1 aus
- * kiBeraterChatWidgetConfig uebernehmbar, siehe dortige Feldnamen):
+ * config (von chat-widget.php ki_berater_enqueue_chat_widget() 1:1 aus
+ * kiBeraterChatWidgetConfig uebergeben, siehe dortige Feldnamen):
  * { ajaxUrl, storefrontTokenAction, apiUrl, tenantId,
  *   fetchProductsBySkusAction, fetchProductsBySkusNonce,
  *   fetchOrderAction, fetchOrderNonce,
@@ -25,10 +22,8 @@
  *   currencyThousandSeparator, currencyDecimals }
  */
 
-// STOREFRONT_TOKEN_VORLAUF_MS (D3, chat-widget.js ehemals Zeile ~690): siehe
-// VORSCHLAG-DT-45-plugin-storefront-token-2026-10-10.md - Vorschlag ohne
-// belegte Notwendigkeit, wie die 15-Minuten-Gueltigkeit selbst, 1:1
-// uebernommen, keine eigene neue Entscheidung dieses Adapters.
+// STOREFRONT_TOKEN_VORLAUF_MS (D3, chat-widget.js ehemals Zeile ~690):
+// 1:1 uebernommen, wie die 15-Minuten-Gueltigkeit selbst.
 const STOREFRONT_TOKEN_VORLAUF_MS = 30000;
 
 export function createWordPressAdapter( config ) {
@@ -66,6 +61,9 @@ export function createWordPressAdapter( config ) {
 					if ( ! result.success ) {
 						throw new Error( 'Storefront token fetch failed.' );
 					}
+					// Antwort von chat-widget.php ki_berater_ajax_fetch_storefront_token():
+					// { token, gueltigBis } - PHP bildet storefront_token/gueltig_sekunden
+					// der Kern-API darauf ab (gueltigBis = ISO-8601-Zeitpunkt in UTC).
 					storefrontToken = result.data.token;
 					storefrontTokenExpiresAtMs = new Date( result.data.gueltigBis ).getTime();
 					return storefrontToken;
@@ -151,7 +149,7 @@ export function createWordPressAdapter( config ) {
 
 	/**
 	 * D5 (chat-widget.php ki_berater_ajax_fetch_order(), NUR eingeloggt, kein
-	 * Gast-Pfad - Entscheidung DT 23.10.2026) + chat-widget.js fetchOrder() -
+	 * Gast-Pfad) + chat-widget.js fetchOrder() -
 	 * 1:1 uebernommen. LOEST NIE AB (siehe core.js continueAgentLoopForOrder(),
 	 * erwartet {bestellung} ODER {fehlermeldung}, nie eine Promise-Ablehnung).
 	 */
@@ -192,12 +190,12 @@ export function createWordPressAdapter( config ) {
 	}
 
 	/**
-	 * D6 (chat-widget.php ki_berater_ajax_send_uebergabe(), DT-104-
-	 * Sicherheitsnachtrag: konversation_id ist dort PFLICHT - beweist bei der
+	 * D6 (chat-widget.php ki_berater_ajax_send_uebergabe(): konversation_id
+	 * ist dort PFLICHT - beweist bei der
 	 * Kern-API, dass eine echte an_mitarbeiter_uebergeben-Pause stattfand,
 	 * verhindert einen offenen Mail-Relay) + chat-widget.js sendUebergabe() -
 	 * 1:1 uebernommen. konversationId als VIERTER Parameter (siehe core.js
-	 * renderUebergabeBestaetigung(), 14.11.2026 nachgezogen - ohne dieses
+	 * renderUebergabeBestaetigung() - ohne dieses
 	 * Feld koennte dieser Adapter den PHP-Endpunkt gar nicht korrekt
 	 * aufrufen). LOEST NIE AB (eigener catch(), siehe core.js
 	 * renderUebergabeBestaetigung()-Modul-Docstring fuer die Annahme zur
@@ -215,6 +213,36 @@ export function createWordPressAdapter( config ) {
 		if ( telefon ) {
 			body.set( 'telefon', telefon );
 		}
+
+		return fetch( config.ajaxUrl, { method: 'POST', body: body } )
+			.then( function ( response ) {
+				return response.json().then( function ( result ) {
+					if ( ! response.ok || ! result.success ) {
+						return { versendet: false, hinweis: ( result.data && result.data.message ) || 'Something went wrong - please try again.' };
+					}
+					return { versendet: true, kontaktadresse: result.data.kontaktadresse };
+				} );
+			} )
+			.catch( function () {
+				return { versendet: false, hinweis: 'Something went wrong - please try again.' };
+			} );
+	}
+
+	/**
+	 * DT-276 Schritt 3: anliegen_melden - chat-widget.php
+	 * ki_berater_ajax_send_anliegen() prueft Login und Besitz der Bestellung,
+	 * autorisiert bei der Kern-API (POST /service-agent/anliegen-autorisieren)
+	 * und versendet per wp_mail(). Gleiche Rueckgabeform wie sendHandover(),
+	 * LOEST NIE AB.
+	 */
+	function sendAnliegen( anliegenTyp, bestellnummer, zusammenfassung, konversationId ) {
+		var body = new URLSearchParams();
+		body.set( 'action', config.sendAnliegenAction );
+		body.set( 'nonce', config.sendAnliegenNonce );
+		body.set( 'anliegen_typ', anliegenTyp || '' );
+		body.set( 'bestellnummer', bestellnummer || '' );
+		body.set( 'zusammenfassung', zusammenfassung || '' );
+		body.set( 'konversation_id', konversationId || '' );
 
 		return fetch( config.ajaxUrl, { method: 'POST', body: body } )
 			.then( function ( response ) {
@@ -271,7 +299,7 @@ export function createWordPressAdapter( config ) {
 		}
 	}
 
-	return {
+	var adapter = {
 		getSession: getSession,
 		getProductsBySkus: getProductsBySkus,
 		addToCart: addToCart,
@@ -280,6 +308,13 @@ export function createWordPressAdapter( config ) {
 		sendHandover: sendHandover,
 		formatPrice: formatPrice,
 	};
+	// DT-276 Schritt 3: nur anbieten, wenn das Plugin den Versandweg kennt
+	// (Aktion + Nonce gesetzt) - sonst fordert der Kern anliegen_melden gar
+	// nicht erst an.
+	if ( config.sendAnliegenAction && config.sendAnliegenNonce ) {
+		adapter.sendAnliegen = sendAnliegen;
+	}
+	return adapter;
 }
 
 export default { createWordPressAdapter };

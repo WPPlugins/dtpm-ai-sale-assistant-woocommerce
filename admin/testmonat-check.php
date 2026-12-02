@@ -1,8 +1,7 @@
 <?php
 /**
- * Taegliche Testmonat-Hintergrundpruefung (Folgeauftrag "Gratis-Stufe mit
- * Mengengrenze, Testmonat und Vaterprodukt-Staffelung", TEIL B, Punkte 6+7):
- * meldet den eigenen tenant_id per POST /tenants/testmonat-pruefen
+ * Taegliche Testmonat-Hintergrundpruefung (Ablauf des Testmonats und
+ * Erinnerung vor Ablauf): meldet den eigenen tenant_id per POST /tenants/testmonat-pruefen
  * (admin/tenant_registration.py check_testmonat()) - die eigentliche
  * Ablauf-/Erinnerungs-Logik (30-Tage-Fallback auf tarifstufe='free',
  * 3-Tage-vorher-Erinnerungs-Markierung) passiert DORT, rein anhand von
@@ -15,10 +14,10 @@
  * ist deshalb ein einfacher HTTP-Aufruf ohne vorgelagerte
  * wc_get_products()-Ermittlung. TAEGLICH statt woechentlich (natives
  * WordPress-Intervall, kein eigener cron_schedules-Filter noetig) - ein
- * woechentlicher Rhythmus wuerde das 3-Tage-Erinnerungsfenster (Punkt 7)
+ * woechentlicher Rhythmus wuerde das 3-Tage-Erinnerungsfenster
  * in den meisten Faellen komplett verfehlen.
  *
- * Kapselungsregel (ARCHITECTURE.md Abschnitt 2): Registrierung
+ * Kapselungsregel: Registrierung
  * (wp_schedule_event()) und Deregistrierung des Cron-Jobs passiert in
  * ki-berater.php bei Plugin-Aktivierung/-Deaktivierung, ruft aber die
  * Funktionen dieser Datei auf - gleiches Prinzip wie bei
@@ -59,10 +58,9 @@ function ki_berater_unschedule_testmonat_check() {
  * Netzwerkanfrage zu stellen, falls lokal noch keine vollstaendig
  * eingerichtete Verbindung besteht (siehe ki-berater.php
  * ki_berater_hat_eingerichtete_verbindung()) - gleiches Prinzip wie in
- * JEDEM anderen Cron-Callback dieses Plugins (Folgeauftrag "AK-63,
- * konkreter Fix": vorher wurde hier NUR tenant_id geprueft, ein fehlendes
- * api_secret loeste die Anfrage trotzdem aus, sie scheiterte dann erst
- * serverseitig mit 401).
+ * JEDEM anderen Cron-Callback dieses Plugins (nur tenant_id zu pruefen
+ * reicht nicht: ein fehlendes api_secret wuerde die Anfrage trotzdem
+ * ausloesen, sie scheiterte dann erst serverseitig mit 401).
  */
 function ki_berater_run_testmonat_check() {
 	if ( ! ki_berater_hat_eingerichtete_verbindung() ) {
@@ -73,7 +71,7 @@ function ki_berater_run_testmonat_check() {
 	wp_remote_post(
 		trailingslashit( KI_BERATER_API_URL ) . 'tenants/testmonat-pruefen',
 		array(
-			// Folgeauftrag "Zugriffsschutz" TEIL A: POST /tenants/testmonat-pruefen
+			// POST /tenants/testmonat-pruefen
 			// nimmt tenant_id entgegen, braucht deshalb X-Tenant-Secret (siehe
 			// ki-berater.php ki_berater_auth_headers()).
 			'headers' => array_merge(

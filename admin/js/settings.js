@@ -1,6 +1,5 @@
 /**
- * Einstellungen-Seite (ARCHITECTURE.md Abschnitt 4.6 + Punkt 9 der offenen
- * Entscheidungen). Analog zu js/causal-chain.js aufgebaut (gleiche
+ * Einstellungen-Seite. Analog zu js/causal-chain.js aufgebaut (gleiche
  * Status-Message-Funktionen, gleicher Ladezustands-Stil per
  * setButtonLoading() - bewusst dupliziert, nicht importiert, kein Build-Step
  * im Plugin), aber ohne WP-AJAX-Umweg: GET /tenants/me, PATCH /tenants/settings
@@ -19,11 +18,10 @@
  * BYOK-Schluesselfeld: siehe admin/settings-page.php - bleibt IMMER
  * deaktiviert, nur die Radio-Auswahl (llm_sourcing) wird gespeichert.
  *
- * TONALITAET (TEIL A, Folgeauftrag "Konfigurierbare Tonalitaet",
- * admin/tonality.py): EIGENER, unabhaengiger Lade-/Speicher-Pfad -
+ * TONALITAET (admin/tonality.py): EIGENER, unabhaengiger Lade-/Speicher-Pfad -
  * fetchTonality()/renderTonalityState() beim Laden, "Tonalität speichern"
  * ruft POST /tonality/save auf (ANDERER Endpunkt als der globale
- * "Speichern"-Button oben, siehe Auftrag Punkt 4) - deshalb bewusst NICHT
+ * "Speichern"-Button oben) - deshalb bewusst NICHT
  * Teil von loadState()s/handleSaveButtonClick()s gemeinsamer
  * Statusmeldung/Fehlerbehandlung, ein Fehlschlag hier soll die
  * Kernverbindungsstatus-Meldung nicht ueberschreiben. "Tonalitaet
@@ -33,8 +31,7 @@
  * (ausgewaehlter Vorschlag UNVERAENDERT) oder 'manuell' (Freitextfeld ODER
  * ein bearbeiteter Vorschlag) ist, siehe dort.
  *
- * SUPPORT-KONTAKT / ESKALATIONSZIEL (TEIL B, Folgeauftrag "Konfigurierbares
- * Eskalationsziel mit ehrlicherem Linktext", admin/tenant_registration.py):
+ * SUPPORT-KONTAKT / ESKALATIONSZIEL (admin/tenant_registration.py):
  * eskalation_typ/eskalation_ziel sind TEIL des globalen PATCH
  * /tenants/settings-Aufrufs (EIN "Speichern"-Button fuer alle vier Felder,
  * siehe oben) - KEIN eigener Endpunkt/Button, anders als Tonalitaet.
@@ -48,21 +45,17 @@
  * gegenseitiges Ueberschreiben), erst ein Neuladen der Seite zeigt wieder
  * nur das tatsaechlich gespeicherte Feld (siehe renderSettingsForm()).
  *
- * WISSENSPOOL-TEILNAHME (Folgeauftrag "Wissenspool als echter Moat" TEIL C):
- * die Checkbox selbst existierte bereits, war aber rein kosmetisch an
- * billing_mode gebunden (wird von KEINER Stelle im Code tatsaechlich
- * ausgewertet) - jetzt an das neue, echte state.wissenspool_teilnahme-Feld
- * gebunden (Teil des globalen "Speichern"-Buttons wie zuvor). Fuer einen
+ * WISSENSPOOL-TEILNAHME: die Checkbox ist an state.wissenspool_teilnahme
+ * gebunden (Teil des globalen "Speichern"-Buttons). Fuer einen
  * Gratis-Mandanten (state.tarifstufe === 'free') ist die Teilnahme
  * verpflichtend: Checkbox angehakt UND deaktiviert (admin/tenant_registration.py
  * update_tenant_settings() lehnt eine Aenderung dort ohnehin mit 400 ab) -
  * siehe renderSettingsForm()/handleSaveButtonClick().
  *
- * WILLKOMMENS-HINWEIS (Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter +
- * einfache Guided Tour" TEIL B, admin/dashboard-page.php
+ * WILLKOMMENS-HINWEIS (admin/dashboard-page.php
  * #ki-berater-willkommen-banner): einzige Ausnahme vom "nur Einstellungen-
  * Seite"-Scope oben - lebt hier, weil handleApiSecretSetupClick()/
- * handleKaufVerbindenClick() bereits genau die zwei geforderten Ausloeser
+ * handleKaufVerbindenClick() bereits genau die zwei Ausloeser
  * sind ("Uebergang 'noch nicht eingerichtet' -> 'Eingerichtet ✓'"), siehe
  * showWillkommenBanner()/dismissWillkommenBanner().
  */
@@ -72,32 +65,30 @@
 	var config = ( typeof window !== 'undefined' && window.kiBeraterSettingsConfig ) || {};
 	var apiUrl = config.apiUrl || 'https://api.dt-pm.eu';
 	var tenantId = config.tenantId || '';
-	// Folgeauftrag "Zugriffsschutz" TEIL A: wird bei JEDEM Kern-API-Aufruf
+	// Wird bei JEDEM Kern-API-Aufruf
 	// dieser Datei als X-Tenant-Secret-Header mitgeschickt (siehe
 	// admin/settings-page.php fuer die serverseitige Herkunft) - liegt
 	// server-seitig in der WordPress-Options-Tabelle, hier nur zur Laufzeit
 	// im Speicher, nicht dauerhaft im JS-Quelltext sichtbar. Bewusst NEU
-	// ZUWEISBAR (kein const): handleApiSecretSetupClick() (Folgeauftrag
-	// "Nachtraegliche Geheimnis-Erzeugung fuer Bestandsmandanten") setzt
+	// ZUWEISBAR (kein const): handleApiSecretSetupClick() setzt
 	// diese Closure-Variable nach erfolgreicher Einrichtung neu, damit ALLE
 	// folgenden fetch()-Aufrufe in dieser Datei ab sofort das neue Geheimnis
 	// mitschicken, ganz ohne Seiten-Reload.
 	var apiSecret = config.apiSecret || '';
 
-	// Folgeauftrag "Sprachweitergabe an admin-seitige Claude-Aufrufe": siehe
-	// admin/settings-page.php fuer die Herkunft (get_bloginfo('language')).
+	// Sprache fuer admin-seitige KI-Aufrufe - siehe admin/settings-page.php
+	// fuer die Herkunft (get_bloginfo('language')).
 	var sprache = config.sprache || '';
 
-	// Folgeauftrag "Nachtraegliche Geheimnis-Erzeugung fuer Bestandsmandanten"
-	// TEIL B - siehe admin/settings-page.php Docblock. ajaxUrl/-Action/-Nonce
+	// Nachtraegliche Geheimnis-Erzeugung fuer Bestandsmandanten - siehe
+	// admin/settings-page.php Docblock. ajaxUrl/-Action/-Nonce
 	// NUR fuer diesen EINEN WP-AJAX-Aufruf gebraucht (settings-page.php hat
 	// sonst keinen eigenen AJAX-Endpunkt, siehe dortiger Docblock).
 	var ajaxUrl = config.ajaxUrl || '';
 	var saveApiSecretAction = config.saveApiSecretAction || 'ki_berater_save_api_secret';
 	var saveApiSecretNonce = config.saveApiSecretNonce || '';
 
-	// Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter + einfache Guided
-	// Tour" TEIL B (siehe admin/dashboard-page.php Docblock fuer
+	// Willkommens-Hinweis (siehe admin/dashboard-page.php Docblock fuer
 	// #ki-berater-willkommen-banner selbst, ausserhalb des von dieser Datei
 	// sonst behandelten Tab-Panels - lebt trotzdem hier, weil genau diese
 	// Datei BEIDE bestehenden Ausloeser-Erfolgsfaelle besitzt, siehe
@@ -110,8 +101,7 @@
 	var dismissWillkommenAction = config.dismissWillkommenAction || 'ki_berater_dismiss_willkommen';
 	var dismissWillkommenNonce = config.dismissWillkommenNonce || '';
 
-	// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache" TEIL B:
-	// ALLE sichtbaren Text-Literale kommen jetzt aus admin/settings-page.php
+	// ALLE sichtbaren Text-Literale kommen aus admin/settings-page.php
 	// (dort __()-gewrappt) - siehe frontend/js/chat-widget.js fuer dieselbe
 	// Begruendung/dasselbe Muster. Reine Notfall-Fallbacks unten, falls
 	// config.strings ausnahmsweise leer/unvollstaendig ankommt.
@@ -142,8 +132,7 @@
 	var STR_PURCHASE_CONNECTED_SUCCESS =
 		strings.purchaseConnectedSuccess || 'Purchase connected - pricing tier detected automatically.';
 	var STR_CONNECT_PURCHASE_FAILED_PREFIX = strings.connectPurchaseFailedPrefix || 'Connecting purchase failed: ';
-	// Folgeauftrag "Zweiter Kauf verbinden-Pfad fuer dt-pm.eu-Lizenzschluessel"
-	// TEIL B Punkt 4 - siehe lizenzVerbinden() unten.
+	// Lizenzschluessel-Fehlermeldungen - siehe lizenzVerbinden() unten.
 	var STR_LICENSE_KEY_INVALID = strings.licenseKeyInvalid || 'This license key is not valid - please check for typos.';
 	var STR_LICENSE_KEY_UNKNOWN =
 		strings.licenseKeyUnknown ||
@@ -156,7 +145,7 @@
 		strings.licenseKeyNotCurrentlyValid || 'This license key exists, but is not currently valid.';
 	var STR_LICENSE_SERVICE_UNREACHABLE =
 		strings.licenseServiceUnreachable || 'The license service is currently unreachable - please try again later.';
-	// Folgeauftrag "Testmonat im Backoffice erreichbar machen" - siehe
+	// Testmonat - siehe
 	// startTestmonat()/handleStartTestmonatClick() unten.
 	var STR_STARTING_TRIAL_MONTH = strings.startingTrialMonth || 'Starting...';
 	var STR_TRIAL_MONTH_STARTED =
@@ -205,13 +194,13 @@
 	var STR_CONNECTION_STATUS_LOAD_FAILED_PREFIX =
 		strings.connectionStatusLoadFailedPrefix || 'Connection status could not be loaded: ';
 	var STR_SETTINGS_SAVED = strings.settingsSaved || 'Settings saved.';
-	// DT-72 (admin/dashboard-page.php #ki-berater-avv-banner) - siehe
+	// AVV-Hinweis (admin/dashboard-page.php #ki-berater-avv-banner) - siehe
 	// renderAvvBanner()/handleAvvBannerButtonClick() unten.
 	var STR_AVV_BANNER_TEXT_PREFIX =
 		strings.avvBannerTextPrefix || 'Please accept the current Data Processing Agreement (version ';
 	var STR_AVV_BANNER_TEXT_SUFFIX = strings.avvBannerTextSuffix || ').';
 	var STR_AVV_BANNER_FAILED_PREFIX = strings.avvBannerFailedPrefix || 'Saving failed: ';
-	// DT-101 - siehe saveRichtlinienSeitenToWordPress()/handleSaveRichtlinienSeitenClick()
+	// Siehe saveRichtlinienSeitenToWordPress()/handleSaveRichtlinienSeitenClick()
 	// unten. Nonce-Variable bewusst NEU ZUWEISBAR wie saveApiSecretNonce oben,
 	// gleiches Prinzip (nur falls diese Datei kuenftig einen eigenen
 	// Nonce-Refresh braucht - heute ungenutzt, aber konsistent mit dem
@@ -219,18 +208,18 @@
 	var saveRichtlinienSeitenAction = config.saveRichtlinienSeitenAction || 'ki_berater_save_richtlinien_seiten';
 	var saveRichtlinienSeitenNonce = config.saveRichtlinienSeitenNonce || '';
 	var STR_RICHTLINIEN_SEITEN_SAVED = strings.richtlinienSeitenSaved || 'Page selection saved.';
-	// DT-108 - siehe saveSendungsnummerMetaKeyToWordPress()/
+	// Siehe saveSendungsnummerMetaKeyToWordPress()/
 	// handleSaveSendungsnummerMetaKeyClick() unten, gleiches Prinzip wie
 	// saveRichtlinienSeitenAction/-Nonce oben.
 	var saveSendungsnummerMetaKeyAction =
 		config.saveSendungsnummerMetaKeyAction || 'ki_berater_save_sendungsnummer_meta_key';
 	var saveSendungsnummerMetaKeyNonce = config.saveSendungsnummerMetaKeyNonce || '';
 	var STR_SENDUNGSNUMMER_META_KEY_SAVED = strings.sendungsnummerMetaKeySaved || 'Tracking key saved.';
-	// DT-112 (BYOK-Modellwahl, Entscheidung DT 23.10.2026) - siehe
+	// BYOK-Modellwahl - siehe
 	// fetchVerfuegbareModelle()/populateByokModellDropdown() unten.
 	var STR_BYOK_MODELL_PLATFORM_DEFAULT = strings.byokModellPlatformDefault || '— Use default —';
 	var STR_BYOK_MODELL_LOAD_FAILED = strings.byokModellLoadFailed || '— Could not load models —';
-	// DT-119 (MCP-Bruecke) - siehe erzeugeMcpBrueckeSchluessel()/
+	// MCP-Bruecke - siehe erzeugeMcpBrueckeSchluessel()/
 	// widerrufeMcpBrueckeSchluessel()/renderMcpBrueckeStatus() oben.
 	var STR_MCP_BRUECKE_AKTIV = strings.mcpBrueckeAktiv || 'Key active ✓';
 	var STR_MCP_BRUECKE_INAKTIV = strings.mcpBrueckeInaktiv || 'No key generated yet';
@@ -245,12 +234,11 @@
 	var STR_MCP_BRUECKE_WIDERRUFEN_FAILED = strings.mcpBrueckeWiderrufenFailed || 'Revoking the key failed (HTTP ';
 	var STR_MCP_BRUECKE_WIDERRUFEN_FAILED_PREFIX =
 		strings.mcpBrueckeWiderrufenFailedPrefix || 'Revoking the key failed: ';
-	// Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5, siehe renderGuthabenStatus().
+	// Gespraechsguthaben, siehe renderGuthabenStatus().
 	var STR_GUTHABEN_STATUS_TEMPLATE =
 		strings.guthabenStatusTemplate || '{uebrig} of {gekauft} conversations remaining';
 
-	// Konzept "Vom Kauf zum korrekt eingerichteten Mandanten" TEIL D: der
-	// zuletzt von GET /tenants/me geladene shop_url-Stand (siehe
+	// Der zuletzt von GET /tenants/me geladene shop_url-Stand (siehe
 	// renderConnectionStatus()) - kiBeraterSettingsConfig liefert shop_url
 	// selbst nicht mit, POST /tenants/kauf-verbinden (admin/tenant_registration.py)
 	// braucht ihn aber, um den richtigen Mandanten zu finden.
@@ -268,8 +256,8 @@
 	var currentTonalitySuggestions = [];
 
 	/**
-	 * Folgeauftrag ("drei generische Tonalitaets-Beispiele sofort beim
-	 * Laden"): fest hinterlegte, shop-unabhaengige Beispiele - KEIN
+	 * Drei generische Tonalitaets-Beispiele, sofort beim Laden sichtbar:
+	 * fest hinterlegte, shop-unabhaengige Beispiele - KEIN
 	 * Backend-Aufruf noetig, da sie fuer jeden Haendler identisch sind (im
 	 * Gegensatz zu den echten, shop-spezifischen Vorschlaegen aus
 	 * POST /tonality/analyze). isPreset:true markiert sie als generisch -
@@ -376,9 +364,9 @@
 	}
 
 	/**
-	 * DT-112 (BYOK-Modellwahl, Entscheidung DT 23.10.2026): GET
+	 * BYOK-Modellwahl: GET
 	 * /tenants/byok-modelle (admin/tenant_registration.py) - liefert die
-	 * von DT kuratierten, aktuell aktiven Modelle EINES Anbieters, befuellt
+	 * serverseitig kuratierten, aktuell aktiven Modelle EINES Anbieters, befuellt
 	 * das jeweilige Dropdown (siehe populateByokModellDropdown()/
 	 * renderSettingsForm() unten). tenant_id dient dort NUR der
 	 * Authentifizierung - die Liste selbst ist fuer jeden Mandanten
@@ -397,7 +385,7 @@
 	}
 
 	/**
-	 * DT-112: fuellt EIN Modell-Dropdown mit den von fetchVerfuegbareModelle()
+	 * Fuellt EIN Modell-Dropdown mit den von fetchVerfuegbareModelle()
 	 * gelieferten Eintraegen - erste Option bleibt IMMER "Standard
 	 * verwenden" (leerer Wert, siehe STR_BYOK_MODELL_PLATFORM_DEFAULT), das
 	 * entspricht einer noch nicht gespeicherten Wahl (ausgewaehltesModell
@@ -424,7 +412,7 @@
 	}
 
 	/**
-	 * DT-112: laedt UND befuellt alle drei Anbieter-Dropdowns - EIN
+	 * Laedt UND befuellt alle drei Anbieter-Dropdowns - EIN
 	 * gemeinsamer Aufruf fuer renderSettingsForm() unten, damit die drei
 	 * fetchVerfuegbareModelle()-Aufrufe nicht an jeder der drei
 	 * Aufrufstellen von renderSettingsForm() (siehe dortige Docblocks)
@@ -456,7 +444,7 @@
 	}
 
 	/**
-	 * DT-72 (admin/dashboard-page.php #ki-berater-avv-banner,
+	 * AVV-Hinweis (admin/dashboard-page.php #ki-berater-avv-banner,
 	 * admin/tenant_registration.py avv_zustimmung_setzen()) - Nachhol-
 	 * Zustimmung fuer eine bereits bestehende Verbindung. avvFassung ist
 	 * die Fassungsnummer aus der zuletzt geladenen GET /tenants/me-Antwort
@@ -480,7 +468,7 @@
 	}
 
 	/**
-	 * Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5: reine Auskunft (POST
+	 * Gespraechsguthaben: reine Auskunft (POST
 	 * /tenants/guthaben-stand, admin/guthaben.py), keine Seiteneffekte - siehe
 	 * renderGuthabenStatus() fuer die Anzeige. Bewusst NICHT Teil von
 	 * fetchTenantMe()/renderConnectionStatus() (eigener Endpunkt, eigener
@@ -507,9 +495,7 @@
 		} );
 	}
 
-	// Folgeauftrag "Zweiter Kauf verbinden-Pfad fuer dt-pm.eu-Lizenzschluessel"
-	// TEIL A: das 27-Zeichen-Alphabet des Lizenzdienstes (SCHNITTSTELLE-
-	// lizenzdienst-v1.md Abschnitt 2.6) - OHNE 0/1/5/8 und OHNE B/I/L/O/S,
+	// Das 27-Zeichen-Alphabet der dt-pm.eu-Lizenzschluessel - OHNE 0/1/5/8 und OHNE B/I/L/O/S,
 	// genau DAS unterscheidet einen Lizenzschluessel-Kandidaten zuverlaessig
 	// von einer WooCommerce-Vertrags-ID (in der Praxis immer eine UUID, siehe
 	// Platzhalter oben - eine UUID enthaelt so gut wie immer mindestens eine
@@ -535,7 +521,7 @@
 	}
 
 	/**
-	 * TEIL A: entscheidet OHNE Nutzerauswahl, ob das "Kauf verbinden"-Feld
+	 * Entscheidet OHNE Nutzerauswahl, ob das "Kauf verbinden"-Feld
 	 * eine WooCommerce-Vertrags-ID oder einen dt-pm.eu-Lizenzschluessel
 	 * enthaelt - siehe admin/settings-page.php Docblock an der Eingabe-Karte.
 	 * Reine Formatpruefung, KEINE Pruefzifferberechnung (die macht
@@ -554,12 +540,12 @@
 	}
 
 	/**
-	 * TEIL B: ruft POST /tenants/lizenz-verbinden auf (admin/tenant_registration.py
+	 * Ruft POST /tenants/lizenz-verbinden auf (admin/tenant_registration.py
 	 * lizenz_verbinden()) - PARALLELER Pfad zu kaufVerbinden() unten, bewusst
 	 * ebenfalls OHNE X-Tenant-Secret-Header (gleiches Vertrauensmodell: der
 	 * Nachweis eines echten, beim Lizenzdienst aktiven Schluessels ersetzt das
-	 * Secret, siehe dortiger Endpunkt-Docstring). Die vier dokumentierten
-	 * Fehlerkennungen (SCHNITTSTELLE-lizenzdienst-v1.md Abschnitt 4) bekommen
+	 * Secret, siehe dortiger Endpunkt-Docstring). Die Fehlerkennungen des
+	 * Lizenzdienstes bekommen
 	 * je eine eigene, unterscheidbare Meldung statt der generischen
 	 * HTTP-Status-Meldung.
 	 */
@@ -609,22 +595,20 @@
 	}
 
 	/**
-	 * Konzept "Vom Kauf zum korrekt eingerichteten Mandanten" TEIL D: ruft
+	 * Ruft
 	 * POST /tenants/kauf-verbinden auf (admin/tenant_registration.py
 	 * kauf_verbinden()) - bewusst OHNE X-Tenant-Secret-Header, dieser
 	 * Endpunkt liegt NICHT hinter verify_tenant_secret() (gleiches
 	 * Vertrauensmodell wie POST /tenants/register, siehe dortiger
-	 * Endpunkt-Docstring). Korrektur "manuelle Tarifstufen-Auswahl
-	 * VOLLSTAENDIG entfernt": KEIN tarifstufe-Feld mehr im Request - die
+	 * Endpunkt-Docstring). KEIN tarifstufe-Feld im Request - die
 	 * Tarifstufe wird ausschliesslich serverseitig per exaktem
 	 * Betragsabgleich bestimmt. 409 (Vertragsnummer bereits einem anderen
 	 * Shop zugeordnet) und 422 (Betrag keiner Tarifstufe zuordenbar)
-	 * bekommen die im Auftrag geforderten, konkreten Fehlermeldungen statt
+	 * bekommen eigene, konkrete Fehlermeldungen statt
 	 * der generischen HTTP-Status-Meldung.
 	 *
-	 * UNVERAENDERT gegenueber dem Stand vor dem Lizenzschluessel-Folgeauftrag
-	 * (siehe detectKaufVerbindenEingabeTyp() oben) - der neue Pfad ist
-	 * vollstaendig parallel, dieser hier bleibt der bestehende WooCommerce-
+	 * Der Lizenzschluessel-Pfad (siehe detectKaufVerbindenEingabeTyp() oben)
+	 * ist vollstaendig parallel, dieser hier ist der WooCommerce-
 	 * Marketplace-Pfad.
 	 */
 	function kaufVerbinden( vertragsId ) {
@@ -665,7 +649,7 @@
 	}
 
 	/**
-	 * TEIL D: nach Erfolg wird GET /tenants/me erneut geladen (gleiches
+	 * Nach Erfolg wird GET /tenants/me erneut geladen (gleiches
 	 * "Server-Antwort nachladen statt lokal zu spekulieren"-Prinzip wie
 	 * handleSaveButtonClick()) - renderConnectionStatus() aktualisiert
 	 * damit automatisch die Tarifstufen-/Abo-Status-Anzeige.
@@ -683,7 +667,7 @@
 		hideStatusMessage();
 		setButtonLoading( button, true, STR_CONNECTING_PURCHASE );
 
-		// TEIL A: automatische Format-Erkennung, kein Auswahlfeld - siehe
+		// Automatische Format-Erkennung, kein Auswahlfeld - siehe
 		// detectKaufVerbindenEingabeTyp() oben.
 		var verbindenPromise =
 			detectKaufVerbindenEingabeTyp( eingabe ) === 'lizenzschluessel'
@@ -696,8 +680,8 @@
 				if ( vertragsIdInput ) {
 					vertragsIdInput.value = '';
 				}
-				// TEIL B (siehe showWillkommenBanner() Docblock) - einer der
-				// beiden geforderten Ausloeser.
+				// Siehe showWillkommenBanner() Docblock - einer der
+				// beiden Ausloeser.
 				showWillkommenBanner();
 				return fetchTenantMe();
 			} )
@@ -713,10 +697,8 @@
 	}
 
 	/**
-	 * Folgeauftrag "Testmonat im Backoffice erreichbar machen": ruft POST
-	 * /tenants/testmonat-starten auf (admin/tenant_registration.py
-	 * start_testmonat()) - existierte bereits vollstaendig serverseitig,
-	 * war aber von KEINER Stelle im Plugin aus erreichbar. MIT
+	 * Ruft POST /tenants/testmonat-starten auf (admin/tenant_registration.py
+	 * start_testmonat()). MIT
 	 * X-Tenant-Secret-Header (anders als kaufVerbinden()/lizenzVerbinden()
 	 * oben - dieser Endpunkt nimmt eine BEREITS bekannte tenant_id
 	 * entgegen, kein Henne-Ei-Problem wie bei der Ersteinrichtung). 409
@@ -751,7 +733,7 @@
 	}
 
 	/**
-	 * DT-119 (MCP-Bruecke, Entscheidung DT 23.10.2026): ruft POST
+	 * MCP-Bruecke: ruft POST
 	 * /tenants/{tenant_id}/mcp-bruecke-schluessel-erzeugen auf
 	 * (admin/mcp_bridge.py) - MIT X-Tenant-Secret-Header, gleiches
 	 * Vertrauensmodell wie startTestmonat() oben (tenant_id bereits
@@ -777,7 +759,7 @@
 	}
 
 	/**
-	 * DT-119: ruft DELETE /tenants/{tenant_id}/mcp-bruecke-schluessel auf -
+	 * Ruft DELETE /tenants/{tenant_id}/mcp-bruecke-schluessel auf -
 	 * gleiches Vertrauensmodell wie erzeugeMcpBrueckeSchluessel() oben.
 	 */
 	function widerrufeMcpBrueckeSchluessel() {
@@ -795,7 +777,7 @@
 	}
 
 	/**
-	 * DT-119: Status + "Revoke key"-Button nur, wenn ein Schluessel
+	 * Status + "Revoke key"-Button nur, wenn ein Schluessel
 	 * tatsaechlich hinterlegt ist (GET /tenants/me mcp_bruecke_aktiv) -
 	 * gleiches Anzeige-Prinzip wie renderApiSecretStatus() oben. Blendet
 	 * zusaetzlich die einmalige Klartext-Anzeige aus, sobald die Seite neu
@@ -890,8 +872,8 @@
 	}
 
 	/**
-	 * Folgeauftrag "Nachtraegliche Geheimnis-Erzeugung fuer Bestandsmandanten"
-	 * TEIL B (siehe admin/settings-page.php Docblock): ruft DIREKT die
+	 * Nachtraegliche Geheimnis-Erzeugung fuer Bestandsmandanten (siehe
+	 * admin/settings-page.php Docblock): ruft DIREKT die
 	 * Kern-API auf, bewusst OHNE X-Tenant-Secret-Header - vor der ersten
 	 * Einrichtung existiert noch keiner (gleiches Henne-Ei-Prinzip wie beim
 	 * urspruenglichen POST /tenants/register, siehe
@@ -916,8 +898,7 @@
 	}
 
 	/**
-	 * Folgeauftrag "Nachtraegliche Geheimnis-Erzeugung fuer Bestandsmandanten"
-	 * TEIL B - persistiert das von createApiSecret() gelieferte Geheimnis in
+	 * Persistiert das von createApiSecret() gelieferte Geheimnis in
 	 * ki_berater_api_secret (siehe admin/settings-page.php
 	 * ki_berater_ajax_save_api_secret(), der EINZIGE WP-AJAX-Endpunkt dieser
 	 * Datei). Bewusst PER POST-BODY (URLSearchParams, nicht als JSON und
@@ -947,23 +928,19 @@
 	}
 
 	/**
-	 * Folgeauftrag "Nachtraegliche Geheimnis-Erzeugung fuer Bestandsmandanten"
-	 * TEIL B: EINMALIG befuellbares Feld, gleiches Anzeige-Prinzip wie beim
+	 * EINMALIG befuellbares Feld, gleiches Anzeige-Prinzip wie beim
 	 * BYOK-Schluesselfeld (updateByokRowVisibility()) - solange KEIN Secret
 	 * lokal gespeichert ist, nur der Einrichten-Button; danach nur noch der
-	 * Status, NIE der tatsaechliche Wert.
-	 * FRUEHER gab es hier zusaetzlich einen "Geheimnis erneuern"-Zweig
-	 * (TEIL C) - per explizitem Auftrag ("endgueltig aus dem Haendler-
-	 * Backoffice entfernen") entfernt, siehe admin/settings-page.php
-	 * Docblock an derselben Stelle fuer die vollstaendige Begruendung.
+	 * Status, NIE der tatsaechliche Wert. Bewusst kein "Geheimnis
+	 * erneuern"-Zweig im Haendler-Backoffice, siehe admin/settings-page.php
+	 * Docblock an derselben Stelle.
 	 */
 	/**
-	 * Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter + einfache Guided
-	 * Tour" TEIL B: blendet #ki-berater-willkommen-banner
+	 * Blendet #ki-berater-willkommen-banner
 	 * (admin/dashboard-page.php) OHNE Neuladen ein - aufgerufen direkt nach
 	 * den beiden bestehenden Erfolgsfaellen handleApiSecretSetupClick()/
-	 * handleKaufVerbindenClick() unten (der geforderte "Uebergang 'noch
-	 * nicht eingerichtet' -> 'Eingerichtet ✓'"). willkommenGezeigt kommt
+	 * handleKaufVerbindenClick() unten (der Uebergang "noch
+	 * nicht eingerichtet" -> "Eingerichtet ✓"). willkommenGezeigt kommt
 	 * serverseitig bereits korrekt vor (siehe kiBeraterSettingsConfig oben) -
 	 * ein bereits geschlossener Hinweis wird hier NIE erneut eingeblendet,
 	 * auch nicht bei einem zweiten Ausloeser in derselben Sitzung.
@@ -1005,7 +982,7 @@
 	}
 
 	/**
-	 * DT-101 (Card "Service Assistant Policies", admin/settings-page.php) -
+	 * Card "Service Assistant Policies" (admin/settings-page.php) -
 	 * liest die fuenf wp_dropdown_pages()-Werte aus und speichert sie als
 	 * EIN WP-AJAX-Aufruf (ki_berater_ajax_save_richtlinien_seiten(), siehe
 	 * dortiger Docblock) - analog zu saveApiSecretToWordPress() oben,
@@ -1061,7 +1038,7 @@
 	}
 
 	/**
-	 * DT-108 (Card "Shipment Tracking", admin/settings-page.php) - speichert
+	 * Card "Shipment Tracking" (admin/settings-page.php) - speichert
 	 * den vom Haendler eingetragenen Fallback-Meta-Key als EIGENER
 	 * WP-AJAX-Aufruf (ki_berater_ajax_save_sendungsnummer_meta_key(), siehe
 	 * dortiger Docblock), gleiches Prinzip wie
@@ -1108,13 +1085,13 @@
 			} );
 	}
 
-	// DT-72: die zuletzt von GET /tenants/me gemeldete aktuelle Fassung -
+	// Die zuletzt von GET /tenants/me gemeldete aktuelle Fassung -
 	// handleAvvBannerButtonClick() braucht sie fuer postAvvZustimmung(),
 	// renderAvvBanner() unten ist die einzige Stelle, die sie setzt.
 	var avvAktuelleFassung = '';
 
 	/**
-	 * DT-72 (siehe Modul-Docstring/admin/dashboard-page.php
+	 * AVV-Hinweis (siehe admin/dashboard-page.php
 	 * #ki-berater-avv-banner): aus JEDER erfolgreichen GET /tenants/me-
 	 * Antwort aufgerufen (loadState(), bei JEDEM Laden sowieso schon
 	 * abgefragt) - KEIN zusaetzlicher, eigener Kern-API-Aufruf nur fuer
@@ -1197,8 +1174,8 @@
 				apiSecret = secret;
 				renderApiSecretStatus( true );
 				showStatusMessage( 'API-Zugangsdaten eingerichtet.', 'success', true );
-				// TEIL B (siehe showWillkommenBanner() Docblock) - der andere
-				// der beiden geforderten Ausloeser.
+				// Siehe showWillkommenBanner() Docblock - der andere
+				// der beiden Ausloeser.
 				showWillkommenBanner();
 				return fetchTenantMe();
 			} )
@@ -1215,7 +1192,7 @@
 	}
 
 	/**
-	 * Folgeauftrag ("Sichere Schluesselspeicherung"): anthropicApiKey ist
+	 * anthropicApiKey ist
 	 * OPTIONAL - null/undefined bedeutet "Feld weggelassen", die Property
 	 * wird dann bewusst GAR NICHT ins JSON aufgenommen (siehe unten), damit
 	 * admin/tenant_registration.py den bestehenden Schluessel unangetastet
@@ -1250,8 +1227,7 @@
 			eskalation_ziel: eskalationZiel,
 			chat_widget_titel: chatWidgetTitel,
 			fragevorschlaege_aktiv: fragevorschlaegeAktiv,
-			// Folgeauftrag "Diagnose Chat-Widget/Fragevorschlaege/Cookie-Banner"
-			// TEIL B: IMMER mitgeschickt (kein "weglassen = unveraendert
+			// IMMER mitgeschickt (kein "weglassen = unveraendert
 			// lassen" noetig, das Feld ist immer eindeutig aus dem
 			// Zahlenfeld ablesbar, gleiches Prinzip wie fragevorschlaegeAktiv
 			// oben).
@@ -1260,7 +1236,7 @@
 		if ( anthropicApiKey !== null && anthropicApiKey !== undefined ) {
 			body.anthropic_api_key = anthropicApiKey;
 		}
-		// Folgeauftrag "Mistral-Adapter" TEIL C: gleiches "nur mitschicken,
+		// Gleiches "nur mitschicken,
 		// wenn tatsaechlich etwas eingegeben wurde"-Prinzip wie bei
 		// anthropicApiKey oben. byokAnbieter wird dagegen IMMER mitgeschickt
 		// (siehe handleSaveButtonClick()) - anders als die Schluesselfelder
@@ -1269,18 +1245,15 @@
 		if ( mistralApiKey !== null && mistralApiKey !== undefined ) {
 			body.mistral_api_key = mistralApiKey;
 		}
-		// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026):
 		// GENAU dasselbe "nur mitschicken, wenn tatsaechlich etwas eingegeben
-		// wurde"-Prinzip wie bei anthropicApiKey/mistralApiKey oben - fehlte
-		// hier bisher komplett, ein Haendler konnte gar keinen OpenAI-
-		// Schluessel speichern.
+		// wurde"-Prinzip wie bei anthropicApiKey/mistralApiKey oben.
 		if ( openaiApiKey !== null && openaiApiKey !== undefined ) {
 			body.openai_api_key = openaiApiKey;
 		}
 		if ( byokAnbieter !== null && byokAnbieter !== undefined ) {
 			body.byok_anbieter = byokAnbieter;
 		}
-		// DT-112 (BYOK-Modellwahl, Entscheidung DT 23.10.2026): undefined
+		// BYOK-Modellwahl: undefined
 		// (siehe leseByokModellAuswahl() in handleSaveButtonClick() - Dropdown
 		// noch nicht geladen) = Feld weglassen, GENAU wie bei den
 		// Schluesselfeldern oben - verhindert, dass ein zu frueher Klick auf
@@ -1297,7 +1270,7 @@
 		if ( byokModellOpenai !== undefined ) {
 			body.byok_modell_openai = byokModellOpenai;
 		}
-		// Folgeauftrag "Wissenspool als echter Moat" TEIL C: NUR mitgeschickt,
+		// NUR mitgeschickt,
 		// wenn ueberhaupt eine Aenderung angeboten wurde - handleSaveButtonClick()
 		// liefert hier bewusst undefined fuer einen Gratis-Mandanten (Checkbox
 		// dort deaktiviert, siehe renderSettingsForm()), gleiches
@@ -1325,7 +1298,7 @@
 	}
 
 	/**
-	 * TEIL A (siehe Modul-Docstring, "TONALITAET") - GET /tonality liefert
+	 * Siehe Modul-Docstring, "TONALITAET" - GET /tonality liefert
 	 * den aktuell gespeicherten Stand (tonalitaet_beschreibung/-quelle).
 	 */
 	function fetchTonality() {
@@ -1340,7 +1313,7 @@
 	}
 
 	/**
-	 * Folgeauftrag (siehe admin/tonality.py analyze_tonality_endpoint()):
+	 * Siehe admin/tonality.py analyze_tonality_endpoint():
 	 * FastAPI liefert bei einem gefangenen HTTPException(422) ein echtes
 	 * {"detail": "..."}-JSON-Objekt mit einer verstaendlichen
 	 * Fehlermeldung (z. B. "Keine der angegebenen URLs konnte geladen
@@ -1348,7 +1321,7 @@
 	 * "HTTP 422"-Meldung angezeigt. response.json() kann bei einem
 	 * unerwarteten, nicht-JSON-Fehlerkoerper selbst fehlschlagen (z. B.
 	 * ein roher 500 von einem KOMPLETT unbehandelten Fehler) - dafuer der
-	 * .catch(), der dann auf die alte, generische Meldung zurueckfaellt.
+	 * .catch(), der dann auf die generische Meldung zurueckfaellt.
 	 */
 	function analyzeTonality( urls ) {
 		return fetch( apiUrl + '/tonality/analyze', {
@@ -1395,25 +1368,22 @@
 	}
 
 	/**
-	 * Zeigt/versteckt das BYOK-Schluesselfeld (Folgeauftrag "Sichere
-	 * Schluesselspeicherung": jetzt AKTIV, siehe renderSettingsForm()/
+	 * Zeigt/versteckt das BYOK-Schluesselfeld (siehe renderSettingsForm()/
 	 * handleSaveButtonClick()) je nachdem, welche Radio-Option aktuell
 	 * ausgewaehlt ist - unabhaengig davon, ob der Stand schon gespeichert
 	 * ist oder der Haendler gerade erst umschaltet.
 	 *
-	 * Folgeauftrag "Mistral-Adapter" TEIL C: zusaetzlich zur BYOK-Zeile
-	 * jetzt auch die Anbieter-Auswahl (#ki-berater-settings-byok-anbieter-row)
-	 * UND je nach dort ausgewaehltem Anbieter GENAU EINES der Schluesselfelder
-	 * (nicht mehr immer dasselbe) - der gemeinsame Status
+	 * Zusaetzlich zur BYOK-Zeile auch die Anbieter-Auswahl
+	 * (#ki-berater-settings-byok-anbieter-row) UND je nach dort ausgewaehltem
+	 * Anbieter GENAU EINES der Schluesselfelder - der gemeinsame Status
 	 * (#ki-berater-settings-byok-key-status-row) bleibt bei JEDEM Anbieter
 	 * sichtbar, solange BYOK insgesamt ausgewaehlt ist (siehe dortiger
-	 * PHP-Kommentar fuer die Begruendung, warum er NICHT mehr Teil der
+	 * PHP-Kommentar fuer die Begruendung, warum er NICHT Teil der
 	 * Anthropic-Zeile ist).
 	 *
-	 * BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026):
-	 * OpenAI als dritter Anbieter ergaenzt - die Anthropic-Zeile war bisher
-	 * ueber "nicht Mistral" definiert (binaer), was sie faelschlich AUCH bei
-	 * ausgewaehltem OpenAI gezeigt haette. Jetzt je Anbieter explizit.
+	 * Sichtbarkeit je Anbieter explizit (Anthropic, Mistral, OpenAI) - die
+	 * Anthropic-Zeile darf nicht ueber "nicht Mistral" definiert sein, sonst
+	 * erschiene sie faelschlich AUCH bei ausgewaehltem OpenAI.
 	 */
 	function updateByokRowVisibility() {
 		var byokRadio = document.getElementById( 'ki-berater-settings-llm-byok' );
@@ -1446,7 +1416,7 @@
 	}
 
 	/**
-	 * TEIL B (siehe Modul-Docstring, "SUPPORT-KONTAKT") - zeigt NUR das zum
+	 * Siehe Modul-Docstring, "SUPPORT-KONTAKT" - zeigt NUR das zum
 	 * aktuell ausgewaehlten eskalation_typ passende Eingabefeld, gleiches
 	 * Sichtbarkeits-Prinzip wie updateByokRowVisibility() oben.
 	 */
@@ -1475,8 +1445,7 @@
 		var testmonatRemainingEl = document.getElementById( 'ki-berater-settings-testmonat-remaining-value' );
 		var domainPlatzHinweis = document.getElementById( 'ki-berater-settings-domain-platz-hinweis' );
 
-		// Konzept "Vom Kauf zum korrekt eingerichteten Mandanten" TEIL D:
-		// gemerkt fuer handleKaufVerbindenClick() unten - kiBeraterSettingsConfig
+		// Gemerkt fuer handleKaufVerbindenClick() unten - kiBeraterSettingsConfig
 		// liefert shop_url nicht mit (nur GET /tenants/me tut das), die
 		// Closure-Variable haelt den zuletzt geladenen Stand fest.
 		currentShopUrl = state.shop_url || '';
@@ -1503,7 +1472,7 @@
 		if ( tarifstufeEl ) {
 			tarifstufeEl.textContent = state.tarifstufe || 'free';
 		}
-		// TEIL D: 'keine' ist der unauffaellige Normalzustand (Gratis-Mandant
+		// 'keine' ist der unauffaellige Normalzustand (Gratis-Mandant
 		// ohne verbundenen Kauf) - dafuer keine eigene Zeile, nur bei einem
 		// TATSAECHLICH aussagekraeftigen Zustand ('aktiv' bestaetigt ein
 		// laufendes Abo, 'pausiert' signalisiert ein Zahlungsproblem)
@@ -1518,8 +1487,7 @@
 			}
 		}
 
-		// Folgeauftrag "Testmonat im Backoffice erreichbar machen": Button
-		// nur bei tarifstufe='free' (Auftrag) - unabhaengig davon, ob der
+		// Testmonat-Button nur bei tarifstufe='free' - unabhaengig davon, ob der
 		// Testmonat schon einmal genutzt wurde (das faengt der 409-Zweig in
 		// startTestmonat() mit einer eigenen Meldung ab, kein proaktives
 		// Ausblenden hier noetig).
@@ -1532,8 +1500,7 @@
 		// gleiche fachliche Bedingung wie admin/tenant_registration.py
 		// check_testmonat(), ABER bewusst abo_status statt tenants.echtes_abo
 		// als Unterscheidungsmerkmal: echtes_abo wird von KEINEM Kaufpfad
-		// jemals gesetzt (siehe Diagnose "kompletter Lebenszyklus-Test"),
-		// abo_status='aktiv' dagegen zuverlaessig von kaufVerbinden()/
+		// jemals gesetzt, abo_status='aktiv' dagegen zuverlaessig von kaufVerbinden()/
 		// lizenzVerbinden() bei jedem echten Kauf - verhindert, dass ein
 		// zahlender 'mittel'-Kunde faelschlich weiterhin "noch X Tage im
 		// Testmonat" angezeigt bekommt.
@@ -1551,9 +1518,9 @@
 			}
 		}
 
-		// Infra-Notiz "Wenn ein Domainplatz geloest wird" (24.09.2026): anders
-		// als der bisher stille Rueckfall auf 'free' (tarifstufe/abo_status
-		// alleine sehen fuer den Haendler wie jeder andere Ablauf aus) zeigt
+		// Wurde ein Domainplatz geloest: anders als ein stiller Rueckfall auf
+		// 'free' (tarifstufe/abo_status alleine sehen fuer den Haendler wie
+		// jeder andere Ablauf aus) zeigt
 		// diese Karte einen eigenen, erklaerenden Hinweis samt
 		// Handlungsaufforderung - direkt ueber der "Kauf verbinden"-Karte
 		// platziert (siehe admin/settings-page.php), wo der Schluessel erneut
@@ -1564,7 +1531,7 @@
 	}
 
 	/**
-	 * Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5: befuellt die
+	 * Gespraechsguthaben: befuellt die
 	 * Guthaben-Zeile mit dem Stand aus POST /tenants/guthaben-stand
 	 * (fetchGuthabenStand()) - "uebrig von gekauft" (siehe
 	 * admin/guthaben.py GuthabenStandResponse) und der "Aufladen"-Link
@@ -1652,11 +1619,11 @@
 		var byokRadio = document.getElementById( 'ki-berater-settings-llm-byok' );
 		var byokKeyInput = document.getElementById( 'ki-berater-settings-byok-key-input' );
 		var byokKeyStatus = document.getElementById( 'ki-berater-settings-byok-key-status' );
-		// Folgeauftrag "Mistral-Adapter" TEIL C.
+		// BYOK-Anbieterauswahl.
 		var byokAnbieterAnthropicRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-anthropic' );
 		var byokAnbieterMistralRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-mistral' );
 		var byokKeyInputMistral = document.getElementById( 'ki-berater-settings-byok-key-input-mistral' );
-		// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026).
+		// Anbieter OpenAI.
 		var byokAnbieterOpenaiRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-openai' );
 		var byokKeyInputOpenai = document.getElementById( 'ki-berater-settings-byok-key-input-openai' );
 		var wissenspoolCheckbox = document.getElementById( 'ki-berater-settings-wissenspool-checkbox' );
@@ -1673,19 +1640,16 @@
 			byokRadio.checked = state.llm_sourcing === 'byok';
 			platformRadio.checked = ! byokRadio.checked;
 		}
-		// DT-100 (Entscheidung DT 19.10.2026, HEBT die vorherige Sperre AUF):
-		// BYOK ist jetzt auch in der Gratis-Stufe waehlbar -
+		// BYOK ist auch in der Gratis-Stufe waehlbar -
 		// admin/tenant_registration.py update_tenant_settings() lehnt den
-		// Wechsel 'platform' -> 'byok' fuer tarifstufe='free' nicht mehr ab.
-		// Die 50-Gespraeche-Grenze der Gratis-Stufe wirkt stattdessen
-		// unabhaengig von llm_sourcing in core/tracking/agent.py - die
-		// Radio-Option bleibt deshalb hier immer aktiv (kein Sperr-Zustand
-		// mehr, kein #ki-berater-settings-byok-free-hint mehr noetig).
+		// Wechsel 'platform' -> 'byok' fuer tarifstufe='free' nicht ab.
+		// Die 50-Gespraeche-Grenze der Gratis-Stufe wirkt unabhaengig von
+		// llm_sourcing in core/tracking/agent.py - die Radio-Option bleibt
+		// deshalb hier immer aktiv (kein Sperr-Zustand).
 		if ( byokRadio ) {
 			byokRadio.disabled = false;
 		}
-		// Folgeauftrag "Mistral-Adapter" TEIL C, erweitert um OpenAI (BUGFIX
-		// Infrastruktur-Befund DT-117): byok_anbieter bestimmt, welche der
+		// byok_anbieter bestimmt, welche der
 		// drei Anbieter-Zeilen aktiv ist - fehlt das Feld (aeltere/gemockte
 		// GET /tenants/me-Antwort), gilt der db/schema.sql-Bestandsschutz-
 		// Default 'anthropic'.
@@ -1697,21 +1661,20 @@
 			}
 			byokAnbieterAnthropicRadio.checked = byokAnbieter !== 'mistral' && byokAnbieter !== 'openai';
 		}
-		// DT-112 (BYOK-Modellwahl): laedt/befuellt alle drei Dropdowns
+		// BYOK-Modellwahl: laedt/befuellt alle drei Dropdowns
 		// asynchron - KEIN await hier, renderSettingsForm() selbst bleibt
-		// synchron wie bisher, die Dropdowns befuellen sich nach, sobald die
+		// synchron, die Dropdowns befuellen sich nach, sobald die
 		// Antworten eintreffen (gleiches "sofortiger Fallback, asynchrones
 		// Update"-Prinzip wie der Widget-Titel/Eskalationslink).
 		ladeUndBefuelleByokModellDropdowns( state );
-		// Folgeauftrag ("Sichere Schluesselspeicherung"): NUR der Status
+		// NUR der Status
 		// (aus dem booleschen hat_eigenen_schluessel-Feld) wird angezeigt -
 		// das Eingabefeld selbst bleibt beim Laden IMMER leer, GET /tenants/me
 		// liefert den tatsaechlichen Schluessel an keiner Stelle zurueck.
-		// Folgeauftrag "Mistral-Adapter" TEIL C: gilt jetzt fuer BEIDE
-		// Eingabefelder - hat_eigenen_schluessel bezieht sich bereits auf
+		// Gilt fuer ALLE Schluessel-Eingabefelder - hat_eigenen_schluessel bezieht sich bereits auf
 		// den aktuell ausgewaehlten byok_anbieter (siehe admin/
 		// tenant_registration.py _hat_eigenen_schluessel()), EIN gemeinsamer
-		// Statustext reicht deshalb weiterhin aus.
+		// Statustext reicht deshalb aus.
 		if ( byokKeyInput ) {
 			byokKeyInput.value = '';
 		}
@@ -1726,10 +1689,8 @@
 				? STR_OWN_KEY_STORED
 				: STR_NO_OWN_KEY_STORED;
 		}
-		// Folgeauftrag "Wissenspool als echter Moat" TEIL C: bindet die bisher
-		// rein kosmetische Checkbox (billing_mode wurde von KEINER Stelle
-		// tatsaechlich ausgewertet) an das neue, echte
-		// state.wissenspool_teilnahme-Feld. Fuer einen Gratis-Mandanten ist
+		// Die Checkbox ist an state.wissenspool_teilnahme gebunden (nicht an
+		// billing_mode, das nirgends ausgewertet wird). Fuer einen Gratis-Mandanten ist
 		// die Teilnahme verpflichtend (admin/tenant_registration.py
 		// update_tenant_settings() lehnt eine Aenderung dort ohnehin mit 400
 		// ab) - die Checkbox zeigt das direkt: angehakt UND deaktiviert, mit
@@ -1758,25 +1719,20 @@
 		if ( eskalationUrlInput ) {
 			eskalationUrlInput.value = state.eskalation_typ === 'url' ? state.eskalation_ziel || '' : '';
 		}
-		// Folgeauftrag "Konfigurierbarer Widget-Titel": urspruenglich war
-		// state.chat_widget_titel laut db/schema.sql-Default NIE leer - seit
-		// der NULL-Migration (siehe frontend/js/chat-widget.js KORREKTUR
-		// "Widget Phase 1 Teil 1") ist das GENAU der Normalfall fuer jeden
-		// Mandanten ohne eigenen Titel. Das || ''-Fallback ist deshalb nicht
-		// mehr bloss defensiv, sondern greift tatsaechlich auf jedem Shop
-		// ohne eigenen Titel - das Eingabefeld zeigt dann bewusst LEER
+		// state.chat_widget_titel ist NULL fuer jeden Mandanten ohne eigenen
+		// Titel (siehe frontend/js/chat-widget.js). Das || ''-Fallback ist
+		// deshalb nicht bloss defensiv, sondern greift tatsaechlich auf jedem
+		// Shop ohne eigenen Titel - das Eingabefeld zeigt dann bewusst LEER
 		// (siehe sendSettings() unten fuer den Speicher-Fallback).
 		if ( widgetTitelInput ) {
 			widgetTitelInput.value = state.chat_widget_titel || '';
 		}
-		// Folgeauftrag "Diagnose Chat-Widget/Fragevorschlaege/Cookie-Banner"
-		// TEIL B: state.chat_widget_bottom_offset_px kommt bereits mit dem
+		// state.chat_widget_bottom_offset_px kommt bereits mit dem
 		// db/schema.sql-Default 0 von GET /tenants/me - || 0 ist rein
 		// defensiv (gleiches Prinzip wie widgetTitelInput oben).
 		if ( widgetBottomOffsetInput ) {
 			widgetBottomOffsetInput.value = state.chat_widget_bottom_offset_px || 0;
 		}
-		// Folgeauftrag "Fragevorschlaege im Chat-Widget an-/abschaltbar":
 		// state.fragevorschlaege_aktiv ist IMMER ein echtes bool (Default
 		// true kommt bereits von GET /tenants/me, siehe
 		// admin/tenant_registration.py) - bewusst KEIN "|| true"-Fallback
@@ -1792,7 +1748,7 @@
 	}
 
 	/**
-	 * TEIL A (siehe Modul-Docstring, "TONALITAET") - baut fuer JEDEN
+	 * Siehe Modul-Docstring, "TONALITAET" - baut fuer JEDEN
 	 * Vorschlag eine auswaehlbare, editierbare Karte (Radio + Label +
 	 * Textarea) - gleiches document.createElement()-Vorgehen wie
 	 * renderStages() in js/causal-chain.js. Loescht zuerst etwaige
@@ -1830,9 +1786,8 @@
 			textarea.className =
 				'flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground';
 			textarea.value = vorschlag.beschreibung;
-			// Editieren waehlt automatisch diesen Vorschlag aus (siehe
-			// Auftrag Punkt 4: eine Bearbeitung macht aus 'analysiert'
-			// 'manuell') - ohne das muesste der Haendler den Radio
+			// Editieren waehlt automatisch diesen Vorschlag aus (eine
+			// Bearbeitung macht aus 'analysiert' 'manuell') - ohne das muesste der Haendler den Radio
 			// zusaetzlich manuell anklicken, obwohl das Editieren selbst
 			// schon eindeutig zeigt, welchen Vorschlag er meint.
 			textarea.addEventListener( 'focus', function () {
@@ -1850,11 +1805,10 @@
 	}
 
 	/**
-	 * FIX 2 (Folgeauftrag): zeigt den TATSAECHLICH aktiven, gespeicherten
-	 * Zustand deutlich sichtbar an - UNABHAENGIG vom Freitextfeld (das
-	 * bleibt reine Eingabe fuer eine NEUE manuelle Tonalitaet, siehe
-	 * Auftrag). Egal ob die aktive Tonalitaet urspruenglich aus einer
-	 * Analyse oder manueller Eingabe stammt - hier zaehlt nur, OB
+	 * Zeigt den TATSAECHLICH aktiven, gespeicherten Zustand deutlich
+	 * sichtbar an - UNABHAENGIG vom Freitextfeld (das bleibt reine Eingabe
+	 * fuer eine NEUE manuelle Tonalitaet). Egal ob die aktive Tonalitaet
+	 * urspruenglich aus einer Analyse oder manueller Eingabe stammt - hier zaehlt nur, OB
 	 * ueberhaupt schon etwas anderes als der Standardton aktiv ist
 	 * (tonalitaet_quelle !== 'standard'), nicht WIE es zustande kam.
 	 */
@@ -1871,7 +1825,7 @@
 	}
 
 	/**
-	 * TEIL A, Punkt 5 (siehe Auftrag): zeigt eine bereits gespeicherte
+	 * Zeigt eine bereits gespeicherte
 	 * Tonalitaet beim Laden an - IMMER im Freitextfeld, unabhaengig von der
 	 * urspruenglichen tonalitaet_quelle, da die urspruenglichen 2-3
 	 * Analyse-Alternativen selbst nirgends dauerhaft gespeichert werden
@@ -1897,7 +1851,7 @@
 	 * Liest die aktuell ausgewaehlte Tonalitaet aus dem Formular - null,
 	 * falls nichts sinnvoll auswaehlbar ist (keine Auswahl getroffen, oder
 	 * das gewaehlte Feld ist leer). tonalitaet_quelle wird HIER entschieden
-	 * (siehe Auftrag Punkt 4): 'analysiert' NUR wenn ein ECHTER
+	 * 'analysiert' NUR wenn ein ECHTER
 	 * Analyse-Vorschlag gewaehlt UND sein Textarea-Inhalt seit der Analyse
 	 * UNVERAENDERT ist, sonst 'manuell' (Freitextfeld, ein bearbeiteter
 	 * Vorschlag, ODER eines der drei generischen Beispiele aus
@@ -1990,7 +1944,7 @@
 		saveTonality( data.beschreibung, data.quelle )
 			.then( function () {
 				// Sofortiges Update statt auf einen erneuten GET /tonality
-				// zu warten (siehe FIX 2) - der Erfolg des Speicherns allein
+				// zu warten (siehe renderTonalityCurrent()) - der Erfolg des Speicherns allein
 				// bestaetigt bereits, dass genau dieser Stand jetzt aktiv
 				// ist, gleiches Prinzip wie renderFeedbackPrompt() im
 				// Chat-Widget (sofortiges lokales Feedback statt auf die
@@ -2016,7 +1970,7 @@
 				renderSettingsForm( state );
 				renderAvvBanner( state );
 				renderMcpBrueckeStatus( state.mcp_bruecke_aktiv );
-				// Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5: siehe
+				// Gespraechsguthaben: siehe
 				// fetchGuthabenStand()/renderGuthabenStatus() Docblocks - nur
 				// bei tarifstufe='free' abgefragt, auf jeder anderen Stufe
 				// bleibt die Zeile verborgen (Guthaben hat dort keine
@@ -2029,9 +1983,9 @@
 			} )
 			.catch( function ( error ) {
 				renderDisconnectedStatus();
-				// Folgeauftrag ("401 bei GET /tenants/me fuer Bestandsmandanten
-				// ohne gespeichertes Secret"): ein Mandant, der VOR der
-				// Zugriffsschutz-Arbeit angelegt wurde, hat noch KEIN
+				// 401 bei GET /tenants/me fuer Bestandsmandanten ohne
+				// gespeichertes Secret: ein Mandant, der vor Einfuehrung des
+				// Zugriffsschutzes angelegt wurde, hat noch KEIN
 				// api_secret in wp_options - der X-Tenant-Secret-Header ist
 				// dann leer, verify_tenant_secret() weist das serverseitig mit
 				// 401 ab. Das ist der ERWARTETE Ausgangszustand vor der
@@ -2057,19 +2011,14 @@
 		// schlaegt der Aufruf fehl, bleibt die Tonalitaets-Karte einfach
 		// leer, komplett nicht-blockierend fuer den Rest der Seite.
 		//
-		// BUGFIX (Diagnose "Tonalitaet ueberlebt keinen echten Reload"):
-		// renderTonalityCurrent() fehlte hier bisher komplett - der
-		// Anzeigebereich (#ki-berater-settings-tonality-current) wurde
-		// NUR direkt nach einem erfolgreichen Speichern-Klick optimistisch
-		// aktualisiert (siehe handleTonalitySaveClick()), beim Laden/nach
-		// einem echten Reload blieb er dagegen auf seinem statischen
-		// PHP-Platzhaltertext stehen ("Noch keine Tonalität festgelegt..."),
-		// UNABHAENGIG vom tatsaechlich serverseitig gespeicherten Stand -
-		// settings-page.php dokumentiert genau diese Absicht ("zeigt IMMER
-		// den tatsaechlich aktiven, gespeicherten Zustand"), die hier bisher
-		// nicht eingeloest wurde. Jetzt wird JEDE erfolgreiche Antwort
-		// dieses Ladepfads sowohl in renderTonalityState() (Freitextfeld)
-		// als auch in renderTonalityCurrent() (Anzeigebereich) verarbeitet.
+		// JEDE erfolgreiche Antwort dieses Ladepfads geht sowohl in
+		// renderTonalityState() (Freitextfeld) als auch in
+		// renderTonalityCurrent() (Anzeigebereich) - sonst bliebe der
+		// Anzeigebereich (#ki-berater-settings-tonality-current) nach einem
+		// Reload auf seinem statischen PHP-Platzhaltertext stehen,
+		// unabhaengig vom serverseitig gespeicherten Stand (siehe
+		// settings-page.php: "zeigt IMMER den tatsaechlich aktiven,
+		// gespeicherten Zustand").
 		fetchTonality()
 			.then( function ( state ) {
 				renderTonalityState( state );
@@ -2079,7 +2028,7 @@
 	}
 
 	/**
-	 * DT-112 (BYOK-Modellwahl): liest den aktuellen Wert EINES
+	 * BYOK-Modellwahl: liest den aktuellen Wert EINES
 	 * Modell-Dropdowns - undefined, falls es noch nicht geladen ist (nur
 	 * die Platzhalter-Option vorhanden, siehe populateByokModellDropdown())
 	 * oder gar nicht existiert, damit handleSaveButtonClick() das Feld dann
@@ -2098,10 +2047,10 @@
 	function handleSaveButtonClick() {
 		var byokRadio = document.getElementById( 'ki-berater-settings-llm-byok' );
 		var byokKeyInput = document.getElementById( 'ki-berater-settings-byok-key-input' );
-		// Folgeauftrag "Mistral-Adapter" TEIL C.
+		// Anbieter Mistral.
 		var byokAnbieterMistralRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-mistral' );
 		var byokKeyInputMistral = document.getElementById( 'ki-berater-settings-byok-key-input-mistral' );
-		// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026).
+		// Anbieter OpenAI.
 		var byokAnbieterOpenaiRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-openai' );
 		var byokKeyInputOpenai = document.getElementById( 'ki-berater-settings-byok-key-input-openai' );
 		var wissenspoolCheckbox = document.getElementById( 'ki-berater-settings-wissenspool-checkbox' );
@@ -2115,7 +2064,7 @@
 
 		var llmSourcing = byokRadio && byokRadio.checked ? 'byok' : 'platform';
 		var billingMode = wissenspoolCheckbox && wissenspoolCheckbox.checked ? 'wissenspool' : 'privat';
-		// Folgeauftrag "Wissenspool als echter Moat" TEIL C: undefined
+		// undefined
 		// (= Feld weglassen, siehe updateTenantSettings()) fuer einen
 		// Gratis-Mandanten - die Checkbox ist dort deaktiviert
 		// (renderSettingsForm()), disabled ist also der zuverlaessige
@@ -2135,15 +2084,14 @@
 				: eskalationEmailInput
 				? eskalationEmailInput.value.trim()
 				: '';
-		// Folgeauftrag "Konfigurierbarer Widget-Titel": ein leer gelassenes
+		// Ein leer gelassenes
 		// Feld faellt serverseitig NICHT automatisch auf den Standardwert
 		// zurueck (PATCH /tenants/settings wuerde einen bewusst leeren
 		// String genauso speichern wie jeden anderen Text, siehe
 		// admin/tenant_registration.py) - deshalb hier defensiv der Default,
 		// falls der Haendler das Feld komplett leert.
 		//
-		// DT-124 (Entscheidung DT im Chat, 26.10.2026): Default-Text jetzt
-		// 'Frag Nori' statt 'Beratung starten' - bewusst weiterhin ein
+		// Default-Text 'Frag Nori' - bewusst ein
 		// hartcodiertes, nicht uebersetztes Deutsch (siehe admin/settings-page.php
 		// Kommentar zu 'strings'), unabhaengig von der Sprache des wp-admin-
 		// Backoffice: der gespeicherte Wert landet unveraendert, OHNE jede
@@ -2152,12 +2100,10 @@
 		// der ueber die eigene .po/.mo-Uebersetzung bereits die passende
 		// Sprache zeigt. Ein Haendler, der die Einstellungen mit leerem
 		// Titel-Feld speichert, bekommt deshalb IMMER die deutsche Fassung
-		// fest in die DB geschrieben, auch auf einem nicht-deutschen Shop -
-		// dieselbe, schon vorher bestehende Einschraenkung, nicht neu durch
-		// diesen Auftrag.
+		// fest in die DB geschrieben, auch auf einem nicht-deutschen Shop
+		// (bekannte Einschraenkung).
 		var widgetTitel = widgetTitelInput && widgetTitelInput.value.trim() ? widgetTitelInput.value.trim() : 'Frag Nori';
-		// Folgeauftrag "Diagnose Chat-Widget/Fragevorschlaege/Cookie-Banner"
-		// TEIL B: clientseitig defensiv auf 0-400 begrenzt (gleiche Grenze
+		// Clientseitig defensiv auf 0-400 begrenzt (gleiche Grenze
 		// wie das min/max der Eingabe selbst) - die eigentliche, verbindliche
 		// Begrenzung erzwingt admin/tenant_registration.py
 		// update_tenant_settings() serverseitig ohnehin nochmal, diese
@@ -2167,11 +2113,10 @@
 		var widgetBottomOffsetPx = isNaN( widgetBottomOffsetPxRoh )
 			? 0
 			: Math.max( 0, Math.min( widgetBottomOffsetPxRoh, 400 ) );
-		// Folgeauftrag "Fragevorschlaege im Chat-Widget an-/abschaltbar":
 		// checked ist immer ein echtes bool - kein Trim/Default-Aufwand wie
 		// bei den Textfeldern oben noetig.
 		var fragevorschlaegeAktiv = fragevorschlaegeCheckbox ? fragevorschlaegeCheckbox.checked : true;
-		// Folgeauftrag ("Sichere Schluesselspeicherung"): NUR mitgeschickt,
+		// NUR mitgeschickt,
 		// wenn der Haendler tatsaechlich etwas eingetragen hat - ein leeres
 		// Feld bedeutet "unveraendert lassen" (undefined -> updateTenantSettings()
 		// laesst die Property komplett weg, siehe dort), NICHT "Schluessel
@@ -2179,16 +2124,13 @@
 		// vorgesehen (nur "neuen Schluessel eintragen" oder "unveraendert").
 		var anthropicApiKeyEingabe = byokKeyInput ? byokKeyInput.value.trim() : '';
 		var anthropicApiKey = anthropicApiKeyEingabe ? anthropicApiKeyEingabe : undefined;
-		// Folgeauftrag "Mistral-Adapter" TEIL C: byokAnbieter wird IMMER
+		// byokAnbieter wird IMMER
 		// mitgeschickt (siehe updateTenantSettings()) - die Radio-Auswahl
 		// ist immer eindeutig, unabhaengig davon, ob llm_sourcing gerade
 		// 'byok' ist (ein spaeterer Wechsel ZURUECK zu 'byok' soll die
 		// zuletzt gewaehlte Anbieter-Praeferenz nicht verlieren). Gleiches
 		// "nur mitschicken, wenn tatsaechlich eingegeben"-Prinzip wie bei
 		// anthropicApiKey fuer mistralApiKey/openaiApiKey.
-		//
-		// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026):
-		// OpenAI als dritter Anbieter ergaenzt.
 		var byokAnbieter = byokAnbieterMistralRadio && byokAnbieterMistralRadio.checked
 			? 'mistral'
 			: byokAnbieterOpenaiRadio && byokAnbieterOpenaiRadio.checked
@@ -2198,7 +2140,7 @@
 		var mistralApiKey = mistralApiKeyEingabe ? mistralApiKeyEingabe : undefined;
 		var openaiApiKeyEingabe = byokKeyInputOpenai ? byokKeyInputOpenai.value.trim() : '';
 		var openaiApiKey = openaiApiKeyEingabe ? openaiApiKeyEingabe : undefined;
-		// DT-112 (BYOK-Modellwahl).
+		// BYOK-Modellwahl.
 		var byokModellAnthropic = leseByokModellAuswahl( 'anthropic' );
 		var byokModellMistral = leseByokModellAuswahl( 'mistral' );
 		var byokModellOpenai = leseByokModellAuswahl( 'openai' );
@@ -2255,29 +2197,29 @@
 			var apiSecretSetupButton = document.getElementById( 'ki-berater-settings-api-secret-setup-button' );
 			var kaufVerbindenButton = document.getElementById( 'ki-berater-settings-kauf-verbinden-button' );
 			var startTestmonatButton = document.getElementById( 'ki-berater-settings-start-testmonat-button' );
-			// TEIL B (siehe showWillkommenBanner()/dismissWillkommenBanner()
-			// Docblocks) - liegt ausserhalb des #ki-berater-tab-panel-settings-
+			// Willkommens-Hinweis (siehe showWillkommenBanner()/
+			// dismissWillkommenBanner() Docblocks) - liegt ausserhalb des #ki-berater-tab-panel-settings-
 			// Panels dieser Datei, aber im selben globalen Dokument, siehe
 			// admin/dashboard-page.php Docblock fuer die Begruendung.
 			var willkommenBannerCloseButton = document.getElementById( 'ki-berater-willkommen-banner-close' );
-			// DT-72 (admin/dashboard-page.php #ki-berater-avv-banner) - gleiche
+			// AVV-Hinweis (admin/dashboard-page.php #ki-berater-avv-banner) - gleiche
 			// "ausserhalb des eigenen Tab-Panels, aber im selben Dokument"-
 			// Begruendung wie beim Willkommens-Hinweis direkt oberhalb.
 			var avvBannerButton = document.getElementById( 'ki-berater-avv-banner-button' );
-			// DT-101 (Card "Service Assistant Policies").
+			// Card "Service Assistant Policies".
 			var richtlinienSeitenSaveButton = document.getElementById( 'ki-berater-settings-richtlinien-save-button' );
-			// DT-108.
+			// Card "Shipment Tracking".
 			var sendungsnummerMetaKeySaveButton = document.getElementById(
 				'ki-berater-settings-sendungsnummer-meta-key-save-button'
 			);
-			// DT-119 (MCP-Bruecke).
+			// MCP-Bruecke.
 			var mcpBrueckeErzeugenButton = document.getElementById( 'ki-berater-settings-mcp-bruecke-erzeugen-button' );
 			var mcpBrueckeRevokeButton = document.getElementById( 'ki-berater-settings-mcp-bruecke-revoke-button' );
 
-			// Folgeauftrag "Mistral-Adapter" TEIL C.
+			// BYOK-Anbieterauswahl.
 			var byokAnbieterAnthropicRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-anthropic' );
 			var byokAnbieterMistralRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-mistral' );
-			// BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT 23.10.2026).
+			// Anbieter OpenAI.
 			var byokAnbieterOpenaiRadio = document.getElementById( 'ki-berater-settings-byok-anbieter-openai' );
 
 			if ( platformRadio ) {
@@ -2348,7 +2290,7 @@
 			}
 
 			updateEskalationZielVisibility();
-			// Folgeauftrag ("drei generische Beispiele sofort sichtbar"):
+			// Drei generische Beispiele sofort sichtbar,
 			// unabhaengig von jedem Netzwerk-Aufruf, direkt beim Laden -
 			// renderTonalitySuggestions() ersetzt sie spaeter automatisch
 			// durch echte Ergebnisse, sobald handleTonalityAnalyzeClick()
@@ -2356,8 +2298,7 @@
 			// geleert, siehe renderTonalitySuggestions()), da es sich um
 			// dieselbe Render-Funktion handelt.
 			renderTonalitySuggestions( GENERIC_TONALITY_PRESETS );
-			// Folgeauftrag "Nachtraegliche Geheimnis-Erzeugung fuer
-			// Bestandsmandanten" TEIL B: unabhaengig von jedem Netzwerk-
+			// Unabhaengig von jedem Netzwerk-
 			// Aufruf, direkt beim Laden - config.apiSecret kommt bereits
 			// server-seitig aus wp_options (siehe admin/settings-page.php),
 			// kein GET /tenants/me noetig, um zu wissen, OB eines existiert.

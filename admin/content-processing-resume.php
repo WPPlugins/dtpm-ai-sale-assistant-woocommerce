@@ -1,13 +1,12 @@
 <?php
 /**
- * Stuendlicher Fortsetzungs-Check fuer die Produktabdeckung-Verarbeitung
- * (Folgeauftrag "Zuverlaessigkeit der Produktabdeckung-Verarbeitung" TEIL B).
+ * Stuendlicher Fortsetzungs-Check fuer die Produktabdeckung-Verarbeitung.
  *
- * Ausgangslage (siehe Diagnose desselben Auftrags): POST /content/process-
+ * Ausgangslage: POST /content/process-
  * subcategory startet process_all_products() (admin/content.py) als FastAPI
  * BackgroundTask - das uebersteht das Schliessen des anfragenden Browser-Tabs,
  * NICHT aber einen kompletten Prozess-Absturz/-Neustart (Deployment, Crash)
- * mitten im Lauf. TEIL A (admin/content.py) faengt bereits JEDEN Fehler bei
+ * mitten im Lauf. admin/content.py faengt bereits JEDEN Fehler bei
  * EINEM Produkt/Paeckchen ab und macht mit dem Rest weiter - was NICHT
  * abgefangen werden kann, ist der Prozess selbst, der mitten im Lauf
  * verschwindet. Genau DAS faengt dieser Cron ab: er erkennt eine
@@ -26,13 +25,12 @@
  * NUR bei 0 < processed_count < total - ein Anfang ist sichtbar gemacht
  * worden, aber noch nicht abgeschlossen. Einzige (bewusst akzeptierte)
  * Luecke: ein Absturz VOR dem allerersten erfolgreich verarbeiteten Produkt
- * (processed_count bleibt 0) wird dadurch NICHT erkannt - nach TEIL A (jeder
- * Paeckchen-/Produktfehler wird abgefangen, nicht nur ein kompletter
- * Prozess-Absturz) ist das ein sehr viel selteneres Ereignis als vorher, aber
- * theoretisch weiterhin moeglich. Ohne einen eigenen "Verarbeitung X um Y Uhr
+ * (processed_count bleibt 0) wird dadurch NICHT erkannt - da jeder
+ * Paeckchen-/Produktfehler bereits abgefangen wird, ist das selten, aber
+ * theoretisch moeglich. Ohne einen eigenen "Verarbeitung X um Y Uhr
  * gestartet"-Zeitstempel (den es aktuell nirgends gibt) laesst sich dieser
- * Fall nicht von "noch nie gestartet" unterscheiden - ein groesserer,
- * eigener Schema-Auftrag, hier bewusst nicht mitgezogen.
+ * Fall nicht von "noch nie gestartet" unterscheiden - das braucht eine
+ * Schema-Aenderung und ist hier bewusst nicht umgesetzt.
  *
  * Kein eigener Endpunkt/keine eigene Zaehl-Logik auf Kern-API-Seite noetig:
  * dieser Cron nutzt ausschliesslich bereits bestehende Endpunkte (GET
@@ -59,12 +57,12 @@
  * Dauerfehlern sind die failed_skus-Log-Eintraege in admin/content.py
  * (process_all_products()) die richtige Stelle, das zu bemerken.
  *
- * Kapselungsregel (ARCHITECTURE.md Abschnitt 2): Registrierung
+ * Kapselungsregel: Registrierung
  * (wp_schedule_event()) und Deregistrierung des Cron-Jobs passiert in
  * ki-berater.php bei Plugin-Aktivierung/-Deaktivierung, ruft aber die
  * Funktionen dieser Datei auf - gleiches Prinzip wie admin/availability-sync.php/
  * admin/testmonat-check.php. Braucht ki_berater_fetch_content_products_for_category()
- * aus admin/content-page.php (Fund 09.10.2026, siehe
+ * aus admin/content-page.php (siehe
  * ki_berater_resume_content_processing_for_subcategory() unten fuer die volle
  * Begruendung) - deshalb erst NACH dieser Datei in ki-berater.php eingebunden
  * (siehe dort).
@@ -110,12 +108,12 @@ function ki_berater_unschedule_content_processing_resume() {
  * admin/availability-sync.php.
  */
 function ki_berater_run_content_processing_resume() {
-	// Folgeauftrag "AK-63, konkreter Fix": OHNE JEDE Netzwerkanfrage
+	// OHNE JEDE Netzwerkanfrage
 	// abbrechen, falls lokal noch keine vollstaendig eingerichtete
 	// Verbindung besteht (siehe ki-berater.php
-	// ki_berater_hat_eingerichtete_verbindung()) - vorher wurde hier NUR
-	// tenant_id geprueft, ein fehlendes api_secret loeste die Anfrage
-	// trotzdem aus, sie scheiterte dann erst serverseitig mit 401.
+	// ki_berater_hat_eingerichtete_verbindung()) - nur tenant_id zu pruefen
+	// reicht nicht, ein fehlendes api_secret wuerde die Anfrage trotzdem
+	// ausloesen, sie scheiterte dann erst serverseitig mit 401.
 	if ( ! ki_berater_hat_eingerichtete_verbindung() || ! function_exists( 'wc_get_product' ) ) {
 		return;
 	}
@@ -128,6 +126,13 @@ function ki_berater_run_content_processing_resume() {
 		// nicht wollen: 0 verarbeitete Produkte heisst "noch nie gestartet",
 		// siehe Docblock oben - kein automatischer Erst-Start.
 		if ( empty( $item['subcategory_id'] ) || empty( $item['processed_count'] ) ) {
+			continue;
+		}
+		// Die gerade von der Verarbeitungs-Warteschlange betreute Subkategorie
+		// (admin/verarbeitung-warteschlange.php) ueberwacht und setzt diese
+		// selbst fort - hier nicht ein zweites Mal anstossen.
+		if ( function_exists( 'ki_berater_warteschlange_aktive_subkategorie' )
+			&& $item['subcategory_id'] === ki_berater_warteschlange_aktive_subkategorie() ) {
 			continue;
 		}
 
@@ -221,7 +226,7 @@ function ki_berater_fetch_content_state_for_resume( $subcategory_id, $tenant_id 
  * bestaetigten RELEVANTEN Variationsattribut-Namen einer Subkategorie,
  * dieselbe Berechnung (bestaetigt UND relevant) wie
  * fetchRelevantAttributeNames() in js/content.js fuer den Browser-Pfad
- * (Fund 09.10.2026, siehe ki_berater_resume_content_processing_for_subcategory()
+ * (siehe ki_berater_resume_content_processing_for_subcategory()
  * unten). Leeres Array bei jedem Fehler (Netzwerk, Nicht-200, kaputtes
  * JSON) - dieselbe konservative "zaehlt wie nicht relevant"-Regel wie in
  * ki_berater_expand_variable_product_for_content() (admin/content-page.php):
@@ -267,19 +272,19 @@ function ki_berater_fetch_relevant_attribute_names_for_resume( $subcategory_id, 
  * still ab (return), gleiches "kein eigener Aufrufer/Fehlerkanal"-Prinzip
  * wie die uebrigen Cron-Callbacks in diesem Plugin.
  *
- * BUGFIX (Fund 09.10.2026, Abgleich Shopify-Projekt gegen Kern-API): bisher
- * ueber ki_berater_fetch_sample_products() (admin/category-analysis-page.php)
- * ermittelt - die liefert IMMER genau EINE Zeile je WooCommerce-Vaterprodukt
- * mit dessen eigener (oft leerer) SKU/Preis, OHNE jede Varianten-
- * Aufschluesselung. Der Browser-Pfad (ki_berater_fetch_content_products_for_category(),
- * admin/content-page.php) gruppiert dagegen korrekt nach den RELEVANTEN
- * unterscheidenden Attributen (siehe ki_berater_expand_variable_product_for_content()
- * dort). Ein Variationsprodukt mit mehreren relevanten Gruppen wurde dadurch
- * im stuendlichen Cron faelschlich nur als EIN Eintrag mit der falschen
- * SKU/dem falschen Preis (Vaterprodukt statt Variante) gezaehlt/gemeldet -
- * jetzt dieselbe Funktion wie der Browser-Pfad, mit denselben bestaetigten
- * relevant_attributes (siehe ki_berater_fetch_relevant_attribute_names_for_resume()
- * oben). Dedup jetzt ueber sku statt vaterprodukt_id - echte, unterschiedliche
+ * Bewusst NICHT ki_berater_fetch_sample_products()
+ * (admin/category-analysis-page.php) - die liefert IMMER genau EINE Zeile je
+ * WooCommerce-Vaterprodukt mit dessen eigener (oft leerer) SKU/Preis, OHNE
+ * jede Varianten-Aufschluesselung. Ein Variationsprodukt mit mehreren
+ * relevanten Gruppen wuerde dadurch nur als EIN Eintrag mit der falschen
+ * SKU/dem falschen Preis (Vaterprodukt statt Variante) gezaehlt/gemeldet.
+ * Stattdessen dieselbe Funktion wie der Browser-Pfad
+ * (ki_berater_fetch_content_products_for_category(), admin/content-page.php),
+ * die korrekt nach den RELEVANTEN unterscheidenden Attributen gruppiert
+ * (siehe ki_berater_expand_variable_product_for_content() dort), mit
+ * denselben bestaetigten relevant_attributes (siehe
+ * ki_berater_fetch_relevant_attribute_names_for_resume() oben). Dedup ueber
+ * sku statt vaterprodukt_id - echte, unterschiedliche
  * Varianten-SKUs desselben Vaterprodukts waeren sonst faelschlich als
  * "Duplikat" zusammengefallen (gleiche Begruendung wie
  * ki_berater_ajax_fetch_content_products() in admin/content-page.php).
@@ -343,7 +348,7 @@ function ki_berater_resume_content_processing_for_subcategory( $subcategory_id, 
 					'subcategory_id'         => $subcategory_id,
 					'tenant_id'              => $tenant_id,
 					'products'               => array_values( $remaining ),
-					// AUFTRAG "DT-28" (08.10.2026): $remaining ist NUR die noch
+					// $remaining ist NUR die noch
 					// fehlenden Produkte, NICHT der vollstaendige Katalog -
 					// explizit false, auch wenn das bereits der serverseitige
 					// Default ist (admin/content.py, ContentProcessSubcategoryRequest).

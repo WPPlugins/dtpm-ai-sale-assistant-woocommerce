@@ -1,34 +1,32 @@
 /**
- * Produktabdeckung-Seite (ARCHITECTURE.md Abschnitt 9, Punkt 11 -
- * "Embedding-Grundlage (Folge von 4.2)"). Analog zu js/causal-chain.js
+ * Produktabdeckung-Seite (Embedding-Grundlage auf Basis der
+ * Kausalketten). Analog zu js/causal-chain.js
  * aufgebaut (gleiche Status-Message-Funktionen, gleicher Ladezustands-Stil
  * per setButtonLoading(), gleiches fetchSubcategories()/
  * fetchExternalCategories()-Muster - bewusst dupliziert, nicht importiert,
  * kein Build-Step im Plugin).
  *
  * Ablauf: Subkategorie waehlen -> GET /causal-chains/state pruefen (ohne
- * bestaetigte Kausalkette kein Fortschritt moeglich, siehe Auftrag) -> externe
+ * bestaetigte Kausalkette kein Fortschritt moeglich) -> externe
  * Kategorien ermitteln -> ALLE zugeordneten Produkte per WP-AJAX laden (siehe
  * admin/content-page.php, KEIN Limit anders als bei den Kausalketten-
  * Kandidaten) -> gegen GET /content/state abgleichen -> "X von Y Produkten
  * verarbeitet".
  *
- * "Verbleibende verarbeiten"/"Alle neu verarbeiten" rufen jetzt EINMALIG
+ * "Verbleibende verarbeiten"/"Alle neu verarbeiten" rufen EINMALIG
  * POST /content/process-subcategory mit der KOMPLETTEN (verbleibenden bzw.
  * vollstaendigen) Produktliste auf - die Kern-API startet die eigentliche
  * Paeckchen-Verarbeitung serverseitig als Hintergrund-Task
  * (admin/content.py, process_all_products()) und antwortet SOFORT, ohne auf
- * Fertigstellung zu warten. Diese Seite steuert die Verarbeitung selbst NICHT
- * mehr - sie pollt nur noch alle POLL_INTERVAL_MS GET /content/state, um den
+ * Fertigstellung zu warten. Diese Seite steuert die Verarbeitung selbst
+ * NICHT - sie pollt nur alle POLL_INTERVAL_MS GET /content/state, um den
  * Fortschritt anzuzeigen, SOLANGE die Seite offen bleibt. Schliessen des
  * Tabs bricht die Hintergrundverarbeitung NICHT ab (laeuft serverseitig
  * unabhaengig weiter) - ein Neustart des uvicorn-Prozesses dagegen schon
  * (siehe admin/content.py, Modul-Docstring: FastAPI BackgroundTasks sind ein
- * bewusst einfacherer Zwischenschritt zu einer echten Job Queue,
- * ARCHITECTURE.md Abschnitt 2, "bisher nicht gebaut").
+ * bewusst einfacherer Zwischenschritt zu einer echten Job Queue).
  *
- * Folgeauftrag "Inkrementelle Verarbeitung": "Alle neu verarbeiten" schickt
- * jetzt einfach die VOLLSTAENDIGE Produktliste an POST
+ * "Alle neu verarbeiten" schickt die VOLLSTAENDIGE Produktliste an POST
  * /content/process-subcategory, OHNE vorher zu loeschen -
  * process_all_products() (admin/content.py) entscheidet serverseitig selbst
  * je Produkt (per WooCommerce date_modified_gmt gegen das gespeicherte
@@ -36,8 +34,8 @@
  * muss - unveraenderte Produkte bleiben unangetastet, kein unnoetiger
  * Claude-/Mistral-Aufruf dafuer.
  *
- * "Force: alle vollstaendig neu verarbeiten" ist der bisherige, weiterhin
- * verfuegbare Vollstaendig-Fall: loescht zuerst per DELETE
+ * "Force: alle vollstaendig neu verarbeiten" ist der Vollstaendig-Fall:
+ * loescht zuerst per DELETE
  * /content/{subcategory_id} ALLE bestehenden product_embeddings-Zeilen
  * (siehe admin/content.py, reset_content()) - erst dadurch kann sich die
  * Dimensions-Fixierung (core/tracking/content_draft.py, fixed_dimensions)
@@ -49,14 +47,11 @@
  * hat und ALLE Produkte unabhaengig von ihrem eigenen Aenderungsdatum neu
  * bewertet werden muessen.
  *
- * Folgeauftrag "Hinweis auf veraltete Produktabdeckung bei Kausalketten-
- * Update": renderOutdatedOverview() zeigt einen DAUERHAFTEN Hinweisblock
+ * renderOutdatedOverview() zeigt einen DAUERHAFTEN Hinweisblock
  * (analog zur "Noch offen"-Uebersicht) fuer jede Subkategorie, deren
  * bereits verarbeitete Produkte laut admin/content.py (GET
  * /content/overview) ueberwiegend noch auf einer AELTEREN
- * Kausalketten-Version basieren als der aktuell aktiven - ersetzt den
- * bisherigen einmaligen Hinweis direkt nach dem Speichern auf der
- * Kausalketten-Seite (dtpm-ai-sale-assistant-woocommerce/admin/js/causal-chain.js).
+ * Kausalketten-Version basieren als der aktuell aktiven.
  */
 ( function () {
 	'use strict';
@@ -64,23 +59,20 @@
 	var config = ( typeof window !== 'undefined' && window.kiBeraterContentConfig ) || {};
 	var apiUrl = config.apiUrl || 'https://api.dt-pm.eu';
 	var tenantId = config.tenantId || '';
-	// Folgeauftrag "Zugriffsschutz" TEIL A: NUR fuer die tenant_id-
+	// X-Tenant-Secret: NUR fuer die tenant_id-
 	// tragenden Kern-API-Aufrufe dieser Datei noetig (GET /subcategories,
 	// POST /content/process-subcategory, GET /content/overview) - die
-	// uebrigen Aufrufe hier nehmen subcategory_id entgegen und bleiben
-	// unveraendert.
+	// uebrigen Aufrufe hier nehmen subcategory_id entgegen.
 	var apiSecret = config.apiSecret || '';
 	var ajaxUrl = config.ajaxUrl || '';
 	var ajaxFetchProductsAction = config.fetchProductsAction || 'ki_berater_fetch_content_products';
 	var ajaxFetchProductsNonce = config.fetchProductsNonce || '';
-	// Folgeauftrag "Varianten-Attribut-Klassifizierung als Onboarding-Schritt"
-	// (TEIL C) - siehe fetchVariationAttributeSamples() unten.
+	// Varianten-Attribut-Klassifizierung - siehe fetchVariationAttributeSamples() unten.
 	var ajaxFetchVariationAttributeSamplesAction =
 		config.fetchVariationAttributeSamplesAction || 'ki_berater_fetch_variation_attribute_samples';
 	var ajaxFetchVariationAttributeSamplesNonce = config.fetchVariationAttributeSamplesNonce || '';
 
-	// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache" TEIL B:
-	// ALLE sichtbaren Text-Literale kommen jetzt aus admin/content-page.php
+	// ALLE sichtbaren Text-Literale kommen aus admin/content-page.php
 	// (dort __()-gewrappt) - siehe frontend/js/chat-widget.js fuer dieselbe
 	// Begruendung/dasselbe Muster. Reine Notfall-Fallbacks unten.
 	var strings = config.strings || {};
@@ -106,8 +98,7 @@
 	var STR_PLEASE_SELECT = strings.pleaseSelect || 'Please select...';
 	var STR_STANDALONE_VARIANT = strings.standaloneVariant || 'Standalone variant (recommended individually)';
 	var STR_ORDER_OPTION_ONLY = strings.orderOptionOnly || 'Order option only (customer chooses at checkout)';
-	// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder" TEIL A
-	// Punkt 5 - siehe renderVariationGateRow() unten.
+	// Tooltip-Text fuer das Varianten-Gate - siehe renderVariationGateRow() unten.
 	var STR_VARIATION_GATE_TOOLTIP =
 		strings.variationGateTooltip ||
 		'Choose "Standalone variant" if the values are different enough to recommend separately in the chat (e.g. different scents or materials). Choose "Order option only" if it\'s just a checkout choice with no advisory relevance (e.g. a color option or package size that doesn\'t change which product fits the customer).';
@@ -131,11 +122,9 @@
 		strings.processingStartFailedPrefix || 'Processing could not be started: ';
 	var STR_ALL_PRODUCTS_ALREADY_PROCESSED =
 		strings.allProductsAlreadyProcessed || 'All products have already been processed.';
-	// Folgeauftrag "Inkrementelle Verarbeitung": "Alle neu verarbeiten"
-	// loescht nichts mehr, deshalb keine "wird geloescht"-Warnung mehr in
-	// diesem Text - der bisherige, vollstaendig destruktive Text lebt jetzt
-	// unter STR_CONFIRM_FORCE_REPROCESS_ALL fuer den neuen Force-Button
-	// weiter.
+	// "Alle neu verarbeiten" loescht nichts, deshalb keine "wird geloescht"-
+	// Warnung in diesem Text - der vollstaendig destruktive Text steht unter
+	// STR_CONFIRM_FORCE_REPROCESS_ALL fuer den Force-Button.
 	var STR_CONFIRM_REPROCESS_ALL =
 		strings.confirmReprocessAll ||
 		'Reprocess all products? Existing embedding texts for unchanged products are kept - only new or changed products are (re-)processed with AI.';
@@ -171,13 +160,12 @@
 
 	// Abstand zwischen zwei Fortschritts-Abfragen (GET /content/state),
 	// solange eine Hintergrundverarbeitung laeuft - "alle paar Sekunden"
-	// laut Auftrag, an dieser einen Stelle konfigurierbar.
+	// an dieser einen Stelle konfigurierbar.
 	var POLL_INTERVAL_MS = 5000;
 	var pollTimer = null;
 
-	// Folgeauftrag "Free-Tarif-Kataloggrenze + Statusmeldung bei hoher
-	// Auslastung" (26.09.2026, Lastspitzen-Auftrag "100 Freemium-Signups"):
-	// GET /content/state hat KEINEN eigenen "laeuft noch"/Warteschlangen-
+	// Statusmeldung bei hoher Auslastung: GET /content/state hat KEINEN
+	// eigenen "laeuft noch"/Warteschlangen-
 	// Status (siehe startPolling()-Docstring) - ohne jede Erklaerung wirkt
 	// ein lange unveraenderter Zaehler wie ein Fehler, nicht wie normale
 	// Wartezeit unter hoher plattformweiter Last (siehe core/llm/
@@ -188,15 +176,15 @@
 	// siehe admin/content.py _MAX_PARALLEL_PACKAGES-Kommentar) - verhindert
 	// Fehlalarme im normalen Einzel-Mandanten-Betrieb, greift nur bei
 	// tatsaechlich ungewoehnlich langen Stillstaenden (z. B. plattformweite
-	// Warteschlange unter hoher Last). Bewusst KEINE exakte Position/ETA
-	// (siehe Auftrag, zurueckgestellt) - nur eine einordnende Meldung.
+	// Warteschlange unter hoher Last). Bewusst KEINE exakte Position/ETA -
+	// nur eine einordnende Meldung.
 	var PROGRESS_STALL_THRESHOLD_MS = 180000;
 	var lastProgressChangeTime = null;
 	var lastKnownProcessedCount = -1;
 	var highLoadMessageShown = false;
 
-	// Folgeauftrag "Free-Tarif-Grenze: kein dauerhafter Ausschluss, sondern
-	// Nachrangigkeit": GET /content/state liefert jetzt deferred_count
+	// Free-Tarif-Grenze (Nachrangigkeit statt Ausschluss): GET
+	// /content/state liefert deferred_count
 	// (admin/content.py) - eigene, PRAEZISERE Meldung als die generische
 	// "hohe Nachfrage" oben (die bleibt als Fallback fuer den Fall, dass
 	// Fortschritt aus einem ANDEREN Grund stockt, z. B. bezahlter Tarif
@@ -239,8 +227,8 @@
 	var STATUS_MESSAGE_AUTO_DISMISS_MS = 5000;
 	var statusMessageTimer = null;
 
-	// Folgeauftrag "Varianten-Attribut-Klassifizierung als Onboarding-Schritt"
-	// (TEIL C, GATE): aktueller Klassifizierungs-Entwurf fuer die gewaehlte
+	// Varianten-Attribut-Klassifizierung (GATE): aktueller
+	// Klassifizierungs-Entwurf fuer die gewaehlte
 	// Subkategorie, waehrend das Gate sichtbar ist - je Eintrag
 	// {attribut, beispielwerte, relevant, quelle}. relevant/quelle werden
 	// durch renderVariationGate()/handleVariationGateToggle() aktualisiert,
@@ -338,9 +326,8 @@
 	}
 
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke GET /causal-chains/state": der
-	 * Endpunkt verlangt jetzt tenant_id + X-Tenant-Secret (siehe
-	 * admin/causal_chains.py) - vorher konnte JEDER mit einer bekannten/
+	 * Der Endpunkt verlangt tenant_id + X-Tenant-Secret (siehe
+	 * admin/causal_chains.py) - sonst koennte JEDER mit einer bekannten/
 	 * erratenen subcategory_id die Kausalkette eines BELIEBIGEN Mandanten
 	 * auslesen, kein Unterschied zu fetchCausalChainOverview() oben.
 	 */
@@ -358,18 +345,13 @@
 	}
 
 	/**
-	 * Diagnose "Failed to fetch auf Kausalketten UND Produktabdeckung":
-	 * Sammelendpunkt (siehe admin/causal_chains.py GET /causal-chains/overview,
-	 * dessen Docstring "ein Sammelendpunkt statt N einzelner GET
-	 * /causal-chains/state" explizit js/causal-chain.js nennt - dort bereits
-	 * genutzt, siehe fetchCausalChainOverview() dort). loadSubcategories()
-	 * unten rief bisher PRO Subkategorie fetchCausalChainState() auf (N+1-
-	 * Aufrufe) und wertete davon ausschliesslich state.version aus - genau
-	 * das liefert dieser EINE Aufruf ebenfalls, pro Subkategorie als
+	 * Sammelendpunkt (siehe admin/causal_chains.py GET /causal-chains/overview)
+	 * statt N einzelner GET /causal-chains/state-Aufrufe pro Subkategorie -
+	 * loadSubcategories() unten wertet ausschliesslich version aus, genau das
+	 * liefert dieser EINE Aufruf pro Subkategorie als
 	 * CausalChainOverviewItem.version. /causal-chains/state ist serverseitig
-	 * per Caddy-Konfiguration gesperrt (siehe Diagnose) - diese Migration war
-	 * fuer die Kausalketten-Seite schon erledigt, fuer die Produktabdeckung-
-	 * Seite hier bisher nicht nachgezogen.
+	 * per Caddy-Konfiguration gesperrt. js/causal-chain.js nutzt denselben
+	 * Sammelendpunkt (fetchCausalChainOverview() dort).
 	 */
 	function fetchCausalChainOverview() {
 		return fetch( apiUrl + '/causal-chains/overview?tenant_id=' + encodeURIComponent( tenantId ), {
@@ -382,8 +364,7 @@
 		} );
 	}
 
-	// Folgeauftrag "Zugriffsschutz fuer die verbleibenden Endpunkte":
-	// GET /subcategories/{id}/external-categories nimmt jetzt tenant_id
+	// GET /subcategories/{id}/external-categories nimmt tenant_id
 	// entgegen, braucht deshalb X-Tenant-Secret (gleiches Muster wie
 	// fetchCausalChainOverview() oben).
 	function fetchExternalCategories( subcategoryId ) {
@@ -401,9 +382,7 @@
 	}
 
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke GET /causal-chains/state auf alle
-	 * verbleibenden subcategory_id-Endpunkte uebertragen": tenant_id +
-	 * X-Tenant-Secret ergaenzt.
+	 * tenant_id + X-Tenant-Secret.
 	 */
 	function fetchContentState( subcategoryId ) {
 		return fetch(
@@ -421,8 +400,8 @@
 	/**
 	 * Tatsaechlich vorkommende Variationsattribute + Beispielwerte fuer die
 	 * uebergebenen externen Kategorie-IDs per WP-AJAX (siehe
-	 * admin/content-page.php, ki_berater_ajax_fetch_variation_attribute_samples() -
-	 * Folgeauftrag TEIL B). Leeres Ergebnis heisst: diese Subkategorie hat
+	 * admin/content-page.php, ki_berater_ajax_fetch_variation_attribute_samples()).
+	 * Leeres Ergebnis heisst: diese Subkategorie hat
 	 * (aktuell) KEINE Variationsprodukte - das GATE in loadCoverage() greift
 	 * dann gar nicht erst.
 	 */
@@ -461,8 +440,7 @@
 	 * angesprochen, WP-AJAX nur fuer WooCommerce-Daten, siehe Modul-Docstring).
 	 */
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke ... uebertragen": tenant_id +
-	 * X-Tenant-Secret ergaenzt.
+	 * tenant_id + X-Tenant-Secret.
 	 */
 	function fetchVariationAttributesState( subcategoryId ) {
 		return fetch(
@@ -478,10 +456,9 @@
 	}
 
 	/**
-	 * Bugfix (Folgeauftrag "Zaehl-Inkonsistenz Noch-offen vs. Detailansicht"):
-	 * die bestaetigten RELEVANTEN Variationsattribut-Namen einer Subkategorie -
+	 * Die bestaetigten RELEVANTEN Variationsattribut-Namen einer Subkategorie -
 	 * dieselbe Berechnung (bestaetigt UND relevant), die loadCoverage() fuer
-	 * die Detailansicht bereits verwendet (siehe dort), jetzt als eigene
+	 * die Detailansicht verwendet (siehe dort), als eigene
 	 * Funktion, damit loadOpenOverview() sie ebenfalls nutzen kann. Noch
 	 * unbestaetigte Attribute fehlen hier automatisch (nicht Teil des
 	 * GET /variation-attributes-Ergebnisses, siehe admin/variation_attributes.py) -
@@ -506,18 +483,16 @@
 	 * speichert NICHT, siehe admin/variation_attributes.py.
 	 */
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke ... uebertragen": tenant_id im
-	 * Body + X-Tenant-Secret-Header ergaenzt.
+	 * tenant_id im Body + X-Tenant-Secret-Header.
 	 *
-	 * Bugfix "Modellnamen-Anomalie" Punkt 4 (05.10.2026): bei einem
-	 * KI-Dienst-Ausfall liefert admin/variation_attributes.py jetzt
+	 * Bei einem KI-Dienst-Ausfall liefert admin/variation_attributes.py
 	 * HTTPException(502, detail="...") statt eines unbehandelten 500 (siehe
 	 * dort) - gleiches Auslesemuster wie settings.js analyzeTonality() fuer
 	 * POST /tonality/analyze: response.json() wird versucht, body.detail
 	 * bei Erfolg ANSTELLE der generischen STR_ANALYSIS_START_FAILED-Meldung
 	 * geworfen. Der .catch() faengt den Fall ab, dass response.json()
 	 * selbst fehlschlaegt (z. B. bei einem nicht-JSON-Fehlerkoerper), dann
-	 * bleibt es bei der alten, generischen Meldung.
+	 * bleibt es bei der generischen Meldung.
 	 */
 	function analyzeVariationAttributes( subcategoryId, attributeSamples ) {
 		return fetch( apiUrl + '/variation-attributes/analyze', {
@@ -553,8 +528,7 @@
 	 * subcategory_id, siehe admin/variation_attributes.py.
 	 */
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke ... uebertragen": tenant_id im
-	 * Body + X-Tenant-Secret-Header ergaenzt.
+	 * tenant_id im Body + X-Tenant-Secret-Header.
 	 */
 	function confirmVariationAttributes( subcategoryId, attributes ) {
 		return fetch( apiUrl + '/variation-attributes/confirm', {
@@ -576,7 +550,7 @@
 	 * ALLE Produkte der uebergebenen externen Kategorie-IDs per WP-AJAX (siehe
 	 * admin/content-page.php) - bewusst KEIN Limit/Kappen, anders als
 	 * fetchSampleProducts() in js/causal-chain.js. relevantAttributeNames
-	 * (Folgeauftrag TEIL C): die bereits bestaetigten relevanten
+	 * sind die bereits bestaetigten relevanten
 	 * Variationsattribut-Namen dieser Subkategorie (siehe loadCoverage()) -
 	 * steuert serverseitig, ob ein Variationsprodukt als eine Zeile
 	 * (Vaterprodukt) oder eine Zeile je Variante geliefert wird (siehe
@@ -615,14 +589,13 @@
 	 * POST /process-subcategory). Die eigentliche Paeckchen-Verarbeitung
 	 * laeuft danach serverseitig unabhaengig von dieser Seite weiter.
 	 *
-	 * AUFTRAG "DT-28" (08.10.2026): vollstaendigerKatalog MUSS exakt angeben,
+	 * vollstaendigerKatalog MUSS exakt angeben,
 	 * ob products der VOLLSTAENDIGE aktuelle Katalog dieser Subkategorie ist
 	 * (true, "Alle neu verarbeiten"/"Force") oder nur eine Teilliste (false,
 	 * "Verbleibende verarbeiten") - process_all_products() bereinigt sonst
 	 * faelschlich alles, was NICHT in products steht, als vermeintlich
 	 * verwaist (siehe admin/content.py, ContentProcessSubcategoryRequest.
-	 * vollstaendiger_katalog - echter Produktions-Beinahvorfall DT-28, von
-	 * dessen eigener Sicherheitsschwelle aufgehalten).
+	 * vollstaendiger_katalog).
 	 */
 	function processSubcategory( subcategoryId, tenantIdValue, products, vollstaendigerKatalog ) {
 		return fetch( apiUrl + '/content/process-subcategory', {
@@ -664,8 +637,7 @@
 	}
 
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke ... uebertragen": tenant_id als
-	 * Query-Parameter + X-Tenant-Secret-Header ergaenzt.
+	 * tenant_id als Query-Parameter + X-Tenant-Secret-Header.
 	 */
 	function resetContent( subcategoryId ) {
 		return fetch(
@@ -706,27 +678,24 @@
 
 	/**
 	 * Nur Subkategorien mit bereits bestaetigter Kausalkette duerfen ins
-	 * Dropdown (siehe Auftrag - ohne Kausalkette kann /content/draft ohnehin
+	 * Dropdown (ohne Kausalkette kann /content/draft ohnehin
 	 * nur mit 409 abgelehnt werden, siehe admin/content.py). Filtert anhand
 	 * von version (version vorhanden = bestaetigt, siehe
 	 * POST /causal-chains/confirm, admin/causal_chains.py).
 	 *
-	 * Diagnose "Failed to fetch auf Kausalketten UND Produktabdeckung": rief
-	 * bisher PRO Subkategorie GET /causal-chains/state auf (N+1) - dieser
-	 * Pfad ist serverseitig per Caddy-Konfiguration gesperrt (siehe
-	 * Diagnose), deshalb schlugen ALLE diese Aufrufe fehl. Ersetzt durch
-	 * EINEN Aufruf des Sammelendpunkts GET /causal-chains/overview
-	 * (fetchCausalChainOverview() oben) - liefert version fuer ALLE
-	 * Subkategorien des Mandanten in einer Antwort, exakt das einzige Feld,
-	 * das hier ausgewertet wird. js/causal-chain.js nutzt fuer denselben
-	 * Zweck (loadOpenOverview()) bereits denselben Sammelendpunkt.
+	 * Nutzt EINEN Aufruf des Sammelendpunkts GET /causal-chains/overview
+	 * (fetchCausalChainOverview() oben) statt N einzelner GET
+	 * /causal-chains/state (dieser Pfad ist serverseitig per Caddy-
+	 * Konfiguration gesperrt) - liefert version fuer ALLE Subkategorien des
+	 * Mandanten in einer Antwort, exakt das einzige Feld, das hier
+	 * ausgewertet wird.
 	 */
 	function loadSubcategories() {
 		var picker = document.getElementById( 'ki-berater-content-subcategory-picker' );
 		var noSubcategoriesHint = document.getElementById( 'ki-berater-content-no-subcategories-hint' );
 		var noCausalChainsHint = document.getElementById( 'ki-berater-content-no-causal-chains-hint' );
-		// BUGFIX (Fund 10.10.2026, siehe js/tabs.js "ki-berater-tab-activated"):
-		// dieser Aufruf laeuft jetzt bei JEDEM Wechsel zu diesem Tab erneut -
+		// Dieser Aufruf laeuft bei JEDEM Wechsel zu diesem Tab erneut (siehe
+		// js/tabs.js "ki-berater-tab-activated") -
 		// populateSubcategorySelect() baut die <select>-Optionen dabei
 		// komplett neu auf und wuerde ohne diese Zwischenspeicherung die
 		// Auswahl stillschweigend auf "Bitte auswaehlen" zuruecksetzen, selbst
@@ -792,8 +761,7 @@
 	}
 
 	/**
-	 * Folgeauftrag "Hinweis auf veraltete Produktabdeckung bei
-	 * Kausalketten-Update": DAUERHAFTER Hinweisblock (nicht nur ein
+	 * DAUERHAFTER Hinweisblock bei veralteter Produktabdeckung (nicht nur ein
 	 * einmaliger Toast, siehe content-page.php-Docblock am Block selbst) -
 	 * listet jede Subkategorie, deren GET /content/overview-Eintrag
 	 * veraltet_verarbeitet=true meldet (admin/content.py bestimmt das
@@ -827,12 +795,11 @@
 
 		outdatedEntries.forEach( function ( item ) {
 			var listItem = document.createElement( 'li' );
-			// Folgeauftrag "Vodka-Fall": mehrheitlich_verwendete_kausalketten_version
-			// ist null, wenn ALLE eingebetteten SKUs von VOR der
-			// Versionsverfolgung stammen (admin/content.py behandelt das
-			// jetzt trotzdem als veraltet, siehe dort) - in diesem Fall gibt
-			// es keine "alte Version X", die man nennen koennte, die
-			// bisherige "Version X -> Y"-Formulierung waere hier schlicht
+			// mehrheitlich_verwendete_kausalketten_version ist null, wenn ALLE
+			// eingebetteten SKUs von VOR der Versionsverfolgung stammen
+			// (admin/content.py behandelt das trotzdem als veraltet, siehe dort) -
+			// in diesem Fall gibt es keine "alte Version X", die man nennen
+			// koennte, die "Version X -> Y"-Formulierung waere hier schlicht
 			// falsch (erfundener Ausgangswert).
 			listItem.textContent =
 				item.mehrheitlich_verwendete_kausalketten_version === null
@@ -855,11 +822,11 @@
 	}
 
 	/**
-	 * "Noch offen"-Uebersicht (siehe Auftrag): listet alle Subkategorien MIT
+	 * "Noch offen"-Uebersicht: listet alle Subkategorien MIT
 	 * bestaetigter Kausalkette, bei denen processedCount < total ist - direkt
 	 * beim Aufruf des Tabs, unabhaengig von einer Subkategorie-Auswahl.
 	 * Bleibt komplett versteckt, wenn keine Subkategorie zutrifft (z. B. alles
-	 * bereits verarbeitet) - kein leerer Block (siehe Auftrag).
+	 * bereits verarbeitet) - kein leerer Block.
 	 */
 	function renderOpenOverview( entries ) {
 		var container = document.getElementById( 'ki-berater-content-open-overview' );
@@ -870,14 +837,12 @@
 
 		list.innerHTML = '';
 
-		// Haertung (Folgeauftrag "Automatische Bereinigung verwaister
-		// Embeddings..."): processedCount UND total stammen aus zwei
+		// Haertung: processedCount UND total stammen aus zwei
 		// GETRENNTEN Quellen (GET /content/overview zaehlt distinkte
 		// eingebettete SKUs, fetchAllProducts() liefert die aktuelle
 		// WooCommerce-Produktliste) - verwaiste (nicht mehr aktuelle)
-		// Embeddings koennen processedCount ueber total treiben, siehe
-		// real beobachteter Fall (Wein: 446 vs. 445, verursacht durch
-		// Alt-Embeddings nach einer Gruppierungsaenderung). Ein reines
+		// Embeddings koennen processedCount ueber total treiben (z. B. 446
+		// vs. 445 nach einer Gruppierungsaenderung). Ein reines
 		// Math.min() VOR dem "processedCount < total"-Filter wuerde am
 		// Filter-Ergebnis NICHTS aendern, sobald der geclampte Wert exakt
 		// total erreicht (445 < 445 ist weiterhin false) - die
@@ -887,14 +852,12 @@
 		// gemerkt (VOR dem Clamp) - eine ueberzaehlte Subkategorie
 		// bleibt damit explizit in der Liste (mit "0 offen"), eine
 		// tatsaechlich fertige (processedCount === total OHNE
-		// Ueberzaehlung) faellt weiterhin regulaer heraus. Behebt damit
-		// tatsaechlich den beobachteten Fall: faellt die EINZIGE
-		// Subkategorie mit echten offenen Produkten einer Ueberzaehlung
-		// zum Opfer, verschwindet nicht mehr der GESAMTE Block, sondern
-		// nur ihre eigene Zeile zeigt faelschlich "0 offen". Behebt NICHT
-		// die eigentliche Ursache (verwaiste Zeilen) - das macht jetzt
-		// process_all_products() selbst (admin/content.py,
-		// _prune_orphaned_content()).
+		// Ueberzaehlung) faellt weiterhin regulaer heraus. Faellt die EINZIGE
+		// Subkategorie mit echten offenen Produkten einer Ueberzaehlung zum
+		// Opfer, verschwindet so nicht der GESAMTE Block, sondern nur ihre
+		// eigene Zeile zeigt faelschlich "0 offen". Die eigentliche Ursache
+		// (verwaiste Zeilen) bereinigt process_all_products() selbst
+		// (admin/content.py, _prune_orphaned_content()).
 		entries = entries.map( function ( entry ) {
 			return {
 				subcategoryName: entry.subcategoryName,
@@ -915,10 +878,8 @@
 
 		openEntries.forEach( function ( entry ) {
 			var listItem = document.createElement( 'li' );
-			// Bugfix: zeigte bisher entry.processedCount (die bereits
-			// VERARBEITETE Anzahl) direkt neben dem Label "offen" - z. B.
-			// "426 von 442 offen" bei tatsaechlich nur 16 offenen Produkten.
-			// "offen" muss die DIFFERENZ sein, nicht die verarbeitete Zahl.
+			// "offen" muss die DIFFERENZ sein, nicht die verarbeitete Zahl
+			// (entry.processedCount).
 			var openCount = entry.total - entry.processedCount;
 			listItem.textContent =
 				entry.subcategoryName + ': ' + openCount + STR_OPEN_OVERVIEW_MIDDLE + entry.total + STR_OPEN_OVERVIEW_SUFFIX;
@@ -929,13 +890,11 @@
 	}
 
 	// Hoechstens so viele fetchExternalCategories()+fetchAllProducts()-Ketten
-	// laufen gleichzeitig in loadOpenOverview() - vorher liefen ALLE
-	// Subkategorien parallel per Promise.all() los, was bei jedem Seitenaufruf
-	// unbegrenzt viele, ungedrosselte WooCommerce-Vollkatalog-Abfragen
-	// (fetchAllProducts() ohne Limit) gleichzeitig ausloeste und damit u. a.
-	// den Fetch der gerade ausgewaehlten Subkategorie (loadCoverage()) um die
-	// Browser-Verbindungslimits/WordPress-Worker-Kapazitaet konkurrieren
-	// liess (siehe Auftrag).
+	// laufen gleichzeitig in loadOpenOverview() - ungedrosselt wuerden bei
+	// jedem Seitenaufruf beliebig viele WooCommerce-Vollkatalog-Abfragen
+	// (fetchAllProducts() ohne Limit) gleichzeitig ausgeloest, die u. a. mit
+	// dem Fetch der gerade ausgewaehlten Subkategorie (loadCoverage()) um die
+	// Browser-Verbindungslimits/WordPress-Worker-Kapazitaet konkurrieren.
 	var OPEN_OVERVIEW_CONCURRENCY_LIMIT = 2;
 
 	/**
@@ -993,16 +952,14 @@
 	 * wird sie wiederverwendet statt erneut per WooCommerce abgefragt.
 	 * Fuer alle uebrigen Subkategorien laufen die WP-AJAX-Roundtrips
 	 * gedrosselt statt komplett parallel (siehe OPEN_OVERVIEW_CONCURRENCY_LIMIT
-	 * oben, Auftrag) - nur der Kern-API-Teil (processed_count) bleibt ein
+	 * oben) - nur der Kern-API-Teil (processed_count) bleibt ein
 	 * einzelner Sammelaufruf.
 	 *
-	 * Bugfix (Folgeauftrag "Zaehl-Inkonsistenz Noch-offen vs. Detailansicht"):
-	 * die Gesamtzahl beruecksichtigt jetzt denselben Klassifizierungsstand
-	 * (fetchRelevantAttributeNames()) wie loadCoverage() - vorher lieferte
-	 * diese Uebersicht fuer Subkategorien MIT bereits klassifizierten
-	 * Variationsprodukten eine kleinere, unkorrekte Zahl als die
-	 * Detailansicht (die den echten Stand nutzt), weil sie Variationsprodukte
-	 * pauschal als eine einzige Zeile zaehlte.
+	 * Die Gesamtzahl beruecksichtigt denselben Klassifizierungsstand
+	 * (fetchRelevantAttributeNames()) wie loadCoverage() - sonst wiche sie
+	 * fuer Subkategorien MIT bereits klassifizierten Variationsprodukten von
+	 * der Detailansicht ab, weil Variationsprodukte pauschal als eine
+	 * einzige Zeile gezaehlt wuerden.
 	 */
 	function loadOpenOverview() {
 		fetchContentOverview()
@@ -1022,19 +979,12 @@
 
 						var categoryIdsForOverview = [];
 
-						// Bugfix (Folgeauftrag "Zaehl-Inkonsistenz Noch-offen vs.
-						// Detailansicht"): frueher wurde hier IMMER ein leeres
-						// relevantAttributeNames-Array verwendet ("ungefaehre
-						// Gesamtzahl") - fuer eine Subkategorie mit einem bereits
-						// klassifizierten Variationsprodukt wich das sichtbar von
-						// der Detailansicht ab (die den echten Klassifizierungsstand
-						// nutzt, siehe loadCoverage()), z. B. 443 hier oben vs. 451
-						// dort unten fuer dasselbe Testprodukt. Jetzt derselbe
-						// Abgleich wie in loadCoverage() (fetchRelevantAttributeNames()),
-						// nur EIN zusaetzlicher Kern-API-Aufruf je Subkategorie -
-						// fuer Subkategorien ohne (klassifizierte) Variationsprodukte
-						// liefert er weiterhin ein leeres Array, also unveraendertes
-						// Verhalten.
+						// Derselbe Abgleich wie in loadCoverage() (fetchRelevantAttributeNames()),
+						// sonst wiche die Gesamtzahl fuer eine Subkategorie mit einem bereits
+						// klassifizierten Variationsprodukt sichtbar von der Detailansicht ab.
+						// Nur EIN zusaetzlicher Kern-API-Aufruf je Subkategorie - fuer
+						// Subkategorien ohne (klassifizierte) Variationsprodukte liefert er ein
+						// leeres Array.
 						return fetchExternalCategories( item.subcategory_id )
 							.then( function ( externalCategories ) {
 								categoryIdsForOverview = externalCategories.map( function ( category ) {
@@ -1121,20 +1071,20 @@
 	/**
 	 * Baut EINE Tabellenzeile des Gates: Attributname, Beispielwerte, zwei
 	 * benannte Zustaende als Radiobuttons statt einer Ja/Nein-Checkbox mit
-	 * dem Label "Relevant" (Folgeauftrag "Frageformulierung statt
-	 * relevant/kaufentscheidend") - "Eigenständige Variante (wird einzeln
+	 * dem Label "Relevant":
+	 * "Eigenständige Variante (wird einzeln
 	 * empfohlen)" vs. "Nur Bestelloption (Kunde wählt erst beim Kauf)".
 	 * Intern bleibt es weiterhin das Feld relevant: bool (true =
 	 * eigenstaendige Variante, false = nur Bestelloption, siehe
-	 * admin/variation_attributes.py) - nur die Beschriftung hat sich
-	 * geaendert. Aenderungen aktualisieren direkt den entsprechenden
+	 * admin/variation_attributes.py) - nur die Beschriftung unterscheidet
+	 * sich. Aenderungen aktualisieren direkt den entsprechenden
 	 * Eintrag in currentVariationGateDraft (per Index) UND markieren ihn
 	 * als "manuell" (siehe handleVariationGateConfirmClick()) - unabhaengig
 	 * davon, ob der Haendler den KI-Vorschlag uebernimmt oder abweicht,
 	 * sobald er selbst eine Auswahl trifft.
 	 */
 	/**
-	 * Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": JS-seitiges
+	 * JS-seitiges
 	 * Gegenstueck zu ki_berater_render_tooltip_icon() (ki-berater.php) - fuer
 	 * Felder, die (wie die Varianten-Gate-Zeilen hier) erst zur Laufzeit per
 	 * document.createElement() gebaut werden, kein statisches PHP-Markup
@@ -1347,13 +1297,13 @@
 	 * Subkategorie (Voraussetzung "Kausalkette vorhanden" ist an dieser
 	 * Stelle bereits geprueft, siehe handleSubcategoryChange()).
 	 *
-	 * Folgeauftrag "Varianten-Attribut-Klassifizierung als Onboarding-Schritt"
-	 * (TEIL C, GATE): bevor ueberhaupt Produkte geladen werden, wird zuerst
+	 * Varianten-Attribut-Klassifizierung (GATE): bevor ueberhaupt Produkte
+	 * geladen werden, wird zuerst
 	 * geprueft, ob diese Subkategorie Variationsprodukte hat UND ob deren
 	 * tatsaechlich vorkommende Attribute VOLLSTAENDIG bestaetigt sind (siehe
 	 * admin/variation_attributes.py). Hat die Subkategorie KEINE
-	 * Variationsprodukte (attributeSamples leer): kein Gate, unveraendertes
-	 * Verhalten wie bisher. Fehlt mindestens ein Attribut noch: das Gate
+	 * Variationsprodukte (attributeSamples leer): kein Gate. Fehlt
+	 * mindestens ein Attribut noch: das Gate
 	 * wird angezeigt (inkl. automatischem KI-Vorschlag) und blockiert
 	 * ki-berater-content-body, bis der Haendler bestaetigt hat.
 	 */
@@ -1382,7 +1332,7 @@
 			.then( function ( attributeSamples ) {
 				if ( ! attributeSamples.length ) {
 					// Keine Variationsprodukte in dieser Subkategorie - kein
-					// Gate noetig (siehe Auftrag).
+					// Gate noetig.
 					hideStatusMessage();
 					loadProductsAndState( categoryIdsForSubcategory, [] );
 					return;
@@ -1586,7 +1536,7 @@
 	 * verhindert einen zweiten, parallel gestarteten Verarbeitungsversuch
 	 * ueber einen der jeweils anderen Buttons. vollstaendigerKatalog siehe
 	 * processSubcategory() - von jedem der drei Aufrufer unten explizit
-	 * gesetzt, kein Default hier (AUFTRAG "DT-28").
+	 * gesetzt, bewusst kein Default hier.
 	 */
 	function startProcessing( products, activeButton, otherButtons, vollstaendigerKatalog ) {
 		isProcessing = true;
@@ -1630,16 +1580,15 @@
 		var reprocessAllButton = document.getElementById( 'ki-berater-content-reprocess-all-button' );
 		var forceReprocessAllButton = document.getElementById( 'ki-berater-content-force-reprocess-all-button' );
 		// remaining ist NUR die noch nicht verarbeiteten Produkte, NICHT der
-		// vollstaendige Katalog (AUFTRAG "DT-28").
+		// vollstaendige Katalog.
 		startProcessing( remaining, processRemainingButton, [ reprocessAllButton, forceReprocessAllButton ], false );
 	}
 
 	/**
-	 * Folgeauftrag "Inkrementelle Verarbeitung": schickt jetzt einfach die
-	 * VOLLSTAENDIGE Produktliste, OHNE vorher zu loeschen - der Server
-	 * entscheidet je Produkt selbst, ob eine (Neu-)Verarbeitung noetig ist
+	 * Schickt die VOLLSTAENDIGE Produktliste, OHNE vorher zu loeschen - der
+	 * Server entscheidet je Produkt selbst, ob eine (Neu-)Verarbeitung noetig ist
 	 * (siehe admin/content.py, process_all_products()). Fuer den
-	 * bisherigen, weiterhin destruktiven Vollstaendig-Fall siehe
+	 * destruktiven Vollstaendig-Fall siehe
 	 * handleForceReprocessAllButtonClick() unten.
 	 */
 	function handleReprocessAllButtonClick() {
@@ -1650,13 +1599,12 @@
 		var processRemainingButton = document.getElementById( 'ki-berater-content-process-remaining-button' );
 		var reprocessAllButton = document.getElementById( 'ki-berater-content-reprocess-all-button' );
 		var forceReprocessAllButton = document.getElementById( 'ki-berater-content-force-reprocess-all-button' );
-		// currentAllProducts ist der VOLLSTAENDIGE Katalog (AUFTRAG "DT-28").
+		// currentAllProducts ist der VOLLSTAENDIGE Katalog.
 		startProcessing( currentAllProducts, reprocessAllButton, [ processRemainingButton, forceReprocessAllButton ], true );
 	}
 
 	/**
-	 * Folgeauftrag "Inkrementelle Verarbeitung": der BISHERIGE
-	 * "Alle neu verarbeiten"-Ablauf, jetzt unter eigenem Button - loescht
+	 * Force-Neuverarbeitung (eigener Button) - loescht
 	 * zuerst per DELETE /content/{subcategory_id} (siehe resetContent())
 	 * ALLE bestehenden Embeddings dieser Subkategorie und verarbeitet danach
 	 * ALLE Produkte neu, unabhaengig von ihrem eigenen Aenderungsdatum (z. B.
@@ -1678,7 +1626,7 @@
 		resetContent( selectedSubcategoryId )
 			.then( function () {
 				processedSkuLookup = {};
-				// currentAllProducts ist der VOLLSTAENDIGE Katalog (AUFTRAG "DT-28").
+				// currentAllProducts ist der VOLLSTAENDIGE Katalog.
 				startProcessing( currentAllProducts, forceReprocessAllButton, [
 					processRemainingButton,
 					reprocessAllButton,
@@ -1740,6 +1688,142 @@
 			} );
 	}
 
+	// -----------------------------------------------------------------------
+	// Verarbeitungs-Warteschlange (Entscheidung DT im Chat 30.11.2026): alle
+	// Subkategorien mit freigegebener Kausalkette nacheinander im Hintergrund
+	// verarbeiten. Die eigentliche Arbeit macht der WP-Cron in
+	// admin/verarbeitung-warteschlange.php - diese Seite startet, zeigt den
+	// Stand (Abfrage alle WARTESCHLANGE_POLL_MS, solange sie laeuft) und kann
+	// abbrechen.
+	// -----------------------------------------------------------------------
+	var warteschlangeNonce = config.warteschlangeNonce || '';
+	var WARTESCHLANGE_POLL_MS = 15000;
+	var warteschlangeTimer = null;
+	var STR_QUEUE_RUNNING_PREFIX = strings.queueStatusRunningPrefix || 'Running: ';
+	var STR_QUEUE_DONE = strings.queueStatusDone || 'Done: ';
+	var STR_QUEUE_OF = strings.queueStatusOf || ' of ';
+	var STR_QUEUE_IDLE = strings.queueStatusIdle || 'No processing queue is running.';
+	var STR_QUEUE_WAITING =
+		strings.queueStatusWaiting || 'Starting - the first subcategory follows within a few minutes.';
+	var STR_QUEUE_FINISHED = strings.queueStatusFinished || 'Queue finished.';
+	var STR_QUEUE_SKIPPED_PREFIX = strings.queueSkippedPrefix || 'Skipped: ';
+	var STR_QUEUE_ACTION_FAILED = strings.queueActionFailed || 'The processing queue could not be updated.';
+	var QUEUE_SKIP_REASONS = {
+		gate: strings.queueSkippedGate || 'variation attributes not yet confirmed',
+		keine_kategorien: strings.queueSkippedNoCategories || 'no WooCommerce category assigned',
+		stillstand: strings.queueSkippedStalled || 'processing did not progress',
+		abruf: strings.queueSkippedError || 'could not be loaded',
+	};
+
+	/**
+	 * Reine Funktion: Statuszeile aus dem Stand von
+	 * ki_berater_warteschlange_fuer_anzeige().
+	 */
+	function warteschlangeStatusText( stand ) {
+		if ( ! stand || ! stand.gesamt ) {
+			return STR_QUEUE_IDLE;
+		}
+		var fortschritt = STR_QUEUE_DONE + stand.erledigt + STR_QUEUE_OF + stand.gesamt;
+		if ( ! stand.laeuft ) {
+			return STR_QUEUE_FINISHED + ' ' + fortschritt;
+		}
+		if ( ! stand.aktiv ) {
+			return STR_QUEUE_WAITING + ' ' + fortschritt;
+		}
+		return STR_QUEUE_RUNNING_PREFIX + stand.aktiv + ' · ' + fortschritt;
+	}
+
+	function warteschlangeAufruf( action, method ) {
+		var params = new URLSearchParams();
+		params.set( 'action', action );
+		params.set( 'nonce', warteschlangeNonce );
+		var options = method === 'POST' ? { method: 'POST', body: params } : {};
+		var url = method === 'POST' ? ajaxUrl : ajaxUrl + '?' + params.toString();
+		return fetch( url, options )
+			.then( function ( response ) {
+				return response.json();
+			} )
+			.then( function ( body ) {
+				if ( ! body || ! body.success ) {
+					throw new Error( ( body && body.data && body.data.message ) || STR_QUEUE_ACTION_FAILED );
+				}
+				return body.data;
+			} );
+	}
+
+	function renderWarteschlange( stand ) {
+		var status = document.getElementById( 'ki-berater-content-queue-status' );
+		var skipped = document.getElementById( 'ki-berater-content-queue-skipped' );
+		var startButton = document.getElementById( 'ki-berater-content-queue-start-button' );
+		var cancelButton = document.getElementById( 'ki-berater-content-queue-cancel-button' );
+
+		if ( status ) {
+			status.textContent = warteschlangeStatusText( stand );
+		}
+		if ( skipped ) {
+			skipped.innerHTML = '';
+			( ( stand && stand.uebersprungen ) || [] ).forEach( function ( eintrag ) {
+				var item = document.createElement( 'li' );
+				item.textContent =
+					STR_QUEUE_SKIPPED_PREFIX + eintrag.name + ' (' + ( QUEUE_SKIP_REASONS[ eintrag.grund ] || eintrag.grund ) + ')';
+				skipped.appendChild( item );
+			} );
+		}
+		var laeuft = Boolean( stand && stand.laeuft );
+		if ( startButton ) {
+			startButton.style.display = laeuft ? 'none' : '';
+		}
+		if ( cancelButton ) {
+			cancelButton.style.display = laeuft ? '' : 'none';
+		}
+
+		if ( warteschlangeTimer ) {
+			clearTimeout( warteschlangeTimer );
+			warteschlangeTimer = null;
+		}
+		if ( laeuft ) {
+			warteschlangeTimer = setTimeout( ladeWarteschlange, WARTESCHLANGE_POLL_MS );
+		}
+	}
+
+	function ladeWarteschlange() {
+		if ( ! warteschlangeNonce ) {
+			return;
+		}
+		warteschlangeAufruf( 'ki_berater_warteschlange_stand', 'GET' )
+			.then( renderWarteschlange )
+			.catch( function () {
+				// Nicht fatal - die Warteschlange ist ein Zusatz, die
+				// Einzelverarbeitung unten funktioniert unabhaengig davon.
+			} );
+	}
+
+	function handleWarteschlangeStarten() {
+		var button = document.getElementById( 'ki-berater-content-queue-start-button' );
+		setButtonLoading( button, true );
+		warteschlangeAufruf( 'ki_berater_warteschlange_starten', 'POST' )
+			.then( renderWarteschlange )
+			.catch( function ( error ) {
+				showStatusMessage( error.message, 'error', false );
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+			} );
+	}
+
+	function handleWarteschlangeAbbrechen() {
+		var button = document.getElementById( 'ki-berater-content-queue-cancel-button' );
+		setButtonLoading( button, true );
+		warteschlangeAufruf( 'ki_berater_warteschlange_abbrechen', 'POST' )
+			.then( renderWarteschlange )
+			.catch( function ( error ) {
+				showStatusMessage( error.message, 'error', false );
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+			} );
+	}
+
 	if ( typeof document !== 'undefined' ) {
 		document.addEventListener( 'DOMContentLoaded', function () {
 			var select = document.getElementById( 'ki-berater-content-subcategory-select' );
@@ -1771,23 +1855,31 @@
 			if ( variationGateConfirmButton ) {
 				variationGateConfirmButton.addEventListener( 'click', handleVariationGateConfirmClick );
 			}
+			var queueStartButton = document.getElementById( 'ki-berater-content-queue-start-button' );
+			var queueCancelButton = document.getElementById( 'ki-berater-content-queue-cancel-button' );
+			if ( queueStartButton ) {
+				queueStartButton.addEventListener( 'click', handleWarteschlangeStarten );
+			}
+			if ( queueCancelButton ) {
+				queueCancelButton.addEventListener( 'click', handleWarteschlangeAbbrechen );
+			}
 
 			loadSubcategories();
 			loadOpenOverview();
+			ladeWarteschlange();
 
-			// BUGFIX (Fund 10.10.2026, Dirk, siehe js/tabs.js fuer die volle
-			// Begruendung): ohne Seiten-Reload zeigte dieser Tab nach einem
-			// rein client-seitigen Wechsel weiterhin den Stand von VOR einer
-			// zwischenzeitlich in "Kausalketten" bestaetigten Kausalkette
-			// ("noch keine Kausalkette bestaetigt"). loadSubcategories()/
-			// loadOpenOverview() sind beide bereits vollstaendig idempotent -
-			// ein erneuter Aufruf bei JEDEM Wechsel zu diesem Tab ist deshalb
-			// gefahrlos.
+			// Erneut laden bei jedem Tab-Wechsel (siehe js/tabs.js): sonst zeigt
+			// dieser Tab nach einem rein client-seitigen Wechsel weiterhin den Stand
+			// von VOR einer zwischenzeitlich in "Kausalketten" bestaetigten
+			// Kausalkette. loadSubcategories()/loadOpenOverview() sind beide
+			// idempotent - ein erneuter Aufruf bei JEDEM Wechsel zu diesem Tab ist
+			// deshalb gefahrlos.
 			if ( typeof document.addEventListener === 'function' ) {
 				document.addEventListener( 'ki-berater-tab-activated', function ( event ) {
 					if ( event.detail && event.detail.panelId === 'ki-berater-tab-panel-content' ) {
 						loadSubcategories();
 						loadOpenOverview();
+						ladeWarteschlange();
 					}
 				} );
 			}

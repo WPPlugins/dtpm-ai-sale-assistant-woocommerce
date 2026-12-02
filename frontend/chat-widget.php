@@ -1,59 +1,47 @@
 <?php
 /**
- * Chat-Widget-Rahmen (ARCHITECTURE.md Abschnitt 4.8, Punkt 2): Shop-
- * Frontend, NICHT wp-admin - eigener Hook wp_enqueue_scripts (nicht
- * admin_enqueue_scripts) und wp_footer statt einer wp-admin-Seite. Rendert
- * selbst nur ein minimales, leeres Wurzel-Element - der gesamte Chat wird
- * client-seitig in einem Shadow-DOM-Container aufgebaut (siehe
- * frontend/js/chat-widget.js), um Style-Kollisionen mit dem Shop-Theme in
- * beide Richtungen zu vermeiden (Design-Entscheidung, siehe ARCHITECTURE.md
- * 4.8, Punkt 2: "verhindert Style-Kollisionen ... in beide Richtungen").
+ * Chat-Widget-Rahmen: Shop-Frontend, NICHT wp-admin - eigener Hook
+ * wp_enqueue_scripts (nicht admin_enqueue_scripts) und wp_footer statt
+ * einer wp-admin-Seite. Rendert selbst nur ein minimales, leeres
+ * Wurzel-Element - der gesamte Chat wird client-seitig in einem
+ * Shadow-DOM-Container aufgebaut (siehe frontend/js/chat-widget.js), um
+ * Style-Kollisionen mit dem Shop-Theme in beide Richtungen zu vermeiden.
  *
  * Komplett getrennt vom wp-admin-Dashboard (admin/dashboard-page.php) -
- * kein gemeinsamer Code, kein gemeinsames CSS/JS-Bundle, siehe Auftrag.
+ * kein gemeinsamer Code, kein gemeinsames CSS/JS-Bundle.
  *
- * Empfehlungs-Anbindung (Folgeauftrag): ki_berater_ajax_fetch_products_by_skus()
- * unten war bisher der EINZIGE AJAX-Handler in diesem Plugin, der
- * zusaetzlich zu wp_ajax_ auch wp_ajax_nopriv_ registriert - alle anderen
- * (admin/*.php) sind current_user_can('manage_options')-geschuetzte
- * wp-admin-Werkzeuge. ki_berater_ajax_fetch_storefront_token() unten
- * (DT-45) ist jetzt der ZWEITE - beide bedienen anonyme Shop-Kunden im
- * Chat-Widget.
+ * ki_berater_ajax_fetch_products_by_skus() und
+ * ki_berater_ajax_fetch_storefront_token() unten registrieren zusaetzlich
+ * zu wp_ajax_ auch wp_ajax_nopriv_ - beide bedienen anonyme Shop-Kunden im
+ * Chat-Widget. Die AJAX-Handler unter admin/*.php sind dagegen
+ * current_user_can('manage_options')-geschuetzte wp-admin-Werkzeuge.
  *
- * DT-45 (Folgeauftrag "WooCommerce-Plugin: Mandanten-Secret nicht mehr im
- * Quelltext, Token serverseitig beziehen"): das dauerhafte Mandanten-
- * Secret (ki_berater_api_secret) wird NICHT MEHR per wp_localize_script()
- * in den Seitenquelltext eingebettet (vorher 'apiSecret' => get_option(...)
- * HIER in ki_berater_enqueue_chat_widget(), siehe Git-Historie dieser
- * Zeile) - chat-widget.js fordert statt des Secrets selbst ein
- * kurzlebiges Storefront-Token ueber ki_berater_ajax_fetch_storefront_token()
- * unten an (admin-ajax.php-Antworten werden von JEDEM gaengigen
- * Seiten-Cache-Plugin/CDN grundsaetzlich NICHT mitgecacht, anders als der
- * server-gerenderte Seitenquelltext selbst). Das Secret selbst bleibt dabei
- * vollstaendig serverseitig (ki_berater_auth_headers(), ki-berater.php) -
- * identisches Prinzip wie ki_berater_ajax_connect_store() dort.
+ * Das dauerhafte Mandanten-Secret (ki_berater_api_secret) wird NICHT per
+ * wp_localize_script() in den Seitenquelltext eingebettet - chat-widget.js
+ * fordert statt des Secrets selbst ein kurzlebiges Storefront-Token ueber
+ * ki_berater_ajax_fetch_storefront_token() unten an (admin-ajax.php-
+ * Antworten werden von JEDEM gaengigen Seiten-Cache-Plugin/CDN
+ * grundsaetzlich NICHT mitgecacht, anders als der server-gerenderte
+ * Seitenquelltext selbst). Das Secret selbst bleibt dabei vollstaendig
+ * serverseitig (ki_berater_auth_headers(), ki-berater.php) - identisches
+ * Prinzip wie ki_berater_ajax_connect_store() dort.
  *
- * BUGFIX (Befund Infrastruktur 11.10.2026, S2): der urspruengliche Entwurf
- * schuetzte ki_berater_ajax_fetch_storefront_token() zusaetzlich per
- * check_ajax_referer()-Nonce - die Antwort selbst wird zwar nie gecacht
- * (siehe oben), die Nonce DAFUER stand aber im server-gerenderten
- * Seitenquelltext und ist wie jeder andere Teil davon 12-24 Stunden gueltig.
- * Eine aus einem Seiten-Cache/CDN ausgelieferte, aeltere Seite lieferte
- * dadurch eine abgelaufene Nonce aus - der Token-Abruf schlug mit 403 fehl,
- * das Widget startete gar nicht. Genau DAS wollte DT-45 eigentlich
- * vermeiden. Die Nonce schuetzte hier zudem ohnehin nichts: sie ist fuer
- * ALLE anonymen Besucher identisch und oeffentlich im Quelltext sichtbar,
- * keine besucherspezifische Berechtigung. Der Endpunkt ist deshalb jetzt
- * bewusst OHNE Nonce - die eigentliche Berechtigung liegt wie beschrieben
- * ausschliesslich im serverseitig gespeicherten Mandanten-Secret. Die kurze
- * Lebensdauer des ausgestellten Tokens begrenzt den Schaden bei Missbrauch
- * (15 Minuten, core/tenant/storefront_token.py) - eine Ratenbremse der
- * Kern-API gibt es dafuer NICHT (core/llm/rate_limiter.py begrenzt
- * ausschliesslich eigene Mistral-API-Aufrufe, keine Browser-Endpunkte).
- * KORREKTUR (DT-99, 19.10.2026): fruehere Fassung dieses Kommentars
- * behauptete faelschlich eine bestehende Ratenbremse - weder hier noch bei
- * POST /agent/continue-with-live-data existiert heute eine Begrenzung je
- * Besucher/IP, siehe DT-99.
+ * ki_berater_ajax_fetch_storefront_token() ist bewusst OHNE
+ * check_ajax_referer()-Nonce: die Nonce stuende im server-gerenderten
+ * Seitenquelltext und ist wie jeder andere Teil davon 12-24 Stunden
+ * gueltig. Eine aus einem Seiten-Cache/CDN ausgelieferte, aeltere Seite
+ * lieferte dadurch eine abgelaufene Nonce aus - der Token-Abruf schluege
+ * mit 403 fehl, das Widget startete gar nicht. Die Nonce schuetzte hier
+ * zudem ohnehin nichts: sie ist fuer ALLE anonymen Besucher identisch und
+ * oeffentlich im Quelltext sichtbar, keine besucherspezifische
+ * Berechtigung. Die eigentliche Berechtigung liegt ausschliesslich im
+ * serverseitig gespeicherten Mandanten-Secret. Die kurze Lebensdauer des
+ * ausgestellten Tokens begrenzt den Schaden bei Missbrauch (15 Minuten,
+ * core/tenant/storefront_token.py) - eine Ratenbremse der Kern-API gibt es
+ * dafuer NICHT (core/llm/rate_limiter.py begrenzt ausschliesslich eigene
+ * Mistral-API-Aufrufe, keine Browser-Endpunkte). Weder hier noch bei
+ * POST /agent/continue-with-live-data existiert eine Begrenzung je
+ * Besucher/IP.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -66,26 +54,29 @@ add_action( 'wp_ajax_ki_berater_fetch_products_by_skus', 'ki_berater_ajax_fetch_
 add_action( 'wp_ajax_nopriv_ki_berater_fetch_products_by_skus', 'ki_berater_ajax_fetch_products_by_skus' );
 add_action( 'wp_ajax_ki_berater_fetch_storefront_token', 'ki_berater_ajax_fetch_storefront_token' );
 add_action( 'wp_ajax_nopriv_ki_berater_fetch_storefront_token', 'ki_berater_ajax_fetch_storefront_token' );
-// DT-103 (Entscheidung DT 19.10.2026): bestellung_abrufen-Pause, gleiches
+// bestellung_abrufen-Pause, gleiches
 // Nonce-Schutz-Muster wie ki_berater_fetch_products_by_skus (anders als
 // ki_berater_fetch_storefront_token - dieser Aufruf laeuft NICHT bei jedem
 // Seitenaufruf, sondern nur waehrend eines aktiven Chat-Gespraechs, kein
 // Seiten-Cache-Problem wie beim Token-Abruf, siehe dortiger Docblock).
 add_action( 'wp_ajax_ki_berater_fetch_order', 'ki_berater_ajax_fetch_order' );
 add_action( 'wp_ajax_nopriv_ki_berater_fetch_order', 'ki_berater_ajax_fetch_order' );
-// DT-96 (Entscheidung DT 23.10.2026): bestellhistorie_abrufen-Pause,
+// bestellhistorie_abrufen-Pause,
 // gleiches Nonce-Schutz-Muster wie ki_berater_fetch_order oben.
 add_action( 'wp_ajax_ki_berater_fetch_bestellhistorie', 'ki_berater_ajax_fetch_bestellhistorie' );
 add_action( 'wp_ajax_nopriv_ki_berater_fetch_bestellhistorie', 'ki_berater_ajax_fetch_bestellhistorie' );
-// DT-104 (Entscheidung DT 24.10.2026): an_mitarbeiter_uebergeben-Bestaetigung,
+// an_mitarbeiter_uebergeben-Bestaetigung,
 // gleiches Nonce-Schutz-Muster wie oben.
 add_action( 'wp_ajax_ki_berater_send_uebergabe', 'ki_berater_ajax_send_uebergabe' );
 add_action( 'wp_ajax_nopriv_ki_berater_send_uebergabe', 'ki_berater_ajax_send_uebergabe' );
+// DT-276 Schritt 3: anliegen_melden-Bestaetigung - BEWUSST ohne nopriv,
+// ein Anliegen gibt es nur zu einer eigenen Bestellung eines eingeloggten
+// Kunden (der Handler prueft das zusaetzlich selbst).
+add_action( 'wp_ajax_ki_berater_send_anliegen', 'ki_berater_ajax_send_anliegen' );
 
 /**
  * Nur aktiv, wenn der Shop tatsaechlich verbunden ist (Tenant-
- * Selbstregistrierung, ARCHITECTURE.md Abschnitt 4.7, ki-berater.php
- * ki_berater_activate()) - ein Widget ohne Tenant dahinter haette ohnehin
+ * Selbstregistrierung, ki-berater.php ki_berater_activate()) - ein Widget ohne Tenant dahinter haette ohnehin
  * nichts zu tun. Gleiche Pruefung wie ki_berater_is_own_screen()-Kontext
  * in wp-admin, hier fuers Frontend.
  */
@@ -94,8 +85,7 @@ function ki_berater_chat_widget_is_active() {
 }
 
 /**
- * Folgeauftrag "Token-Reduktion Systemprompt" TEIL A (siehe
- * core/tracking/agent.py Modul-Docstring): liefert die WooCommerce-
+ * Siehe core/tracking/agent.py Modul-Docstring: liefert die WooCommerce-
  * Kategorie-IDs des Produkts, auf dessen Seite sich der Kunde GERADE
  * befindet - is_product() ist WooCommerce's eigene, zuverlaessige Pruefung
  * fuer "ist das hier eine einzelne Produktseite" (Startseite/Shop-Uebersicht/
@@ -103,7 +93,7 @@ function ki_berater_chat_widget_is_active() {
  * (keine Produktseite, WooCommerce/get_the_ID() nicht verfuegbar, Produkt
  * ohne zugeordnete Kategorie) - kein Fehler, admin/agent.py behandelt ein
  * leeres/fehlendes produktseiten_external_category_ids identisch zum
- * bisherigen, unveraenderten Verhalten (voller Subkategorien-Katalog).
+ * Verhalten ohne Produktseite (voller Subkategorien-Katalog).
  * (string) $term->term_id, nicht die numerische ID direkt: external_
  * category_id ist in subcategory_category_mappings als text gespeichert
  * (db/schema.sql) - ein Typunterschied wuerde den spaeteren .in_()-Vergleich
@@ -157,8 +147,8 @@ function ki_berater_enqueue_chat_widget() {
 		KI_BERATER_VERSION
 	);
 
-	// DT-196 (ab 1.5.0): plattformneutraler Widget-Kern + WordPress-Adapter
-	// statt des frueheren chat-widget.js. widget-sdk-bundle.js wird von
+	// Plattformneutraler Widget-Kern + WordPress-Adapter.
+	// widget-sdk-bundle.js wird von
 	// widget-sdk/scripts/build.mjs erzeugt und eingecheckt, der lesbare
 	// Quelltext liegt daneben in frontend/js/widget-sdk-src/.
 	wp_enqueue_script(
@@ -177,51 +167,50 @@ function ki_berater_enqueue_chat_widget() {
 			// einhaengt (siehe Docblock oben) - dieselbe versionierte URL wie
 			// beim wp_enqueue_style()-Aufruf oben.
 			'cssUrl'                    => KI_BERATER_PLUGIN_URL . 'frontend/css/chat-widget.css?ver=' . KI_BERATER_VERSION,
-			// Eskalation (ARCHITECTURE.md Abschnitt 4.9, Punkt 1): mailto an
-			// die WordPress-Standard-Admin-E-Mail, kein neues Setting noetig -
-			// nur die manuelle, jederzeit verfuegbare Eskalation. Eine
-			// automatische, KI-gesteuerte Eskalation bei niedriger Konfidenz
-			// ist NICHT Teil dieses Schritts (haengt von der spaeteren
-			// /recommend-Anbindung ab, siehe Auftrag).
-			// DT-196: im Kern heisst dieses Feld shopEmail, nicht adminEmail.
+			// Eskalation: mailto an die WordPress-Standard-Admin-E-Mail, kein
+			// neues Setting noetig - nur die manuelle, jederzeit verfuegbare
+			// Eskalation.
+			// Im Widget-Kern heisst dieses Feld shopEmail, nicht adminEmail.
 			'shopEmail'                 => get_option( 'admin_email' ),
 			// Empfehlungs-Anbindung: direkter Aufruf der Kern-API aus dem
 			// Shop-Frontend, gleiches Muster wie admin/js/*.js
 			// (apiUrl+tenantId).
 			'apiUrl'                    => KI_BERATER_API_URL,
 			'tenantId'                  => $tenant_id,
-			// DT-45: KEIN Secret mehr hier (siehe Datei-Docblock oben fuer die
-			// volle Begruendung - frueher 'apiSecret' => get_option(...), landete
-			// damit im gerenderten Seitenquelltext JEDES Besuchers). chat-widget.js
-			// fordert sich selbst ein kurzlebiges Storefront-Token ueber diese
-			// Aktion an (ki_berater_ajax_fetch_storefront_token() unten) - BEWUSST
-			// OHNE Nonce (siehe dortiger Docblock/BUGFIX-Kommentar, Befund
-			// Infrastruktur 11.10.2026 S2): eine Nonce ist 12-24 Stunden gueltig
-			// und steht hier im Seitenquelltext - genau der Wert, der bei einer
-			// aelteren, aus einem Seiten-Cache/CDN ausgelieferten Seite veraltet
-			// waere und den Token-Abruf mit 403 scheitern liesse, exakt das
-			// Caching-Problem, das DT-45 eigentlich vermeiden sollte.
+			// KEIN Secret hier (siehe Datei-Docblock oben fuer die volle
+			// Begruendung - es landete sonst im gerenderten Seitenquelltext
+			// JEDES Besuchers). chat-widget.js fordert sich selbst ein
+			// kurzlebiges Storefront-Token ueber diese Aktion an
+			// (ki_berater_ajax_fetch_storefront_token() unten) - BEWUSST OHNE
+			// Nonce (siehe dortiger Docblock): eine Nonce ist 12-24 Stunden
+			// gueltig und stuende hier im Seitenquelltext - genau der Wert, der
+			// bei einer aelteren, aus einem Seiten-Cache/CDN ausgelieferten
+			// Seite veraltet waere und den Token-Abruf mit 403 scheitern liesse.
 			'storefrontTokenAction'     => 'ki_berater_fetch_storefront_token',
 			'ajaxUrl'                   => admin_url( 'admin-ajax.php' ),
 			'fetchProductsBySkusAction' => 'ki_berater_fetch_products_by_skus',
 			'fetchProductsBySkusNonce'  => wp_create_nonce( 'ki_berater_fetch_products_by_skus' ),
-			// DT-103: bestellung_abrufen-Pause, gleiches Nonce-Muster wie oben.
+			// bestellung_abrufen-Pause, gleiches Nonce-Muster wie oben.
 			'fetchOrderAction'         => 'ki_berater_fetch_order',
 			'fetchOrderNonce'          => wp_create_nonce( 'ki_berater_fetch_order' ),
-			// DT-96: bestellhistorie_abrufen-Pause, gleiches Nonce-Muster wie oben.
+			// bestellhistorie_abrufen-Pause, gleiches Nonce-Muster wie oben.
 			'fetchBestellhistorieAction' => 'ki_berater_fetch_bestellhistorie',
 			'fetchBestellhistorieNonce'  => wp_create_nonce( 'ki_berater_fetch_bestellhistorie' ),
-			// DT-104: an_mitarbeiter_uebergeben-Bestaetigung, gleiches Nonce-Muster wie oben.
+			// an_mitarbeiter_uebergeben-Bestaetigung, gleiches Nonce-Muster wie oben.
 			'sendUebergabeAction'       => 'ki_berater_send_uebergabe',
 			'sendUebergabeNonce'        => wp_create_nonce( 'ki_berater_send_uebergabe' ),
-			// DT-104: entscheidet, ob das Widget ein Kontaktformular (Gast)
+			// DT-276 Schritt 3: nur fuer eingeloggte Kunden gesetzt - ohne
+			// beide Werte bietet der WordPress-Adapter sendAnliegen() nicht
+			// an, und der Widget-Kern fordert anliegen_melden nicht an.
+			'sendAnliegenAction'        => is_user_logged_in() ? 'ki_berater_send_anliegen' : '',
+			'sendAnliegenNonce'         => is_user_logged_in() ? wp_create_nonce( 'ki_berater_send_anliegen' ) : '',
+			// Entscheidet, ob das Widget ein Kontaktformular (Gast)
 			// oder die Konto-E-Mail (eingeloggt, siehe
 			// ki_berater_ajax_send_uebergabe()) fuer die Uebergabe-Bestaetigung
 			// zeigt - rein fuer die ANZEIGE, die eigentliche Adresse wird im
 			// eingeloggten Fall ausschliesslich serverseitig ermittelt.
 			'isLoggedIn'                => is_user_logged_in(),
-			// Folgeauftrag "Token-Reduktion Systemprompt" TEIL A (siehe
-			// core/tracking/agent.py Modul-Docstring): auf einer echten
+			// Siehe core/tracking/agent.py Modul-Docstring: auf einer echten
 			// WooCommerce-Produktseite die WooCommerce-Kategorie-IDs DIESES
 			// Produkts mitgeben - chat-widget.js schickt sie unveraendert als
 			// produktseiten_external_category_ids an POST /agent/turn
@@ -231,35 +220,28 @@ function ki_berater_enqueue_chat_widget() {
 			// liefert dafuer bereits ein leeres Array zurueck, kein
 			// zusaetzlicher is_product()-Check hier noetig.
 			'productPageCategoryIds'   => ki_berater_produktseiten_kategorie_ids(),
-			// Auftrag "Sprachfallback fuer erste Antwort, lokalisierte
-			// Statustexte..." (01.10.2026, siehe BEFUND-antwortsprache-deutsch-
-			// trotz-englischer-widget-sprache.md): get_locale() liefert den
+			// get_locale() liefert den
 			// WordPress-Sprachcode DIESES Shops (z. B. 'en_US', 'de_DE',
 			// 'de_DE_formal', 'de_AT', 'de_CH' - dieselben fuenf Codes wie die
 			// gebuendelten languages/dtpm-ai-sale-assistant-woocommerce-*.po/mo-
 			// Dateinamen dieses Plugins). chat-widget.js schickt diesen Wert
 			// unveraendert als seiten_sprache an POST /agent/turn/POST /agent/
-			// continue-with-live-data (admin/agent.py) - VORHER gab es dafuer
-			// ueberhaupt kein Feld, die Kern-API kannte die Shop-Sprache nicht.
-			// Dient dort NUR als Fallback/verstaerkender Hinweis (core/tracking/
+			// continue-with-live-data (admin/agent.py). Dient dort NUR als Fallback/verstaerkender Hinweis (core/tracking/
 			// agent.py _build_system_prompt() Abschnitt 19), NICHT als
 			// Ersatz fuer die eigentliche, aus der tatsaechlichen
 			// Kundennachricht erkannte Sprache - siehe dortige Begruendung.
-			// DT-196: im Kern heisst dieses Feld pageLanguage, dazu zusaetzlich
-			// locale (bisher kein getrenntes Feld noetig, da WordPress nur
-			// EINE get_locale() fuer beide Zwecke hat - siehe
-			// VORSCHLAG-DT-196-adapter-schnittstelle-luecken-2026-11-14.md
-			// Gap 2, von DT bestaetigt).
+			// Im Widget-Kern heisst dieses Feld pageLanguage, dazu zusaetzlich
+			// locale (beide mit demselben Wert, da WordPress nur EINE
+			// get_locale() fuer beide Zwecke hat).
 			'pageLanguage'             => get_locale(),
 			'locale'                   => get_locale(),
-			// Auftrag "Widget Phase 1" Teil A Punkt 3 (06.10.2026, V2 "Zahlen
-			// und Preise nach Shop-/WooCommerce-Einstellung, nicht nach
-			// Widget-Sprache"): chat-widget.js haengte Preise bisher IMMER mit
-			// hartem " €" an (toFixed(2) + ' €') - falsch sowohl fuer eine
-			// andere Shop-Waehrung (z. B. USD) als auch fuer eine andere
-			// Symbolposition/Dezimaltrennzeichen. Jetzt reicht WooCommerce's
-			// EIGENE, bereits konfigurierte Formatierung durch (dieselben vier
-			// Werte, aus denen wc_price() selbst sein Ergebnis baut) -
+			// Zahlen und Preise nach Shop-/WooCommerce-Einstellung, nicht nach
+			// Widget-Sprache: ein fest angehaengtes " €" waere falsch sowohl
+			// fuer eine andere Shop-Waehrung (z. B. USD) als auch fuer eine
+			// andere Symbolposition/Dezimaltrennzeichen. Deshalb reicht das
+			// Plugin WooCommerce's EIGENE, bereits konfigurierte Formatierung
+			// durch (dieselben Werte, aus denen wc_price() selbst sein
+			// Ergebnis baut) -
 			// function_exists()-Checks defensiv, falls WooCommerce ausnahmsweise
 			// nicht aktiv ist (ki_berater_chat_widget_is_active() gated bereits
 			// auf einen verbundenen Tenant, nicht explizit auf WooCommerce
@@ -269,23 +251,18 @@ function ki_berater_enqueue_chat_widget() {
 			'currencyDecimalSeparator' => function_exists( 'wc_get_price_decimal_separator' ) ? wc_get_price_decimal_separator() : ',',
 			'currencyThousandSeparator' => function_exists( 'wc_get_price_thousand_separator' ) ? wc_get_price_thousand_separator() : '.',
 			'currencyDecimals'         => function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2,
-			// Auftrag "Widget Phase 1" Teil A Punkt 2 (06.10.2026, V6 a): der
-			// Einwilligungshinweis-Link zeigte bisher auf den hartcodierten,
-			// deutschen Slug '/datenschutzerklaerung/' - jetzt die tatsaechlich
-			// in Einstellungen > Datenschutz hinterlegte Seite. Leerer String,
-			// wenn keine gesetzt ist (get_privacy_policy_url() liefert dann
-			// selbst '') - chat-widget.js blendet den Link in diesem Fall aus,
-			// KEIN Rueckfall auf den alten festen Slug (der koennte auf einer
-			// anderen Website ins Leere laufen).
-			// DT-196: im Kern heisst dieses Feld privacyUrl, nicht privacyPolicyUrl.
+			// Einwilligungshinweis-Link: die tatsaechlich in Einstellungen >
+			// Datenschutz hinterlegte Seite. Leerer String, wenn keine gesetzt
+			// ist (get_privacy_policy_url() liefert dann selbst '') -
+			// chat-widget.js blendet den Link in diesem Fall aus, KEIN
+			// Rueckfall auf einen festen Slug (der koennte auf einer anderen
+			// Website ins Leere laufen).
+			// Im Widget-Kern heisst dieses Feld privacyUrl, nicht privacyPolicyUrl.
 			'privacyUrl'               => function_exists( 'get_privacy_policy_url' ) ? get_privacy_policy_url() : '',
-			// DT-196 Punkt 5 (D8): die bisher hartkodierten Selektor-/CSS-
-			// Variablenlisten (THEME_BUTTON_SELECTORS/GLOBAL_STYLES_*_SLUGS/
-			// GENERIC_COLOR_SOURCES, ehemals chat-widget.js Zeilen 1439-1537)
-			// wandern unveraendert hierher, als theme.stages fuer
-			// resolveThemeDesignValues() im Kern - 1:1 dieselbe Reihenfolge/
-			// Werte wie im Original, nur jetzt adapterseitig statt im Kern
-			// hartkodiert.
+			// WordPress-spezifische Selektor-/CSS-Variablenlisten fuer die
+			// Uebernahme der Theme-Gestaltung, als theme.stages fuer
+			// resolveThemeDesignValues() im Widget-Kern - adapterseitig statt
+			// im Kern hartkodiert, damit der Kern plattformneutral bleibt.
 			'theme'                    => array(
 				'stages' => array(
 					array(
@@ -325,44 +302,23 @@ function ki_berater_enqueue_chat_widget() {
 					),
 				),
 			),
-			// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache"
-			// TEIL B: ALLE sichtbaren Text-Literale aus frontend/js/chat-widget.js
-			// extrahiert - JS selbst kann WordPress-Uebersetzungsfunktionen
-			// nicht direkt nutzen (siehe Diagnose-Bestandsaufnahme), deshalb
-			// hier auf Englisch uebersetzt + gewrappt, dann per
-			// wp_localize_script() durchgereicht. chat-widget.js liest NUR noch
+			// ALLE sichtbaren Text-Literale des Widgets - JS selbst kann
+			// WordPress-Uebersetzungsfunktionen nicht direkt nutzen, deshalb
+			// hier mit englischem Quelltext gewrappt und per
+			// wp_localize_script() durchgereicht. chat-widget.js liest NUR
 			// aus diesem strings-Objekt (mit hartcodierten englischen
 			// Fallbacks fuer den unwahrscheinlichen Fall eines leeren/fehlenden
-			// Objekts), keine eigenen Text-Literale mehr.
+			// Objekts), keine eigenen Text-Literale.
 			//
-			// KORREKTUR Auftrag "Widget Phase 1" Teil A Punkt 1 (06.10.2026):
-			// die vorherige Ausnahme oben (DEFAULT_WIDGET_TITEL bleibt
-			// hartcodiert deutsch, um exakt den Datenbank-Default zu
-			// spiegeln) entfaellt - der JS-Anfangsstandard ist jetzt
-			// 'defaultWidgetTitle' unten (uebersetzbarer englischer
-			// Quelltext).
-			//
-			// KORREKTUR Auftrag "Widget Phase 1 Teil 1" (06.10.2026, Dirks
-			// Entscheidung 19:40): der vorherige Wortlaut "Start consultation"
-			// wird durch "Start assistant" ersetzt. Der Datenbank-Default
-			// selbst (tenants.chat_widget_titel) liefert seit der zugehoerigen
-			// Migration NULL statt eines hartcodierten Strings, wenn der
+			// 'defaultWidgetTitle' ist der JS-Anfangsstandard fuer den
+			// Widget-Titel. Der Datenbank-Default (tenants.chat_widget_titel)
+			// liefert NULL statt eines hartcodierten Strings, wenn der
 			// Haendler nichts gesetzt hat (admin/tenant_registration.py) -
-			// dieser Wert HIER greift dadurch jetzt tatsaechlich auf JEDEM
-			// Shop ohne eigenen Titel, nicht mehr nur ganz kurz beim ersten
-			// Rendern. Bestehende Zeilen mit dem ALTEN deutschen Wert bleiben
-			// unveraendert (keine Datenmigration in diesem Auftrag, siehe
-			// Rueckmeldung).
-			//
-			// DT-124 (Entscheidung DT im Chat, 26.10.2026): "Start assistant"
-			// wird durch "Ask Nori" ersetzt - der Assistent bekommt einen
-			// Standardnamen, vom Haendler weiterhin ueber chat_widget_titel
-			// aenderbar. Bestandsschutz unveraendert: ein bereits gesetzter
-			// eigener Titel bleibt unberuehrt. Bestandsmandanten mit dem noch
-			// AELTEREN, in der DB gespeicherten Wert 'Beratung starten'
-			// bekommen diese reine Text-/Uebersetzungsaenderung NICHT
-			// automatisch mit (siehe Befund DT-124) - das war bewusst
-			// zurueckgestellt.
+			// dieser Wert HIER greift dadurch auf JEDEM Shop ohne eigenen
+			// Titel. Vom Haendler weiterhin ueber chat_widget_titel aenderbar;
+			// ein bereits gesetzter eigener Titel bleibt unberuehrt.
+			// Bestandsmandanten mit einem aelteren, in der DB gespeicherten
+			// Wert (z. B. 'Beratung starten') behalten diesen.
 			'strings'                   => array(
 				'defaultWidgetTitle'        => __( 'Ask Nori', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'agentRequestFailed'        => __( 'Advisor request failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -371,8 +327,7 @@ function ki_berater_enqueue_chat_widget() {
 				'feedbackContextSendFailed' => __( 'Feedback context could not be sent (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'tenantConfigLoadFailed'    => __( 'Tenant configuration could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'greetingLoadFailed'        => __( 'Greeting could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Systematische Pruefung auf verbliebene deutsche
-				// Textreste": GET /agent/greeting liefert begruessung jetzt
+				// GET /agent/greeting liefert begruessung
 				// bewusst leer (admin/agent.py _FIXED_GREETING) - dieser
 				// WordPress-uebersetzte Text ist der tatsaechliche
 				// Begruessungssatz, siehe chat-widget.js renderGreeting().
@@ -405,24 +360,22 @@ function ki_berater_enqueue_chat_widget() {
 				'feedbackThanks'            => __( 'Thanks for your feedback!', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'tooManyLiveDataRequests'   => __( 'Too many consecutive live-data requests.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'genericErrorRetry'         => __( 'Something went wrong - please try again.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// DT-196 A7: Antwort bei HTTP 429 (Rate-Limit der Kern-API).
+				// Antwort bei HTTP 429 (Rate-Limit der Kern-API).
 				/* translators: %d: number of seconds the visitor should wait before sending again. */
 				'rateLimited'               => __( 'Too many requests right now - please try again in %d seconds.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'rateLimitedGeneric'        => __( 'Too many requests right now - please wait a moment and try again.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Auftrag "Widget Phase 2" (06.10.2026, V5 "sichtbare KI-
-				// Kennzeichnung bleibt") - NEU: Untertitel im Kopfbereich +
-				// Fusstext, beide verstaerken die KI-Kennzeichnung strukturell
-				// (zusaetzlich zum bestehenden Einwilligungshinweis), siehe
-				// Mockup.
+				// Untertitel im Kopfbereich + Fusstext, beide verstaerken die
+				// sichtbare KI-Kennzeichnung strukturell (zusaetzlich zum
+				// bestehenden Einwilligungshinweis).
 				'panelSubtitle'             => __( 'AI assistant for this catalog', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'footerAiDisclosure'        => __( 'Responses are generated by an AI.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Auftrag "Widget Phase 3a" Punkt 1 (06.10.2026): Aussage zum
+				// Aussage zum
 				// LAGERSTATUS zum Zeitpunkt des Abrufs - KEINE Lieferzeitangabe
 				// (siehe frontend/js/chat-widget.js renderProductCard()).
 				/* translators: Shown on a recommended product card. States stock
 				status only, not delivery time. */
 				'inStock'                   => __( 'In stock', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Punkt 2: echte produkte_suchen-Trefferzahl in der Denkspur -
+				// Echte produkte_suchen-Trefferzahl in der Denkspur -
 				// zwei getrennte Formen (Mehrzahlregeln EN/DE sind hier
 				// identisch: 1 -> Singular, sonst Plural, auch fuer 0), die
 				// Auswahl passiert in JS (formatSearchHitsLabel()), nicht hier -
@@ -431,8 +384,8 @@ function ki_berater_enqueue_chat_widget() {
 				'searchHitsOne'             => __( '1 match checked', 'dtpm-ai-sale-assistant-woocommerce' ),
 				/* translators: %d: number of product candidates checked during the search (0 or more than 1). */
 				'searchHitsOther'           => __( '%d matches checked', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Punkt 3a: "Das habe ich verstanden"-Chipbox, reine Anzeige
-				// (kein Entfernen, Punkt 3b zurueckgestellt).
+				// "Das habe ich verstanden"-Chipbox, reine Anzeige
+				// (kein Entfernen einzelner Eintraege).
 				'wishesBoxLabel'            => __( 'What I understood:', 'dtpm-ai-sale-assistant-woocommerce' ),
 				/* translators: %s: a formatted price, e.g. "40.00 €" - shown as "up to 40.00 €". */
 				'priceUpTo'                 => __( 'up to %s', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -440,11 +393,13 @@ function ki_berater_enqueue_chat_widget() {
 				'priceFrom'                 => __( 'from %s', 'dtpm-ai-sale-assistant-woocommerce' ),
 				/* translators: 1: lower formatted price, e.g. "15.00 €". 2: upper formatted price, e.g. "40.00 €" - shown as "15.00 €–40.00 €". */
 				'priceBetween'              => __( '%1$s–%2$s', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// DT-104 (Entscheidung DT 24.10.2026): an_mitarbeiter_uebergeben-
+				// an_mitarbeiter_uebergeben-
 				// Bestaetigungskarte (siehe js/chat-widget.js appendUebergabeBestaetigung()).
 				// privacyPolicyLinkText (oben, bereits vorhanden) wird fuer den
 				// Datenschutz-Link wiederverwendet, kein neuer String dafuer noetig.
 				'uebergabeSummaryIntro'     => __( "This would be forwarded to our team - you can still edit it:", 'dtpm-ai-sale-assistant-woocommerce' ),
+				/* translators: %s: order number */
+				'anliegenSummaryIntro'      => __( 'This request about order %s would be forwarded to the shop, which decides on it - you can still edit it:', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'uebergabePurposeNote'      => __( 'This message will be sent by email to our shop.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'uebergabeContactHeading'   => __( 'How can we reach you?', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'uebergabeEmailLabel'       => __( 'Email address (required)', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -466,8 +421,8 @@ function ki_berater_enqueue_chat_widget() {
 	);
 
 	// widget-sdk-bundle.js liefert das globale DTPM ({init,
-	// createWordPressAdapter}). Der Kern wartet selbst auf DOMContentLoaded
-	// (A15), deshalb kann init() hier sofort laufen.
+	// createWordPressAdapter}). Der Kern wartet selbst auf DOMContentLoaded,
+	// deshalb kann init() hier sofort laufen.
 	wp_add_inline_script(
 		'ki-berater-chat-widget',
 		'kiBeraterChatWidgetConfig.adapter = DTPM.createWordPressAdapter( kiBeraterChatWidgetConfig ); DTPM.init( kiBeraterChatWidgetConfig );'
@@ -495,23 +450,18 @@ function ki_berater_enqueue_chat_widget() {
  * ShopProductIn) hat kein eigenes Verfuegbarkeits-Feld - deshalb Ausschluss
  * statt Durchreichen eines ungenutzten Felds.
  *
- * image_url (Folgeauftrag, TEIL B): reines Anzeige-Feld fuer die
+ * image_url: reines Anzeige-Feld fuer die
  * Produktkarten-Thumbnails in chat-widget.js - geht NICHT an
  * POST /recommend/finalize (ShopProductIn/product_context hat kein
  * Bild-Feld, die Kern-API braucht es nicht fuer ihre Logik), bleibt rein
  * client-seitig. null statt Fehler, falls kein Bild hinterlegt ist.
  *
- * ist_variation/variation_id/parent_product_id/product_permalink
- * (Folgeauftrag "Warenkorb-Fix fuer bereits aufgeloeste Varianten", TEIL A):
- * KORREKTUR gegenueber der vorherigen Fassung - die SKU-Suche lief bisher
- * ueber wc_get_products(['sku' => ...]), das NUR den post_type 'product'
- * durchsucht. Variationen sind in WooCommerce aber ein EIGENER post_type
- * ('product_variation') mit eigener SKU, getrennt von der SKU des
- * Elternprodukts - eine Variations-SKU wurde dadurch bisher NIE gefunden
- * (die Schleife sprang bei "empty($matches)" einfach zur naechsten SKU,
- * ohne Fehler - der Warenkorb-Button haette bei jedem Variationsprodukt
- * "so oder so" versagt, unabhaengig davon, ob variation_id ueberhaupt
- * mitgeschickt wird). wc_get_product_id_by_sku() (WooCommerce-Kernfunktion)
+ * ist_variation/variation_id/parent_product_id/product_permalink: die
+ * SKU-Suche laeuft bewusst NICHT ueber wc_get_products(['sku' => ...]), das
+ * NUR den post_type 'product' durchsucht. Variationen sind in WooCommerce
+ * ein EIGENER post_type ('product_variation') mit eigener SKU, getrennt von
+ * der SKU des Elternprodukts - eine Variations-SKU wuerde dort NIE gefunden.
+ * wc_get_product_id_by_sku() (WooCommerce-Kernfunktion)
  * durchsucht dagegen BEIDE post_types und liefert die tatsaechliche ID -
  * wc_get_product() darauf liefert je nach ID ein WC_Product_Variation- oder
  * ein einfaches/variables WC_Product-Objekt zurueck, is_type('variation')
@@ -526,16 +476,13 @@ function ki_berater_ajax_fetch_products_by_skus() {
 		wp_send_json_success( array( 'products' => array() ) );
 	}
 
-	// Folgeauftrag "Plugin-Check-Falschbefund beheben": wp_unslash() UND
-	// sanitize_text_field() jetzt in EINEM Ausdruck (vorher: array_map() in
-	// einer Folgezeile) - Plugin Check erkennt eine Bereinigung nur, wenn sie
-	// im selben Ausdruck wie der Zugriff auf die Superglobale steht, siehe
-	// plugin-check-begruendungen-0.1.90.md. Verhalten unveraendert.
+	// wp_unslash() UND sanitize_text_field() in EINEM Ausdruck - Plugin
+	// Check erkennt eine Bereinigung nur, wenn sie im selben Ausdruck wie
+	// der Zugriff auf die Superglobale steht.
 	$skus = isset( $_GET['skus'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_GET['skus'] ) ) : array();
 
-	// DT-99 (Freigabe DT 19.10.2026): Obergrenze fuer die Anzahl SKUs je
-	// Aufruf - vorher unbegrenzt, ein einzelner Besucher konnte beliebig
-	// viele WooCommerce-Datenbankzugriffe (wc_get_product_id_by_sku()/
+	// Obergrenze fuer die Anzahl SKUs je Aufruf - ohne sie koennte ein
+	// einzelner Besucher beliebig viele WooCommerce-Datenbankzugriffe (wc_get_product_id_by_sku()/
 	// wc_get_product() je SKU) in einem Aufruf ausloesen. Bewusst
 	// abschneiden statt mit einem Fehler abzulehnen - der Agent fragt laut
 	// Systemprompt ohnehin nur wenige SKUs je Zug ab (siehe
@@ -569,7 +516,7 @@ function ki_berater_ajax_fetch_products_by_skus() {
 			$attributes[ wc_attribute_label( $attribute_name ) ] = $product->get_attribute( $attribute_name );
 		}
 
-		// Thumbnail-Bild-URL (Folgeauftrag, TEIL B): get_image_id() liefert 0,
+		// Thumbnail-Bild-URL: get_image_id() liefert 0,
 		// wenn kein Bild hinterlegt ist - wp_get_attachment_image_url()
 		// dafuer bewusst NICHT direkt aufgerufen, das wuerde bei 0
 		// falsch-negativ akzeptiert (Attachment-ID 0 ist ungueltig). Eine
@@ -577,10 +524,9 @@ function ki_berater_ajax_fetch_products_by_skus() {
 		// des Elternprodukts zurueck (WC_Product_Variation::get_image_id()
 		// macht das bereits selbst, kein Sonderfall hier noetig).
 		//
-		// FIX 4 (Folgeauftrag, Standard-Platzhalter bei fehlendem Bild):
-		// KORREKTUR gegenueber der vorherigen Fassung - statt in diesem Fall
+		// Standard-Platzhalter bei fehlendem Bild: statt in diesem Fall
 		// null zu liefern (Karte dann ganz ohne Bildbereich, siehe
-		// chat-widget.js renderProductCard()), jetzt WooCommerce's eigenes
+		// chat-widget.js renderProductCard()), WooCommerce's eigenes
 		// Standard-Platzhalterbild (wc_placeholder_img_src()) als
 		// Fallback-URL, damit jede Karte konsistent einen Bildbereich zeigt.
 		// function_exists()-Check rein defensiv (WooCommerce ist an dieser
@@ -601,7 +547,7 @@ function ki_berater_ajax_fetch_products_by_skus() {
 			// PHP-Array serialisiert sonst als [] statt {}).
 			'attributes'        => (object) $attributes,
 			'price'             => (float) $product->get_price(),
-			// FIX 4: dank des Platzhalter-Fallbacks oben praktisch immer
+			// Dank des Platzhalter-Fallbacks oben praktisch immer
 			// eine echte URL - null bleibt trotzdem als letzte Absicherung
 			// bestehen, falls wc_placeholder_img_src() ausnahmsweise nichts
 			// liefert (chat-widget.js rendert dann bewusst gar keinen
@@ -611,10 +557,9 @@ function ki_berater_ajax_fetch_products_by_skus() {
 			'variation_id'      => $is_variation ? (string) $product->get_id() : null,
 			'parent_product_id' => (string) $parent_id,
 			'product_permalink' => get_permalink( $parent_id ),
-			// Folgeauftrag "Varianten-Attribut-Klassifizierung als
-			// Onboarding-Schritt" (TEIL D): das empfohlene SKU kann auch das
+			// Das empfohlene SKU kann auch das
 			// VATERPRODUKT eines Variationsprodukts selbst sein - naemlich
-			// dann, wenn die Produktabdeckung (TEIL C, content-page.php)
+			// dann, wenn die Produktabdeckung (content-page.php)
 			// dieses Produkt als EINE Zeile embedded hat, weil keines seiner
 			// unterscheidenden Attribute als relevant bestaetigt ist. Ein
 			// direktes "In den Warenkorb" fuer ein variables Vaterprodukt
@@ -630,7 +575,7 @@ function ki_berater_ajax_fetch_products_by_skus() {
 	wp_send_json_success( array( 'products' => $products ) );
 }
 
-// DT-103 (Entscheidung DT 19.10.2026): Fenster/Obergrenzen der
+// Fenster/Obergrenzen der
 // Rate-Begrenzung fuer ki_berater_ajax_fetch_order() unten - ZWEI
 // unabhaengige Zaehlerpaare (Gesamtversuche UND Fehlversuche, je einmal
 // pro IP UND pro Besucher-Cookie, siehe
@@ -638,21 +583,20 @@ function ki_berater_ajax_fetch_products_by_skus() {
 // massenhaftes Durchprobieren EIGENER/erratener Bestellnummern
 // (Enumeration), die engere Fehlversuchs-Grenze mit laengerer Sperrdauer
 // zielt gezielt auf wiederholtes FALSCHES Raten (Bestellnummer+E-Mail-
-// Kombination) ab - siehe DT-103-Auftrag Punkt 2 ("Sperre nach
-// wiederholten Fehlern"). Transients statt einer eigenen Tabelle -
+// Kombination) ab (Sperre nach wiederholten Fehlern). Transients statt einer eigenen Tabelle -
 // WordPress' eingebauter Mechanismus, kein Migrationsaufwand, verfaellt
 // automatisch.
 define( 'KI_BERATER_BESTELLUNG_FENSTER_SEKUNDEN', 15 * MINUTE_IN_SECONDS );
 define( 'KI_BERATER_BESTELLUNG_MAX_VERSUCHE', 10 );
 define( 'KI_BERATER_BESTELLUNG_FEHLER_SPERRE_SEKUNDEN', 30 * MINUTE_IN_SECONDS );
 define( 'KI_BERATER_BESTELLUNG_MAX_FEHLVERSUCHE', 5 );
-// DT-96 (Entscheidung DT 23.10.2026): muss mit admin/agent.py
+// Muss mit admin/agent.py
 // _BESTELLHISTORIE_MAX_ANZAHL uebereinstimmen (die Kern-API wuerde
 // ueberschuessige Eintraege ohnehin per Field(max_length=...) ablehnen -
 // dieser Wert hier vermeidet lediglich, unnoetig mehr zu laden/zu
 // uebertragen, als die Kern-API ohnehin entgegennimmt).
 define( 'KI_BERATER_BESTELLHISTORIE_MAX_ANZAHL', 5 );
-// DT-104 (Entscheidung DT 24.10.2026): EIGENE Rate-Begrenzung fuer
+// EIGENE Rate-Begrenzung fuer
 // ki_berater_ajax_send_uebergabe() unten - bewusst NICHT die
 // KI_BERATER_BESTELLUNG_*-Zaehler wiederverwendet (strukturell andere
 // Missbrauchsart: Mail-Relay-Missbrauch statt Bestellnummer-Enumeration),
@@ -664,7 +608,6 @@ define( 'KI_BERATER_BESTELLHISTORIE_MAX_ANZAHL', 5 );
 // Konversationen/Browser-Sitzungen von derselben IP ab.
 define( 'KI_BERATER_UEBERGABE_FENSTER_SEKUNDEN', 60 * MINUTE_IN_SECONDS );
 define( 'KI_BERATER_UEBERGABE_MAX_VERSUCHE', 5 );
-// DT-104-Sicherheitsnachtrag (Befund 3, unabhaengige Pruefung 24.10.2026):
 // sanitize_textarea_field()/sanitize_text_field() in ki_berater_ajax_send_uebergabe()
 // entfernen nur Tags/Steuerzeichen, begrenzen aber NICHT die Zeichenzahl -
 // analog zur Kern-API-seitigen _LIVE_DATA_MAX_FELDLAENGE (admin/agent.py),
@@ -674,15 +617,14 @@ define( 'KI_BERATER_UEBERGABE_MAX_ZUSAMMENFASSUNG_LAENGE', 2000 );
 define( 'KI_BERATER_UEBERGABE_MAX_TELEFON_LAENGE', 50 );
 
 /**
- * DT-103: liest/erzeugt einen zufaelligen, rein technischen
+ * Liest/erzeugt einen zufaelligen, rein technischen
  * Besucher-Bezeichner - AUSSCHLIESSLICH zur Rate-Begrenzung gegen
  * wiederholtes Raten von Bestellnummer+E-Mail (siehe
  * ki_berater_bestellung_rate_limit_erreicht() unten), KEIN
  * Marketing-/Tracking-Zweck, KEIN Bezug zu einer WordPress-Nutzer-ID
- * (gilt identisch fuer eingeloggte UND Gast-Besucher). Es gibt im Plugin
- * bisher KEINE Besucher-Identitaet (gepruefter Befund, DT-103-Kommentar) -
- * dieser Cookie ist die einzige neue, dauerhafte Kennung, die dieser
- * Auftrag einfuehrt.
+ * (gilt identisch fuer eingeloggte UND Gast-Besucher). Das Plugin hat
+ * sonst KEINE Besucher-Identitaet - dieser Cookie ist die einzige
+ * dauerhafte Kennung dafuer.
  */
 function ki_berater_bestellung_besucher_id() {
 	if ( ! empty( $_COOKIE['ki_berater_besucher'] ) ) {
@@ -707,7 +649,7 @@ function ki_berater_bestellung_besucher_id() {
 }
 
 /**
- * DT-103: NUR REMOTE_ADDR (kein X-Forwarded-For o. Ae.) - ein vom Client
+ * NUR REMOTE_ADDR (kein X-Forwarded-For o. Ae.) - ein vom Client
  * frei waehlbarer Header liesse sich trivial faelschen, um die
  * IP-Zaehlung zu umgehen. Hinter einem Reverse-Proxy/CDN kann das zur
  * Proxy- statt der echten Besucher-IP fuehren - der zweite, vom Cookie
@@ -719,7 +661,7 @@ function ki_berater_bestellung_client_ip() {
 }
 
 /**
- * DT-103: true, falls IRGENDEINER der vier Zaehler (Gesamtversuche/
+ * True, falls IRGENDEINER der vier Zaehler (Gesamtversuche/
  * Fehlversuche, je IP/Besucher) seine Obergrenze schon erreicht hat -
  * erhoeht dabei NICHT selbst (siehe ki_berater_ajax_fetch_order(), das
  * Gesamtversuche bei JEDEM Aufruf zaehlt, Fehlversuche nur bei
@@ -762,7 +704,7 @@ function ki_berater_bestellung_zaehler_erhoehen( $transient_key, $ttl_sekunden )
 }
 
 /**
- * DT-104 (Entscheidung DT 24.10.2026): EIGENE Zaehlerpaare (je IP UND je
+ * EIGENE Zaehlerpaare (je IP UND je
  * Besucher-Cookie, siehe KI_BERATER_UEBERGABE_*-Konstanten oben) fuer
  * ki_berater_ajax_send_uebergabe() unten - wiederverwendet NUR die bereits
  * produktneutrale ki_berater_bestellung_zaehler_erhoehen(), nicht die
@@ -791,10 +733,9 @@ function ki_berater_uebergabe_versuch_zaehlen( $besucher_id ) {
 }
 
 /**
- * DT-108 (Befund 23.10.2026, ERSETZT die bisherige DT-103-"beste
- * Bemuehung" auf '_tracking_number'): WooCommerce selbst hat KEIN natives
- * Sendungsnummer-Feld, und es gibt KEINEN einheitlichen Standard ueber
- * Versand-/Tracking-Erweiterungen hinweg (Befund DT-108-Kommentar) -
+ * WooCommerce selbst hat KEIN natives Sendungsnummer-Feld, und es gibt
+ * KEINEN einheitlichen Standard ueber Versand-/Tracking-Erweiterungen
+ * hinweg -
  * '_wc_shipment_tracking_items' (offizielle "WooCommerce Shipment
  * Tracking"-Erweiterung von woocommerce.com) ist die EINZIGE gegen
  * WooCommerce-eigene Dokumentation bestaetigte Quelle, serialisiertes
@@ -802,17 +743,16 @@ function ki_berater_uebergabe_versuch_zaehlen( $besucher_id ) {
  * Bestellung kann mehrere Pakete haben). Andere Erweiterungen (Germanized,
  * AfterShip, YITH, ...) nutzen jeweils eigene, NICHT verifizierte
  * Meta-Keys/Tabellen - werden deshalb NICHT einzeln geraten/hartcodiert
- * (Projektregel: nicht raten).
+ * (nicht raten).
  *
- * Entscheidung DT 23.10.2026 ("wir muessen hier flexibel bleiben... der
- * Anwender bestimmt ein Feld"): FALLS die offizielle Erweiterung nichts
+ * FALLS die offizielle Erweiterung nichts
  * liefert, liest ein zweiter, vom Haendler selbst im Backoffice
  * eingetragener Meta-Key (ki_berater_sendungsnummer_meta_key, siehe
  * admin/settings-page.php) - macht das Plugin unabhaengig davon, jede
  * einzelne Versand-Erweiterung separat zu unterstuetzen.
  *
- * Liefert IMMER ein Array (leer, falls nichts gefunden) - NIE mehr einen
- * einzelnen String/null wie die fruehere Fassung.
+ * Liefert IMMER ein Array (leer, falls nichts gefunden) - NIE einen
+ * einzelnen String/null.
  */
 function ki_berater_bestellung_sendungsnummern( $order ) {
 	$sendungsnummern = array();
@@ -846,23 +786,84 @@ function ki_berater_bestellung_sendungsnummern( $order ) {
 }
 
 /**
- * DT-103 (Entscheidung DT 19.10.2026): liefert Status/Datum/Positionen/
+ * DT-276 Schritt 2: Sendungen mit Anbieter und Verfolgungslink - nur aus
+ * der offiziellen Erweiterung "WooCommerce Shipment Tracking"
+ * (_wc_shipment_tracking_items), weil nur sie den Anbieter mitliefert. Ist
+ * die Erweiterung aktiv, liefert ihr eigener Formatierer den fertigen Link
+ * (bekannte Anbieter aus ihrer Liste, eigene Anbieter ueber
+ * custom_tracking_link), sonst wird nur ein gespeicherter
+ * custom_tracking_link genommen.
+ *
+ * Ein Link wird nur mitgegeben, wenn der Anbieter bekannt ist und der Link
+ * mit https:// beginnt (die Kern-API prueft das noch einmal, siehe
+ * admin/agent.py SendungIn). Der freie Meta-Key aus den Einstellungen
+ * liefert nur Nummern ohne Anbieter - dafuer gibt es hier keinen Eintrag,
+ * die Nummern laufen weiter ueber ki_berater_bestellung_sendungsnummern().
+ *
+ * Liefert IMMER ein Array.
+ */
+function ki_berater_bestellung_sendungen( $order ) {
+	$sendungen = array();
+	$tracking_items = $order->get_meta( '_wc_shipment_tracking_items' );
+	if ( ! is_array( $tracking_items ) ) {
+		return $sendungen;
+	}
+
+	$formatierer = null;
+	if ( function_exists( 'wc_shipment_tracking' ) ) {
+		$erweiterung = wc_shipment_tracking();
+		if ( is_object( $erweiterung ) && isset( $erweiterung->actions ) && is_object( $erweiterung->actions )
+			&& method_exists( $erweiterung->actions, 'get_formatted_tracking_item' ) ) {
+			$formatierer = $erweiterung->actions;
+		}
+	}
+
+	foreach ( $tracking_items as $item ) {
+		if ( ! is_array( $item ) || empty( $item['tracking_number'] ) ) {
+			continue;
+		}
+		$anbieter = '';
+		$link     = '';
+		if ( $formatierer ) {
+			$formatiert = $formatierer->get_formatted_tracking_item( $order->get_id(), $item );
+			if ( is_array( $formatiert ) ) {
+				$anbieter = isset( $formatiert['formatted_tracking_provider'] ) ? (string) $formatiert['formatted_tracking_provider'] : '';
+				$link     = isset( $formatiert['formatted_tracking_link'] ) ? (string) $formatiert['formatted_tracking_link'] : '';
+			}
+		}
+		if ( '' === $anbieter ) {
+			$anbieter = ! empty( $item['custom_tracking_provider'] ) ? (string) $item['custom_tracking_provider'] : ( ! empty( $item['tracking_provider'] ) ? (string) $item['tracking_provider'] : '' );
+		}
+		if ( '' === $link && ! empty( $item['custom_tracking_link'] ) ) {
+			$link = (string) $item['custom_tracking_link'];
+		}
+		$anbieter = sanitize_text_field( $anbieter );
+		$link     = esc_url_raw( $link, array( 'https' ) );
+		$sendungen[] = array(
+			'nummer'   => sanitize_text_field( $item['tracking_number'] ),
+			'anbieter' => '' !== $anbieter ? $anbieter : null,
+			'link'     => ( '' !== $anbieter && 0 === strpos( $link, 'https://' ) ) ? $link : null,
+		);
+	}
+	return $sendungen;
+}
+
+/**
+ * Liefert Status/Datum/Positionen/
  * Versandinformationen EINER WooCommerce-Bestellung an die Kern-API-
  * Fortsetzung (POST /agent/continue-with-order-data) - Gegenstueck zu
  * ki_berater_ajax_fetch_products_by_skus() oben, fuer das
  * bestellung_abrufen-Werkzeug (core/tracking/agent.py).
  *
- * BERECHTIGUNGSPRUEFUNG, NIE IM MODELL (DT-103-Vorgabe): passiert
+ * BERECHTIGUNGSPRUEFUNG, NIE IM MODELL: passiert
  * VOLLSTAENDIG hier, PHP-seitig:
  * - NUR eingeloggte Kunden bekommen Auskunft, und NUR zu eigenen
  *   Bestellungen (Besitzvergleich ueber get_customer_id()).
- * - BUGFIX (Entscheidung DT 23.10.2026, "Grundsaetzlich sollte ueber
- *   Bestellungen nur nach Login Auskunft gegeben werden"): der bisherige
- *   Gast-Pfad (Bestellnummer + passende E-Mail statt Login) entfaellt
- *   ERSATZLOS - er erlaubte einem nicht eingeloggten Besucher, mit einer
+ * - Bewusst KEIN Gast-Pfad (Bestellnummer + passende E-Mail statt Login) -
+ *   er erlaubte einem nicht eingeloggten Besucher, mit einer
  *   erratenen/durchprobierten Bestellnummer + zugehoeriger E-Mail an
  *   Bestelldaten zu kommen, ohne jeden Kontobezug. E-Mail wird deshalb
- *   nicht mehr entgegengenommen.
+ *   nicht entgegengenommen.
  * - EIGENE, klare Fehlermeldung fuer "nicht eingeloggt" (siehe unten) -
  *   bewusst KEIN Orakel-Risiko, da diese Meldung IMMER vor jedem
  *   Bestellnummer-Abgleich zurueckkommt, also unabhaengig davon ist, ob
@@ -871,10 +872,10 @@ function ki_berater_bestellung_sendungsnummern( $order ) {
  *   (Bestellung existiert nicht, gehoert einem anderen Kunden) - kein
  *   Orakel, ob eine Bestellnummer ueberhaupt existiert.
  *
- * BESTELLNUMMER = WOOCOMMERCE-BESTELLUNGS-ID (Entscheidung DT 19.10.2026) -
+ * BESTELLNUMMER = WOOCOMMERCE-BESTELLUNGS-ID -
  * kein eigenes Nummerierungsschema.
  *
- * DATENMINIMIERUNG (DT-103 Punkt 3): status/bestelldatum/positionen
+ * DATENMINIMIERUNG: status/bestelldatum/positionen
  * (Name+Menge)/versandart/sendungsnummer - KEINE Zahlungsdaten, KEINE
  * vollstaendige Adresse. Die Kern-API bekommt diese Felder NIE
  * mitgeschickt, kann sie also technisch nicht versehentlich durchreichen.
@@ -904,7 +905,7 @@ function ki_berater_ajax_fetch_order() {
 
 	$generische_fehlermeldung = __( 'We could not find an order matching the given details.', 'dtpm-ai-sale-assistant-woocommerce' );
 
-	// Bestellnummer = Bestellungs-ID (Entscheidung DT 19.10.2026) - ein
+	// Bestellnummer = Bestellungs-ID - ein
 	// nicht-numerischer Wert kann strukturell keine gueltige ID sein,
 	// wc_get_order() bekommt deshalb erst gar keinen ungueltigen Typ.
 	$order = ( '' !== $bestellnummer && ctype_digit( $bestellnummer ) ) ? wc_get_order( (int) $bestellnummer ) : false;
@@ -925,7 +926,7 @@ function ki_berater_ajax_fetch_order() {
 	}
 
 	$erstellt_am = $order->get_date_created();
-	// DT-108: Mehrzahl, kann 0/1/mehrere Eintraege enthalten (siehe
+	// Mehrzahl, kann 0/1/mehrere Eintraege enthalten (siehe
 	// ki_berater_bestellung_sendungsnummern()) - sendungsnummer (Einzahl)
 	// bleibt zusaetzlich fuer eine aeltere, noch nicht aktualisierte
 	// Kern-API-Fassung erhalten (erster Eintrag oder null).
@@ -940,13 +941,15 @@ function ki_berater_ajax_fetch_order() {
 				'versandart'      => $order->get_shipping_method() ? $order->get_shipping_method() : null,
 				'sendungsnummer'  => $sendungsnummern ? $sendungsnummern[0] : null,
 				'sendungsnummern' => $sendungsnummern,
+				// DT-276 Schritt 2: Kern-API >= v1.7.6, aeltere ignorieren das Feld.
+				'sendungen'       => ki_berater_bestellung_sendungen( $order ),
 			),
 		)
 	);
 }
 
 /**
- * DT-96 (Entscheidung DT 23.10.2026): liefert die letzten eigenen
+ * Liefert die letzten eigenen
  * Bestellungen DES EINGELOGGTEN Kunden an die Kern-API-Fortsetzung (POST
  * /agent/continue-with-bestellhistorie bzw. /service-agent/continue-
  * with-bestellhistorie) - fuer das bestellhistorie_abrufen-Werkzeug
@@ -959,7 +962,7 @@ function ki_berater_ajax_fetch_order() {
  * ihre EIGENEN Bestellungen (wc_get_orders() mit 'customer' =>
  * get_current_user_id() - WooCommerce filtert serverseitig, kein
  * zusaetzlicher Besitzvergleich noetig wie bei der Einzelbestellung).
- * KEIN Gast-Pfad (Entscheidung DT-91: "wie letztes Mal" wird NIE ueber
+ * KEIN Gast-Pfad ("wie letztes Mal" wird NIE ueber
  * Bestellnummer+E-Mail aufgeloest).
  *
  * wc_get_orders() statt direkter SQL/wc_get_order()-Schleife - HPOS- UND
@@ -1030,6 +1033,8 @@ function ki_berater_ajax_fetch_bestellhistorie() {
 			'versandart'      => $order->get_shipping_method() ? $order->get_shipping_method() : null,
 			'sendungsnummer'  => $sendungsnummern ? $sendungsnummern[0] : null,
 			'sendungsnummern' => $sendungsnummern,
+			// DT-276 Schritt 2: siehe ki_berater_ajax_fetch_order().
+			'sendungen'       => ki_berater_bestellung_sendungen( $order ),
 		);
 	}
 
@@ -1037,7 +1042,7 @@ function ki_berater_ajax_fetch_bestellhistorie() {
 }
 
 /**
- * DT-104 (Entscheidung DT 24.10.2026): fuehrt den tatsaechlichen E-Mail-
+ * Fuehrt den tatsaechlichen E-Mail-
  * Versand fuer an_mitarbeiter_uebergeben aus - NACH einer bereits im
  * Widget eingeholten, expliziten Kundenbestaetigung (Ja-Klick), siehe
  * js/chat-widget.js. GENAU EINMAL je Klick aufgerufen, KEIN automatischer
@@ -1045,26 +1050,25 @@ function ki_berater_ajax_fetch_bestellhistorie() {
  * danach, die diesen Versand selbst NIE erneut ausloest - siehe
  * admin/agent.py UebergabeErgebnisIn-Docstring, "idempotent").
  *
- * SICHERHEIT ("Der Browser ist nicht vertrauenswuerdig", DT-91/DT-103-
- * Prinzip, AKTUALISIERT durch den DT-104-Sicherheitsnachtrag, unabhaengige
- * Pruefung 24.10.2026): eskalation_typ/eskalation_ziel werden HIER,
+ * SICHERHEIT ("Der Browser ist nicht vertrauenswuerdig"):
+ * eskalation_typ/eskalation_ziel werden HIER,
  * SERVERSEITIG per POST /agent/uebergabe-autorisieren (mit dem dauerhaften
  * Mandanten-Secret, ki_berater_auth_headers()) aus der Kern-API geladen -
  * NIE wird ein vom Browser mitgeschickter Wert fuer die Zieladresse
- * uebernommen. DIESER Endpunkt prueft zusaetzlich (anders als vorher
+ * uebernommen. DIESER Endpunkt prueft zusaetzlich (anders als
  * GET /tenants/me): dass fuer die mitgeschickte konversation_id
  * tatsaechlich eine echte an_mitarbeiter_uebergeben-Pause stattgefunden
  * hat (core/tracking/konversation.py markiere_uebergabe_angefordert()),
  * UND claimt atomar, dass dies der ERSTE Versand fuer diese
  * konversation_id ist (dieselbe Funktion, autorisiere_uebergabe_versand()) -
  * ohne beide Gegenpruefungen waere dieser Endpunkt ein offener Relay
- * gewesen (jeder Besucher, der die Seite laedt und die Nonce ausliest,
- * haette beliebige Inhalte an die Eskalationsadresse senden koennen, ohne
- * je mit dem Modell interagiert zu haben) UND die "nur einmal je
- * Gespraech"-Grenze nur ein UX-Hinweis (sessionStorage) geblieben.
+ * (jeder Besucher, der die Seite laedt und die Nonce ausliest, koennte
+ * beliebige Inhalte an die Eskalationsadresse senden, ohne je mit dem
+ * Modell interagiert zu haben) UND die "nur einmal je Gespraech"-Grenze
+ * nur ein UX-Hinweis (sessionStorage).
  * Schlaegt der Versand (wp_mail()) danach trotzdem fehl, gibt
- * POST /agent/uebergabe-fehlgeschlagen den Claim wieder frei (Dirks
- * Entscheidung: "ein Fehlschlag sperrt den Kunden nicht").
+ * POST /agent/uebergabe-fehlgeschlagen den Claim wieder frei (ein
+ * Fehlschlag sperrt den Kunden nicht).
  *
  * KONTAKTADRESSE: eingeloggter Kunde -> IMMER die Konto-E-Mail
  * (wp_get_current_user()), NIE eine vom Browser mitgeschickte Adresse fuer
@@ -1085,8 +1089,7 @@ function ki_berater_ajax_send_uebergabe() {
 	ki_berater_uebergabe_versuch_zaehlen( $besucher_id );
 
 	$zusammenfassung = isset( $_POST['zusammenfassung'] ) ? sanitize_textarea_field( wp_unslash( $_POST['zusammenfassung'] ) ) : '';
-	// DT-104-Sicherheitsnachtrag (Befund 3, unabhaengige Pruefung
-	// 24.10.2026): sanitize_textarea_field()/sanitize_text_field() entfernen
+	// sanitize_textarea_field()/sanitize_text_field() entfernen
 	// nur Tags/Steuerzeichen, begrenzen aber NICHT die Zeichenzahl - ohne
 	// diese Kappung koennte beliebig viel Text in die Mail gelangen.
 	$zusammenfassung = mb_substr( $zusammenfassung, 0, KI_BERATER_UEBERGABE_MAX_ZUSAMMENFASSUNG_LAENGE );
@@ -1094,8 +1097,7 @@ function ki_berater_ajax_send_uebergabe() {
 		wp_send_json_error( array( 'message' => __( 'Please enter a message before sending.', 'dtpm-ai-sale-assistant-woocommerce' ) ) );
 	}
 
-	// DT-104-Sicherheitsnachtrag (Befund 1, unabhaengige Pruefung
-	// 24.10.2026): ohne eine echte konversation_id kann die Kern-API-
+	// Ohne eine echte konversation_id kann die Kern-API-
 	// Autorisierung unten gar nicht erst nachweisen, dass eine echte
 	// an_mitarbeiter_uebergeben-Pause stattgefunden hat.
 	$konversation_id = isset( $_POST['konversation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['konversation_id'] ) ) : '';
@@ -1117,12 +1119,10 @@ function ki_berater_ajax_send_uebergabe() {
 	}
 	$telefon = mb_substr( $telefon, 0, KI_BERATER_UEBERGABE_MAX_TELEFON_LAENGE );
 
-	// DT-104-Sicherheitsnachtrag (Befund 1+2, unabhaengige Pruefung
-	// 24.10.2026): ERSETZT den bisherigen GET /tenants/me-Aufruf hier -
-	// dieser pruefte nur eskalation_typ/-ziel, OHNE je nachzuweisen, dass
-	// fuer diese konversation_id tatsaechlich eine echte Pause stattfand,
-	// und OHNE einen Mehrfachversand serverseitig zu verhindern (das
-	// bisherige sessionStorage-Limit im JS ist dort selbst als reines
+	// Bewusst NICHT GET /tenants/me - das prueft nur eskalation_typ/-ziel,
+	// OHNE nachzuweisen, dass fuer diese konversation_id tatsaechlich eine
+	// echte Pause stattfand, und OHNE einen Mehrfachversand serverseitig zu
+	// verhindern (das sessionStorage-Limit im JS ist dort selbst als reines
 	// UX-Limit kommentiert). POST /agent/uebergabe-autorisieren
 	// (admin/agent.py) prueft BEIDES in einem Schritt und liefert
 	// eskalation_ziel gleich mit aus.
@@ -1170,11 +1170,11 @@ function ki_berater_ajax_send_uebergabe() {
 	$erfolgreich = wp_mail( $ziel_email, $betreff, $nachricht, array( 'Reply-To: ' . $kontaktadresse ) );
 
 	if ( ! $erfolgreich ) {
-		// DT-104-Sicherheitsnachtrag: der Claim oben (POST /agent/uebergabe-
+		// Der Claim oben (POST /agent/uebergabe-
 		// autorisieren) gilt bereits VOR diesem wp_mail()-Aufruf (atomar,
 		// siehe dortigen Docstring) - bei einem Fehlschlag HIER wird er
-		// wieder freigegeben, sonst waere Dirks Entscheidung "ein
-		// Fehlschlag sperrt den Kunden nicht" verletzt. Rueckgabewert
+		// wieder freigegeben, damit ein Fehlschlag den Kunden nicht
+		// sperrt. Rueckgabewert
 		// bewusst ignoriert - best effort, der Kunde sieht ohnehin die
 		// ehrliche Fehlermeldung unten, ein zusaetzlicher Netzwerkfehler
 		// hier aendert daran nichts.
@@ -1194,8 +1194,141 @@ function ki_berater_ajax_send_uebergabe() {
 }
 
 /**
- * DT-45 (Folgeauftrag "WooCommerce-Plugin: Mandanten-Secret nicht mehr im
- * Quelltext, Token serverseitig beziehen"): liefert ein frisches,
+ * DT-276 Schritt 3: Versand eines Anliegens (Storno, Adressaenderung,
+ * Retoure, Sonstiges) zu einer EIGENEN Bestellung - Gegenstueck zu
+ * ki_berater_ajax_send_uebergabe() oben, mit denselben Schutzschichten:
+ * Nonce, Rate-Begrenzung (dieselben Zaehler wie die Uebergabe, gleiche
+ * Missbrauchsart "Mail ausloesen"), Autorisierung bei der Kern-API (POST
+ * /service-agent/anliegen-autorisieren: echte anliegen_melden-Pause,
+ * einmal je Gespraech, eskalation_ziel serverseitig).
+ *
+ * Zusaetzlich zur Uebergabe:
+ * - NUR eingeloggte Kunden (kein nopriv-Hook, und hier noch einmal geprueft).
+ * - Die Bestellung muss dem eingeloggten Kunden gehoeren (gleicher
+ *   Besitzvergleich wie ki_berater_ajax_fetch_order()), sonst dieselbe
+ *   allgemeine Meldung wie dort - kein Hinweis, ob es die Bestellung gibt.
+ * - Die Kontaktadresse ist immer die Konto-E-Mail.
+ *
+ * Das Plugin aendert an der Bestellung NICHTS - der Shop bekommt eine Mail
+ * und entscheidet selbst.
+ */
+function ki_berater_ajax_send_anliegen() {
+	check_ajax_referer( 'ki_berater_send_anliegen', 'nonce' );
+
+	if ( ! is_user_logged_in() ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Please log in to your account to view order details.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+
+	$besucher_id = ki_berater_bestellung_besucher_id();
+	if ( ki_berater_uebergabe_rate_limit_erreicht( $besucher_id ) ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Too many attempts - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+	ki_berater_uebergabe_versuch_zaehlen( $besucher_id );
+
+	$typ_bezeichnungen = array(
+		'storno'          => __( 'Cancellation', 'dtpm-ai-sale-assistant-woocommerce' ),
+		'adressaenderung' => __( 'Change of delivery address', 'dtpm-ai-sale-assistant-woocommerce' ),
+		'retoure'         => __( 'Return', 'dtpm-ai-sale-assistant-woocommerce' ),
+		'sonstiges'       => __( 'Other request', 'dtpm-ai-sale-assistant-woocommerce' ),
+	);
+	$anliegen_typ = isset( $_POST['anliegen_typ'] ) ? sanitize_key( wp_unslash( $_POST['anliegen_typ'] ) ) : '';
+	if ( ! isset( $typ_bezeichnungen[ $anliegen_typ ] ) ) {
+		$anliegen_typ = 'sonstiges';
+	}
+
+	$zusammenfassung = isset( $_POST['zusammenfassung'] ) ? sanitize_textarea_field( wp_unslash( $_POST['zusammenfassung'] ) ) : '';
+	$zusammenfassung = mb_substr( $zusammenfassung, 0, KI_BERATER_UEBERGABE_MAX_ZUSAMMENFASSUNG_LAENGE );
+	if ( '' === $zusammenfassung ) {
+		wp_send_json_error( array( 'message' => __( 'Please enter a message before sending.', 'dtpm-ai-sale-assistant-woocommerce' ) ) );
+	}
+
+	$konversation_id = isset( $_POST['konversation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['konversation_id'] ) ) : '';
+	if ( '' === $konversation_id ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Sending failed - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+
+	$bestellnummer = isset( $_POST['bestellnummer'] ) ? sanitize_text_field( wp_unslash( $_POST['bestellnummer'] ) ) : '';
+	$order = ( function_exists( 'wc_get_order' ) && '' !== $bestellnummer && ctype_digit( $bestellnummer ) ) ? wc_get_order( (int) $bestellnummer ) : false;
+	if ( ! $order || (int) $order->get_customer_id() !== get_current_user_id() ) {
+		ki_berater_bestellung_fehlversuch_zaehlen( $besucher_id );
+		wp_send_json_error(
+			array( 'message' => __( 'We could not find an order matching the given details.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+
+	$kontaktadresse = wp_get_current_user()->user_email;
+
+	$tenant_id = get_option( 'ki_berater_tenant_id' );
+	$abfrage   = '?tenant_id=' . rawurlencode( $tenant_id ) . '&konversation_id=' . rawurlencode( $konversation_id );
+	$response  = wp_remote_post(
+		trailingslashit( KI_BERATER_API_URL ) . 'service-agent/anliegen-autorisieren' . $abfrage,
+		array(
+			'headers' => ki_berater_auth_headers(),
+			'timeout' => 15,
+		)
+	);
+	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Sending failed - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+	$autorisierung = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( ! is_array( $autorisierung ) || empty( $autorisierung['erlaubt'] ) ) {
+		wp_send_json_error(
+			array( 'message' => __( 'Message forwarding is not available for this store.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+	$ziel_email = ! empty( $autorisierung['eskalation_ziel'] ) ? $autorisierung['eskalation_ziel'] : get_option( 'admin_email' );
+
+	$betreff = sprintf(
+		/* translators: 1: request type (e.g. Cancellation), 2: order number, 3: shop name */
+		__( '%1$s request for order %2$s (%3$s)', 'dtpm-ai-sale-assistant-woocommerce' ),
+		$typ_bezeichnungen[ $anliegen_typ ],
+		$order->get_order_number(),
+		get_bloginfo( 'name' )
+	);
+	$nachricht = implode(
+		"\n",
+		array(
+			/* translators: %s: request type (e.g. Cancellation) */
+			sprintf( __( 'Request type: %s', 'dtpm-ai-sale-assistant-woocommerce' ), $typ_bezeichnungen[ $anliegen_typ ] ),
+			/* translators: %s: order number */
+			sprintf( __( 'Order: %s', 'dtpm-ai-sale-assistant-woocommerce' ), $order->get_order_number() ),
+			'',
+			$zusammenfassung,
+			'',
+			__( 'Contact details', 'dtpm-ai-sale-assistant-woocommerce' ) . ':',
+			$kontaktadresse,
+		)
+	);
+
+	$erfolgreich = wp_mail( $ziel_email, $betreff, $nachricht, array( 'Reply-To: ' . $kontaktadresse ) );
+
+	if ( ! $erfolgreich ) {
+		// Wie bei der Uebergabe: Claim freigeben, ein Fehlschlag sperrt nicht.
+		wp_remote_post(
+			trailingslashit( KI_BERATER_API_URL ) . 'service-agent/anliegen-fehlgeschlagen' . $abfrage,
+			array(
+				'headers' => ki_berater_auth_headers(),
+				'timeout' => 15,
+			)
+		);
+		wp_send_json_error(
+			array( 'message' => __( 'Sending failed - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ) )
+		);
+	}
+
+	wp_send_json_success( array( 'kontaktadresse' => $kontaktadresse ) );
+}
+
+/**
+ * Liefert ein frisches,
  * kurzlebiges Storefront-Token (admin/tenant_registration.py POST
  * /tenants/{tenant_id}/storefront-token, core/tenant/storefront_token.py,
  * 15 Minuten gueltig) an chat-widget.js - das dauerhafte Mandanten-Secret
@@ -1210,15 +1343,14 @@ function ki_berater_ajax_send_uebergabe() {
  * Modul-Docstring, STR_GENERIC_ERROR_RETRY/stille Catches) keine
  * granularere Unterscheidung.
  *
- * BUGFIX (Befund Infrastruktur 11.10.2026, S2): urspruenglich zusaetzlich
- * per check_ajax_referer()-Nonce geschuetzt - bewusst entfernt, siehe
- * Datei-Docblock oben fuer die volle Begruendung (machte den Abruf vom
- * Seiten-Cache abhaengig, ohne echten Schutzgewinn fuer anonyme Besucher).
+ * Bewusst OHNE check_ajax_referer()-Nonce, siehe Datei-Docblock oben fuer
+ * die volle Begruendung (machte den Abruf vom Seiten-Cache abhaengig, ohne
+ * echten Schutzgewinn fuer anonyme Besucher).
  * Die eigentliche Berechtigung ("dieser Shop darf ein Token fuer SEINEN
  * Mandanten bekommen") liegt ausschliesslich im serverseitig gespeicherten
  * Secret, das dieser Aufruf verwendet - anders als bei
- * ki_berater_ajax_fetch_products_by_skus() oben, das weiterhin per Nonce
- * geschuetzt ist (dort unveraendert, kein Caching-Problem: der WooCommerce-
+ * ki_berater_ajax_fetch_products_by_skus() oben, das per Nonce
+ * geschuetzt ist (dort kein Caching-Problem: der WooCommerce-
  * Warenkorb selbst ist pro Besucher ohnehin nie Teil einer gecachten Seite).
  */
 function ki_berater_ajax_fetch_storefront_token() {
@@ -1239,14 +1371,9 @@ function ki_berater_ajax_fetch_storefront_token() {
 		wp_send_json_error( array( 'message' => __( 'Connecting to the DT-PM AI Sale Assistant service failed - please try again in a moment.', 'dtpm-ai-sale-assistant-woocommerce' ) ), 502 );
 	}
 
-	// BUGFIX (Befund Infrastruktur 11.10.2026, Plugin 1.2.0 nicht
-	// auslieferbar, B1 blockierend): die Kern-API antwortet mit
-	// storefront_token/gueltig_sekunden (admin/tenant_registration.py
-	// StorefrontTokenResponse), nicht mit token/gueltig_bis - dieser Aufruf
-	// las bisher IMMER ein leeres token, das Widget bekam dadurch NIE ein
-	// gueltiges Token (jeder der sechs Kern-API-Aufrufe des Widgets ging
-	// ins Leere, siehe BEFUND-plugin-1.2.0-storefront-token-2026-10-11.md).
-	// gueltigBis wird hier aus gueltig_sekunden berechnet (absoluter
+	// Die Kern-API antwortet mit storefront_token/gueltig_sekunden
+	// (admin/tenant_registration.py StorefrontTokenResponse), nicht mit
+	// token/gueltig_bis. gueltigBis wird hier aus gueltig_sekunden berechnet (absoluter
 	// ISO-8601-Zeitpunkt in UTC, siehe frontend/js/chat-widget.js
 	// ensureStorefrontToken(), das gueltigBis per "new Date(...)" parst) -
 	// die Kern-API liefert bewusst eine Dauer, keinen Zeitpunkt (sie kennt

@@ -1,7 +1,7 @@
 /**
- * Kategorien-Analyse (ARCHITECTURE.md Abschnitt 4.0): reines Vanilla-JS,
- * kein Framework. Kategorien/Beispielprodukte UND die Tenant-ID (Abschnitt
- * 4.7 - keine manuelle Eingabe) kommen bereits serverseitig aufbereitet aus
+ * Kategorien-Analyse: reines Vanilla-JS,
+ * kein Framework. Kategorien/Beispielprodukte UND die Tenant-ID (keine
+ * manuelle Eingabe) kommen bereits serverseitig aufbereitet aus
  * category-analysis-page.php (wp_localize_script), dieses Skript ruft nur
  * POST /categories/analyze, POST /categories/confirm, POST
  * /categories/aenderungen-speichern und GET /categories/state gegen die
@@ -17,7 +17,7 @@
  *
  * Beim Laden wird zuerst GET /categories/state geprueft (gespeicherter
  * Stand aus einem frueheren Bestaetigen). Gibt es einen, werden die
- * Gruppen SOFORT gerendert (kein vorgeschalteter Auswahl-Modus mehr) und
+ * Gruppen SOFORT gerendert (kein vorgeschalteter Auswahl-Modus) und
  * zusaetzlich zwei Buttons direkt oberhalb der Gruppenliste eingeblendet:
  * "Komplett neu analysieren" (verwirft den Stand nach Rueckfrage, ruft
  * /categories/analyze wie beim ersten Mal auf) und "Nur aktualisieren"
@@ -25,13 +25,12 @@
  * Stand bleiben beide Buttons versteckt, es erscheint nur der gewohnte
  * "Analysieren"-Button.
  *
- * DT-61 ("Danach": "WooCommerce-Plugin: eigene Entscheidung DT", hier
- * umgesetzt): EIN sichtbarer Speichern-Button (#ki-berater-confirm-button),
+ * EIN sichtbarer Speichern-Button (#ki-berater-confirm-button),
  * dessen Beschriftung/Verhalten je nach Herkunft des aktuell bearbeiteten
  * Standes umschaltet (isEditingSavedState, siehe unten) - NACH einer
- * frischen (Komplett-)Analyse bleibt es wie bisher "Save" -> vollstaendiger
- * Ersatz per POST /categories/confirm (bisheriger, bewusst weiterhin
- * destruktiver Weg). Wird dagegen ein bereits gespeicherter Stand nur
+ * frischen (Komplett-)Analyse bleibt es "Save" -> vollstaendiger
+ * Ersatz per POST /categories/confirm (bewusst destruktiver Weg).
+ * Wird dagegen ein bereits gespeicherter Stand nur
  * bearbeitet (geladen per loadSavedState() oder nach einem vorherigen
  * Speichern selbst), zeigt der Button "Save changes" -> vergleichender
  * Diff per POST /categories/aenderungen-speichern (handleSaveChangesClick()),
@@ -58,13 +57,13 @@
 	var config = ( typeof window !== 'undefined' && window.kiBeraterCategoryConfig ) || {};
 	var apiUrl = config.apiUrl || 'https://api.dt-pm.eu';
 	var tenantId = config.tenantId || '';
-	// Folgeauftrag "Zugriffsschutz" TEIL A: X-Tenant-Secret-Header fuer
+	// X-Tenant-Secret-Header fuer
 	// JEDEN Kern-API-Aufruf dieser Datei (NICHT fuer den admin-ajax.php-
 	// Proxy-Aufruf weiter unten - der ist WordPress-intern, per Nonce
 	// geschuetzt).
 	var apiSecret = config.apiSecret || '';
-	// Folgeauftrag "Sprachweitergabe an admin-seitige Claude-Aufrufe": siehe
-	// admin/category-analysis-page.php fuer die Herkunft (get_bloginfo('language')).
+	// Shop-Sprache fuer admin-seitige Claude-Aufrufe, Herkunft siehe
+	// admin/category-analysis-page.php (get_bloginfo('language')).
 	var sprache = config.sprache || '';
 	var categories = config.categories || [];
 	var sampleProducts = config.sampleProducts || {};
@@ -72,13 +71,11 @@
 	var ajaxFetchCategoriesAction = config.fetchCategoriesAction || 'ki_berater_fetch_categories';
 	var ajaxFetchCategoriesNonce = config.fetchCategoriesNonce || '';
 
-	// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache" TEIL B -
-	// siehe frontend/chat-widget.php Docblock fuer dieselbe Begruendung/
+	// Uebersetzbare Texte - siehe frontend/chat-widget.php Docblock fuer dieselbe Begruendung/
 	// dasselbe Muster.
 	var strings = config.strings || {};
 	var STR_NOT_DIAGNOSE_OPTION = strings.notDiagnoseOption || 'Do not diagnose (no advice needed)';
-	// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder" TEIL B
-	// Punkt 7 - title-Attribut auf der <option> selbst, siehe unten.
+	// Tooltip als title-Attribut auf der <option> selbst, siehe unten.
 	var STR_NOT_DIAGNOSE_TOOLTIP =
 		strings.notDiagnoseTooltip ||
 		"Use for categories where customers already know exactly what they want and don't need advice - e.g. accessories, gift vouchers, or spare parts.";
@@ -88,8 +85,7 @@
 	var STR_CATEGORIES_FETCH_FAILED = strings.categoriesFetchFailed || 'Category fetch failed (HTTP ';
 	var STR_CATEGORIES_FETCH_FAILED_GENERIC = strings.categoriesFetchFailedGeneric || 'Category fetch failed.';
 	var STR_MOVE_TO_OTHER_GROUP = strings.moveToOtherGroup || 'Move to another group...';
-	// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder" TEIL B
-	// Punkt 6 - title-Attribut auf dem <select> selbst, siehe buildMergeSelect().
+	// Tooltip als title-Attribut auf dem <select> selbst, siehe buildMergeSelect().
 	var STR_MOVE_TO_OTHER_GROUP_TOOLTIP =
 		strings.moveToOtherGroupTooltip || 'Merges all categories from this group into another existing group.';
 	var STR_GROUP_MERGED_MESSAGE = strings.groupMergedMessage || 'Group "%1$s" was merged into "%2$s".';
@@ -97,8 +93,7 @@
 	var STR_NEW_GROUP_NAME_PROMPT = strings.newGroupNamePrompt || 'Name of the new group:';
 	var STR_MANUALLY_CREATED = strings.manuallyCreated || 'manually created';
 	var STR_MANUALLY_MARKED = strings.manuallyMarked || 'manually marked';
-	// Folgeauftrag "Sprachweitergabe" Nachtrag (Bugfix): siehe
-	// admin/category-analysis-page.php fuer die Begruendung.
+	// Siehe admin/category-analysis-page.php fuer die Begruendung.
 	var STR_ALREADY_SAVED_REASONING = strings.alreadySavedReasoning || 'already saved';
 	var STR_NO_TENANT_ID_FOUND = strings.noTenantIdFound || 'No tenant ID found - please reactivate the plugin.';
 	var STR_NO_WOOCOMMERCE_CATEGORIES_FOUND =
@@ -148,7 +143,7 @@
 	var STR_TABLE_HEADER_CATEGORY = strings.tableHeaderCategory || 'Category';
 	var STR_TABLE_HEADER_GROUP = strings.tableHeaderGroup || 'Group';
 	var STR_NEW_GROUP_OPTION_LABEL = strings.newGroupOptionLabel || '+ New group...';
-	// DT-61 ("Danach"): Speichern-Button schaltet je nach isEditingSavedState
+	// Speichern-Button schaltet je nach isEditingSavedState
 	// zwischen diesen beiden Beschriftungen um (updateSaveButtonLabel()).
 	var STR_SAVE_LABEL = strings.saveLabel || 'Save';
 	var STR_SAVE_CHANGES_LABEL = strings.saveChangesLabel || 'Save changes';
@@ -172,7 +167,7 @@
 	} );
 
 	var NEW_GROUP_VALUE = '__new_group__';
-	// Folgeauftrag "'Nicht diagnostizieren' als dritte Vorschlagsart": eigener
+	// "Nicht diagnostizieren": eigener
 	// Sentinel-Wert (String, kollidiert nie mit einem numerischen
 	// Gruppenindex) statt einer eigenen zweiten "wo ist diese Kategorie
 	// zugeordnet"-Datenstruktur - categoryAssignment bleibt damit die EINZIGE
@@ -193,7 +188,7 @@
 	var groups = [];
 	// categoryAssignment: { categoryKey(categoryId): groupIndex|NOT_DIAGNOSE_VALUE|null }
 	var categoryAssignment = {};
-	// DT-61 ("Danach"): true, solange der aktuell bearbeitete Zustand von
+	// True, solange der aktuell bearbeitete Zustand von
 	// einem bereits gespeicherten Stand abstammt (loadSavedState() oder nach
 	// einem eigenen erfolgreichen Speichern-Aufruf, EGAL ueber welchen der
 	// beiden Endpunkte) - steuert, ob der Speichern-Button per
@@ -316,8 +311,8 @@
 	}
 
 	/**
-	 * Folgeauftrag "401 bei GET /tenants/me auf Kategorien-Analyse/
-	 * Kausalketten uebertragen" - siehe category-analysis-page.php Docblock.
+	 * Hinweis bei 401 von GET /tenants/me - siehe category-analysis-page.php
+	 * Docblock.
 	 * showApiSecretHint()/hideApiSecretHint() sind bewusst GETRENNT von
 	 * showStatusMessage()/hideStatusMessage() (eigenes Element, eigene
 	 * statische Buttons im Markup) statt den Hinweistext als HTML in die
@@ -375,7 +370,7 @@
 	function analyzeCategories( categoriesToAnalyze, sampleProductsToSend ) {
 		// limit_categories wird bewusst NICHT automatisch mitgeschickt - der
 		// Endpunkt unterstuetzt den Parameter weiterhin optional (siehe
-		// admin/category_analysis.py), aber der volle Katalog geht jetzt
+		// admin/category_analysis.py), aber der volle Katalog geht
 		// standardmaessig durch.
 		var url = apiUrl + '/categories/analyze';
 
@@ -438,7 +433,7 @@
 	}
 
 	/**
-	 * Gegenstueck zu confirmGroups() fuer DT-61 ("Danach"): vergleicht statt
+	 * Gegenstueck zu confirmGroups(): vergleicht statt
 	 * zu ersetzen (siehe admin/category_analysis.py aenderungen_speichern()).
 	 * groupsToSave traegt pro Gruppe zusaetzlich id (echte subcategory_id
 	 * oder null fuer neu, siehe collectAendernGroups()). bestaetigteLoeschungen
@@ -508,7 +503,7 @@
 	 * deterministisch aufgeloest statt vom Objekt-Feld-Iterationsverhalten
 	 * abzuhaengen).
 	 *
-	 * DT-61 ("Danach"): uebernimmt subcategory_id (gesetzt von GET
+	 * Uebernimmt subcategory_id (gesetzt von GET
 	 * /categories/state, siehe admin/category_analysis.py SuggestedGroup -
 	 * bei einem frischen /analyze-Vorschlag immer undefined/null) als
 	 * group.id - das ist die Grundlage fuer handleSaveChangesClick()/
@@ -598,12 +593,10 @@
 		} );
 	}
 
-	// Folgeauftrag "'Nicht diagnostizieren' als dritte Vorschlagsart": zaehlt
-	// unveraendert nur echte null-Werte - NOT_DIAGNOSE_VALUE ist ein
+	// Zaehlt nur echte null-Werte - NOT_DIAGNOSE_VALUE ist ein
 	// eigenstaendiger String-Sentinel (!== null), eine als "nicht
 	// diagnostizieren" markierte Kategorie gilt hier also automatisch NICHT
-	// mehr als offen, ohne dass diese Funktion selbst etwas davon wissen
-	// muss (siehe Auftrag, Punkt 4).
+	// als offen, ohne dass diese Funktion selbst etwas davon wissen muss.
 	function countUnassignedCategories() {
 		return categories.filter( function ( category ) {
 			return categoryAssignment[ categoryKey( category.id ) ] === null;
@@ -645,12 +638,10 @@
 		// settings-page.php-Begruendung fuer Checkbox/Radio, hier analog).
 		select.className =
 			'ki-berater-group-merge-select ml-2 h-8 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm';
-		// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder" TEIL B
-		// Punkt 6: title-Attribut statt des sonst genutzten .kb-tooltip-Musters -
+		// Tooltip als title-Attribut statt des sonst genutzten .kb-tooltip-Musters -
 		// <option> erlaubt kein verschachteltes Icon-Markup, ein natives
 		// title auf dem <select> selbst ist hier die einfachste barrierefreie
-		// Variante (siehe Auftrag: "title-Attribut reicht als einfachste
-		// Variante, falls kein aufwendigeres Muster gewuenscht").
+		// Variante.
 		select.title = STR_MOVE_TO_OTHER_GROUP_TOOLTIP;
 
 		var placeholderOption = document.createElement( 'option' );
@@ -700,7 +691,7 @@
 	}
 
 	/**
-	 * DT-61 ("Danach"): Beschriftung des (einzigen) Speichern-Buttons nach
+	 * Beschriftung des (einzigen) Speichern-Buttons nach
 	 * isEditingSavedState - siehe Modul-Docblock oben fuer die Begruendung,
 	 * warum ein Button mit umschaltendem Verhalten statt zwei dauerhaft
 	 * nebeneinander sichtbarer Buttons. dataset.originalText wird dabei
@@ -753,7 +744,7 @@
 
 	function updateVisibility() {
 		var hasGroups = groups.length > 0;
-		// Folgeauftrag "'Nicht diagnostizieren' als dritte Vorschlagsart": ein
+		// Ein
 		// Tenant kann ausschliesslich "nicht diagnostizieren"-Markierungen
 		// haben, ganz ohne eine einzige Gruppe (siehe admin/category_analysis.py,
 		// get_category_state()) - Speichern-Button/Zuordnungstabelle muessen
@@ -801,8 +792,8 @@
 	/**
 	 * "Komplett neu analysieren" / "Nur aktualisieren" ergeben nur Sinn, wenn
 	 * ueberhaupt schon ein gespeicherter Stand existiert (siehe
-	 * loadSavedState()/handleConfirmClick()) - anders als frueher gibt es
-	 * dafuer keinen eigenen Auswahl-Modus mehr, den man erst verlassen
+	 * loadSavedState()/handleConfirmClick()) - es gibt dafuer keinen
+	 * eigenen Auswahl-Modus, den man erst verlassen
 	 * muesste, die Buttons sitzen permanent oberhalb der Gruppenliste und
 	 * werden hier einfach ein-/ausgeblendet.
 	 */
@@ -824,12 +815,10 @@
 			var isEmpty = categoryIds.length === 0;
 
 			var wrapper = document.createElement( 'div' );
-			// Design-System-Klassen (card.tsx) statt der bisherigen Inline-Styles -
-			// isEmpty nutzt dieselbe destructive-Darstellung wie die "leere
-			// Gruppe"-Karte im v0-Mockup selbst (page.tsx, dort fest verdrahtet
-			// fuer !group.count), hier als Modifikator auf derselben Card-Basis.
-			// DOM-Reihenfolge/Verschachtelung der Kindelemente bleibt unveraendert -
-			// nur className/Inline-Styles wurden angepasst, keine Logik/IDs/Events.
+			// Design-System-Klassen (card.tsx) - isEmpty nutzt dieselbe
+			// destructive-Darstellung wie die "leere Gruppe"-Karte im v0-Mockup
+			// (page.tsx, dort fest verdrahtet fuer !group.count), hier als
+			// Modifikator auf derselben Card-Basis.
 			wrapper.className =
 				'ki-berater-group-card flex flex-col gap-3 overflow-hidden rounded-xl bg-card px-4 py-4 text-sm text-card-foreground ring-1 ring-foreground/10' +
 				( isEmpty ? ' border border-dashed border-destructive/50 bg-destructive/5' : '' );
@@ -925,7 +914,7 @@
 	}
 
 	/**
-	 * Folgeauftrag "'Nicht diagnostizieren' als dritte Vorschlagsart": dritte
+	 * "Nicht diagnostizieren" als dritte
 	 * Kiste, strukturell aehnlich einer Gruppen-Karte aus renderGroups()
 	 * oben, aber mit zwei Unterschieden: (1) es gibt nur EINE Karte, kein
 	 * Array wie bei groups - der Container selbst traegt bereits die
@@ -1042,15 +1031,14 @@
 		unassignedOption.textContent = STR_NO_GROUP_LABEL;
 		select.appendChild( unassignedOption );
 
-		// Folgeauftrag "'Nicht diagnostizieren' als dritte Vorschlagsart":
+		// "Nicht diagnostizieren" ist eine
 		// gleichwertige, feste Option neben den dynamischen Gruppen - direkt
 		// nach "(keine Gruppe)", da sie wie diese ein FESTER Sonderfall ist,
 		// keine benannte Gruppe wie die folgenden.
 		var notDiagnoseOption = document.createElement( 'option' );
 		notDiagnoseOption.value = NOT_DIAGNOSE_VALUE;
 		notDiagnoseOption.textContent = STR_NOT_DIAGNOSE_OPTION;
-		// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder" TEIL B
-		// Punkt 7 - title auf der <option> selbst (siehe STR_MOVE_TO_OTHER_GROUP_TOOLTIP
+		// Tooltip als title auf der <option> selbst (siehe STR_MOVE_TO_OTHER_GROUP_TOOLTIP
 		// oben fuer dieselbe Begruendung, warum hier kein .kb-tooltip-Icon moeglich ist).
 		notDiagnoseOption.title = STR_NOT_DIAGNOSE_TOOLTIP;
 		select.appendChild( notDiagnoseOption );
@@ -1085,8 +1073,7 @@
 	 * Ein renderAll() danach sorgt dafuer, dass ALLE anderen Dropdowns die
 	 * neue Gruppe sofort als Option bekommen.
 	 *
-	 * Bei "Nicht diagnostizieren" (Folgeauftrag "'Nicht diagnostizieren' als
-	 * dritte Vorschlagsart"): KEIN window.prompt() fuer eine Begruendung -
+	 * Bei "Nicht diagnostizieren": KEIN window.prompt() fuer eine Begruendung -
 	 * anders als bei einer neuen Gruppe (die einen Namen BRAUCHT, es gibt
 	 * sonst nichts anzuzeigen) reicht hier ein generischer Platzhaltertext
 	 * (analog zu createGroup()s "manuell erstellt"), das haelt das manuelle
@@ -1154,7 +1141,7 @@
 	}
 
 	/**
-	 * Gegenstueck zu collectConfirmedGroups() fuer DT-61 ("Danach"): gleiche
+	 * Gegenstueck zu collectConfirmedGroups(): gleiche
 	 * Filterung (nur nicht-leere, angehakte Gruppen), zusaetzlich aber mit
 	 * group.id (echte subcategory_id oder null fuer eine neue Gruppe) - das
 	 * braucht POST /categories/aenderungen-speichern, um bestehende Gruppen
@@ -1186,8 +1173,8 @@
 	}
 
 	/**
-	 * Folgeauftrag "'Nicht diagnostizieren' als dritte Vorschlagsart":
-	 * Gegenstueck zu collectConfirmedGroups() - anders als bei Gruppen gibt
+	 * Gegenstueck zu collectConfirmedGroups() fuer "Nicht diagnostizieren" -
+	 * anders als bei Gruppen gibt
 	 * es keine "included"-Checkbox und keine Leer-Filterung noetig (jeder
 	 * Eintrag in categoryIdsForNotDiagnose() ist per Definition eine
 	 * tatsaechlich zugeordnete Kategorie). reasoning kommt aus
@@ -1351,7 +1338,7 @@
 
 		var confirmedGroups = collectConfirmedGroups();
 		var confirmedNotDiagnose = collectConfirmedNotDiagnose();
-		// Folgeauftrag "'Nicht diagnostizieren' als dritte Vorschlagsart": ein
+		// Ein
 		// Tenant darf AUSSCHLIESSLICH "nicht diagnostizieren"-Markierungen
 		// speichern, ganz ohne eine einzige Gruppe - der Guard blockt deshalb
 		// nur, wenn BEIDES leer ist.
@@ -1431,7 +1418,7 @@
 	}
 
 	/**
-	 * DT-61 ("Danach"): vergleichendes Speichern fuer einen bereits
+	 * Vergleichendes Speichern fuer einen bereits
 	 * gespeicherten, gerade bearbeiteten Stand (isEditingSavedState true) -
 	 * Gegenstueck zu handleConfirmClick() oben, ruft POST
 	 * /categories/aenderungen-speichern statt /categories/confirm auf und
@@ -1442,8 +1429,8 @@
 	 * Gruppen (group.id gesetzt) im zu sendenden groups-Array fehlen wuerden
 	 * (leer geworden durch "In andere Gruppe zusammenfuehren" oder per
 	 * Checkbox abgewaehlt) - genau das waeren implizite Loeschungen, die die
-	 * Kern-API ohne bestaetigte_loeschungen mit 422 ablehnt (Freigabe-
-	 * Bedingung 2, siehe admin/category_analysis.py). Gibt es solche, zeigt
+	 * Kern-API ohne bestaetigte_loeschungen mit 422 ablehnt (siehe
+	 * admin/category_analysis.py). Gibt es solche, zeigt
 	 * ein window.confirm() mit den betroffenen Namen (analog zum
 	 * bestehenden STR_CONFIRM_REANALYZE-Hinweis bei "Komplett neu
 	 * analysieren") - erst nach Bestaetigung werden ihre IDs mitgeschickt,
@@ -1561,7 +1548,7 @@
 	}
 
 	/**
-	 * DT-61 ("Danach"): einziger an #ki-berater-confirm-button gebundener
+	 * Einziger an #ki-berater-confirm-button gebundener
 	 * Click-Handler - entscheidet nach isEditingSavedState, welcher der
 	 * beiden obigen Speichern-Wege tatsaechlich laeuft (siehe Modul-
 	 * Docblock oben).
@@ -1595,11 +1582,10 @@
 
 		fetchState()
 			.then( function ( result ) {
-				// Folgeauftrag "'Nicht diagnostizieren' als dritte
-				// Vorschlagsart": ein Tenant kann AUSSCHLIESSLICH "nicht
+				// Ein Tenant kann AUSSCHLIESSLICH "nicht
 				// diagnostizieren"-Markierungen bestaetigt haben, ganz ohne
 				// eine einzige Gruppe - suggestions.length allein reicht
-				// deshalb nicht mehr als "gibt es ueberhaupt einen
+				// deshalb nicht als "gibt es ueberhaupt einen
 				// gespeicherten Stand"-Kriterium.
 				if ( ! result.suggestions.length && ! result.nicht_diagnostizieren.length ) {
 					return;
@@ -1615,9 +1601,8 @@
 				setReanalyzeButtonsVisible( true );
 			} )
 			.catch( function ( error ) {
-				// Folgeauftrag "401 bei GET /tenants/me auf Kategorien-Analyse/
-				// Kausalketten uebertragen" - siehe category-analysis-page.php
-				// Docblock/js/settings.js loadState() fuer dieselbe Begruendung:
+				// 401: siehe category-analysis-page.php Docblock/js/settings.js
+				// loadState() fuer dieselbe Begruendung:
 				// ein Mandant ohne lokal gespeichertes Secret bekommt hier den
 				// ERWARTETEN Ausgangszustand (401), kein echtes Problem - zeigt
 				// deshalb den freundlichen Hinweis statt einer rohen

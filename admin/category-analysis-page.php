@@ -1,12 +1,12 @@
 <?php
 /**
- * Rendert die Kategorien-Analyse-Seite (ARCHITECTURE.md Abschnitt 4.0).
+ * Rendert die Kategorien-Analyse-Seite.
  *
  * Holt die reale WooCommerce-Kategorien-Hierarchie + eine kleine
  * Produktstichprobe serverseitig ueber native WP-/WooCommerce-PHP-API
  * (get_terms()/wc_get_products()) - das ist die "Rohdaten holen"-Haelfte
- * aus Abschnitt 4.0 und gehoert zur Integration Layer, nicht zur Kern-API
- * (Kapselungsregel, Abschnitt 2). Der eigentliche Analyse-Schritt (Claude)
+ * und gehoert zur Integration Layer, nicht zur Kern-API
+ * (Kapselungsregel). Der eigentliche Analyse-Schritt (Claude)
  * und das Anlegen der Subkategorien laufen ueber fetch() in
  * js/category-analysis.js gegen die Kern-API.
  *
@@ -17,17 +17,15 @@
  * components/ui/card.tsx, button.tsx, alert.tsx, input.tsx): NUR fuer die
  * statische PHP-Huelle (Intro, Buttons, Ueberschriften, Statusflaechen).
  * Die Gruppen-Karten und die Kategorie-Zuordnungs-Tabelle werden komplett
- * von js/category-analysis.js per document.createElement() gebaut - dort
- * wurden NUR die className/style-Zeilen auf dieselben v0-Klassen umgestellt
- * (keine Logik/IDs/Events/Datenfluss geaendert), damit kein Stilbruch
- * zwischen statischer Huelle und JS-gebautem Inhalt entsteht. Fuer die
+ * von js/category-analysis.js per document.createElement() gebaut und
+ * nutzen dort dieselben v0-Klassen, damit kein Stilbruch zwischen
+ * statischer Huelle und JS-gebautem Inhalt entsteht. Fuer die
  * Kategorie-Zuordnungs-<table> gibt es KEIN v0-Vorbild (v0 nutzt dafuer
  * durchgaengig Cards, keine Tabelle) - hier wurden generische, zum
  * Design-System passende Klassen (dieselben Farb-/Abstands-Tokens)
- * verwendet, kein woertliches Kopieren moeglich.
+ * verwendet.
  *
- * 401-ohne-Geheimnis-Schutz (Folgeauftrag "401 bei GET /tenants/me" auf
- * Kategorien-Analyse/Kausalketten uebertragen): gleiches Prinzip wie
+ * 401-ohne-Geheimnis-Schutz: gleiches Prinzip wie
  * admin/settings-page.php/js/settings.js loadState() - ein Mandant ohne
  * lokal gespeichertes api_secret bekommt von der Kern-API einen erwarteten
  * 401 (kein echtes Problem, siehe dortiger Docblock), zeigt hier aber
@@ -154,7 +152,7 @@ function ki_berater_render_category_analysis_page() {
 		return;
 	}
 
-	// Tenant-Selbstregistrierung (ARCHITECTURE.md Abschnitt 4.7): keine
+	// Tenant-Selbstregistrierung: keine
 	// manuelle Eingabe, ID kommt aus der Aktivierung. Fehlt sie, zeigt
 	// ki_berater_maybe_show_connection_notice() (ki-berater.php) bereits
 	// den Hinweis - die Seite selbst wird dann nicht geladen.
@@ -180,11 +178,9 @@ function ki_berater_render_category_analysis_page() {
 		array(
 			'apiUrl'    => KI_BERATER_API_URL,
 			'tenantId'  => $tenant_id,
-			// Folgeauftrag "Zugriffsschutz" TEIL A - siehe admin/settings-page.php
-			// fuer dieselbe Begruendung.
+			// Siehe admin/settings-page.php fuer die Begruendung.
 			'apiSecret' => get_option( 'ki_berater_api_secret' ),
-			// Folgeauftrag "Sprachweitergabe an admin-seitige Claude-Aufrufe" -
-			// siehe admin/causal-chain-page.php fuer dieselbe Begruendung
+			// Siehe admin/causal-chain-page.php fuer dieselbe Begruendung
 			// (get_bloginfo('language') statt get_locale()).
 			'sprache'   => get_bloginfo( 'language' ),
 			// 'categories' bleibt ein PHP-Array: es ist eine Liste (list[CategoryNodeIn]
@@ -200,14 +196,12 @@ function ki_berater_render_category_analysis_page() {
 			'ajaxUrl'               => admin_url( 'admin-ajax.php' ),
 			'fetchCategoriesAction' => 'ki_berater_fetch_categories',
 			'fetchCategoriesNonce'  => wp_create_nonce( 'ki_berater_fetch_categories' ),
-			// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache"
-			// TEIL B: ALLE sichtbaren Text-Literale aus admin/js/category-analysis.js
+			// ALLE sichtbaren Text-Literale aus admin/js/category-analysis.js
 			// extrahiert - siehe frontend/chat-widget.php Docblock fuer
 			// dieselbe Begruendung/dasselbe Muster.
 			'strings'               => array(
 				'notDiagnoseOption'          => __( 'Do not diagnose (no advice needed)', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder"
-				// TEIL B Punkt 7 - title-Attribut auf der <option> selbst (kein
+				// title-Attribut auf der <option> selbst (kein
 				// verschachteltes Markup innerhalb von <option> moeglich, siehe
 				// admin/js/category-analysis.js). Ton/Beispiele bewusst an die
 				// bereits bestehende Claude-Prompt-Formulierung angelehnt (siehe
@@ -219,26 +213,22 @@ function ki_berater_render_category_analysis_page() {
 				'categoriesFetchFailed'      => __( 'Category fetch failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'categoriesFetchFailedGeneric' => __( 'Category fetch failed.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'moveToOtherGroup'           => __( 'Move to another group...', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder"
-				// TEIL B Punkt 6 - title-Attribut auf dem <select> selbst (siehe
+				// title-Attribut auf dem <select> selbst (siehe
 				// admin/js/category-analysis.js buildMergeSelect()).
 				'moveToOtherGroupTooltip'    => __( 'Merges all categories from this group into another existing group.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Rueckmeldung Polyglots-Team (02.11.2026, Johannes Juelg): ein
-				// zusammenhaengender Satz mit numerierten Platzhaltern statt drei
+				// Ein zusammenhaengender Satz mit numerierten Platzhaltern statt
 				// aneinandergeklebter Fragmente - sonst fehlt Uebersetzern der
 				// Satzkontext und GlotPress meldet Laengen-Warnungen je Fragment.
-				// Plugin-Check-Fund (1.4.3, Infrastruktur): translators-Kommentar
-				// fuer die beiden numerierten Platzhalter ergaenzt.
 				/* translators: %1$s: name of the group categories were merged from, %2$s: name of the group they were merged into */
 				'groupMergedMessage'         => __( 'Group "%1$s" was merged into "%2$s".', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'noGroupLabel'               => __( '(no group)', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'newGroupNamePrompt'         => __( 'Name of the new group:', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'manuallyCreated'            => __( 'manually created', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'manuallyMarked'             => __( 'manually marked', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Sprachweitergabe" Nachtrag (Bugfix): Platzhalter
+				// Platzhalter
 				// fuer bereits bestaetigte Gruppen OHNE eigene gespeicherte
 				// Begruendung (admin/category_analysis.py _STATE_REASONING liefert
-				// dafuer jetzt bewusst einen leeren String statt fest deutschem
+				// dafuer bewusst einen leeren String statt fest deutschem
 				// Text) - gleiches Prinzip wie manuallyMarked oben: normale
 				// WordPress-Uebersetzung statt Kern-API-Text, weil hier gar kein
 				// Claude-Aufruf stattfindet.
@@ -277,7 +267,7 @@ function ki_berater_render_category_analysis_page() {
 				'tableHeaderCategory'        => __( 'Category', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'tableHeaderGroup'           => __( 'Group', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'newGroupOptionLabel'        => __( '+ New group...', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// DT-61 ("Danach"): Speichern-Button schaltet je nach Herkunft
+				// Speichern-Button schaltet je nach Herkunft
 				// des bearbeiteten Standes zwischen diesen Beschriftungen/
 				// Meldungen um - siehe admin/js/category-analysis.js Modul-
 				// Docblock (isEditingSavedState) fuer den Hintergrund.
@@ -386,11 +376,11 @@ function ki_berater_render_category_analysis_page() {
 					<div id="ki-berater-groups" class="mb-6 grid gap-4 lg:grid-cols-2"></div>
 
 					<!--
-					Folgeauftrag "'Nicht diagnostizieren' als dritte Vorschlagsart":
+					'Nicht diagnostizieren' als dritte Vorschlagsart:
 					dritte Kiste/Karte fuer Kategorien ohne Beratungsbedarf - visuell
 					dezenter als die regulaeren Gruppen-Karten (gedaempfte Farbe/
-					Rahmen statt der v0-Card-Klassen bg-card/ring-foreground/10, siehe
-					Auftrag "visuell klar als 'keine Beratung' gekennzeichnet"). Wird
+					Rahmen statt der v0-Card-Klassen bg-card/ring-foreground/10, damit
+					sie visuell klar als 'keine Beratung' gekennzeichnet ist). Wird
 					von js/category-analysis.js (renderNotDiagnoseCard()) befuellt -
 					IMMER gerendert (auch mit 0 Eintraegen), damit sie durchgaengig
 					als Drop-Ziel im Kategorie-Dropdown erreichbar bleibt, genau wie

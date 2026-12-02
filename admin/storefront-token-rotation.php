@@ -1,15 +1,13 @@
 <?php
 /**
- * Einmalige Secret-Rotation fuer DT-45 (Folgeauftrag "WooCommerce-Plugin:
- * Mandanten-Secret nicht mehr im Quelltext, Token serverseitig beziehen"):
- * das BISHERIGE, bereits im Seitenquelltext oeffentlich gewesene Secret
- * (frontend/chat-widget.php, vor diesem Auftrag) wird beim ersten
+ * Einmalige Secret-Rotation beim Umstieg auf Storefront-Tokens: das
+ * BISHERIGE Secret, das aeltere Plugin-Fassungen im Seitenquelltext
+ * ausgegeben haben (frontend/chat-widget.php), wird beim ersten
  * wp-admin-Aufruf NACH dem Update EINMAL durch ein neues ersetzt (POST
  * /tenants/{tenant_id}/api-secret-erneuern, admin/tenant_registration.py) -
- * ab sofort fordern die sechs Browser-Endpunkte (frontend/js/chat-widget.js)
- * ein kurzlebiges Storefront-Token statt des Secrets selbst an (DT-44
- * Stufe 2), das alte, oeffentlich gewesene Secret wird dadurch SOFORT
- * ungueltig.
+ * die sechs Browser-Endpunkte (frontend/js/chat-widget.js) fordern ein
+ * kurzlebiges Storefront-Token statt des Secrets selbst an, das alte,
+ * oeffentlich gewesene Secret wird dadurch SOFORT ungueltig.
  *
  * admin_init statt eines Cron-Jobs: WordPress ruft register_activation_hook()
  * NICHT bei einem reinen Versions-Update auf (nur bei Aktivieren/
@@ -20,36 +18,31 @@
  * wp_footer-Hook) - kein zusaetzlicher Kern-API-Aufruf fuer jeden
  * Shop-Besucher.
  *
- * BUGFIX (Befund Infrastruktur 11.10.2026, S1): admin_init laeuft ENTGEGEN
- * der obigen Annahme NICHT nur bei einem echten wp-admin-Seitenaufruf,
- * sondern bei JEDEM Aufruf von admin-ajax.php - also auch beim anonymen
- * Token-Abruf eines Shop-Besuchers (frontend/chat-widget.php
- * ki_berater_ajax_fetch_storefront_token(), wp_ajax_nopriv_-Hook). Im Test
- * loeste bereits der ERSTE Token-Abruf eines nicht angemeldeten Besuchers
- * die Rotation aus - der Changelog versprach dagegen "beim naechsten
- * wp-admin-Seitenaufruf". War die Kern-API dabei kurz nicht erreichbar,
- * versuchte das Plugin die Rotation bei JEDEM weiteren Widget-Aufruf erneut
- * (je bis zu 10 Sekunden Wartezeit, siehe 'timeout' unten) - das Widget
- * haengt dann entsprechend lange, mehrere gleichzeitige Besucher koennen
- * den Austausch parallel anstossen. Zwei Gegenmassnahmen: (1) ein
- * wp_doing_ajax()/current_user_can()-Wächter laesst die Funktion kuenftig
- * NUR bei einem echten wp-admin-Seitenaufruf des angemeldeten Haendlers
- * ueberhaupt starten, admin-ajax.php-Aufrufe (ob angemeldet oder anonym)
- * loesen sie dadurch gar nicht mehr aus; (2) ein kurzer Transient-
- * gestuetzter Sperrfrist-Mechanismus verhindert zusaetzlich einen erneuten
- * Versuch unmittelbar nach einem Fehlschlag, selbst bei mehreren
- * wp-admin-Seitenaufrufen des Haendlers kurz hintereinander.
+ * Achtung: admin_init laeuft NICHT nur bei einem echten wp-admin-
+ * Seitenaufruf, sondern bei JEDEM Aufruf von admin-ajax.php - also auch beim
+ * anonymen Token-Abruf eines Shop-Besuchers (frontend/chat-widget.php
+ * ki_berater_ajax_fetch_storefront_token(), wp_ajax_nopriv_-Hook). Ohne
+ * Gegenmassnahme wuerde schon der ERSTE Token-Abruf eines nicht angemeldeten
+ * Besuchers die Rotation ausloesen; waere die Kern-API dabei kurz nicht
+ * erreichbar, wuerde jeder weitere Widget-Aufruf es erneut versuchen (je bis
+ * zu 10 Sekunden Wartezeit, siehe 'timeout' unten), und mehrere
+ * gleichzeitige Besucher koennten den Austausch parallel anstossen. Zwei
+ * Gegenmassnahmen: (1) ein wp_doing_ajax()/current_user_can()-Wächter laesst
+ * die Funktion NUR bei einem echten wp-admin-Seitenaufruf des angemeldeten
+ * Haendlers ueberhaupt starten, admin-ajax.php-Aufrufe (ob angemeldet oder
+ * anonym) loesen sie gar nicht aus; (2) ein kurzer Transient-gestuetzter
+ * Sperrfrist-Mechanismus verhindert zusaetzlich einen erneuten Versuch
+ * unmittelbar nach einem Fehlschlag, selbst bei mehreren wp-admin-
+ * Seitenaufrufen des Haendlers kurz hintereinander.
  *
- * Einmaliger boolescher Flag statt eines Versionsvergleichs
- * (VORSCHLAG-DT-45-plugin-storefront-token-2026-10-10.md, "Offene Fragen",
- * Entscheidung DT 10.10.2026): einfacher als eine fest verdrahtete
- * Schwellenversion, und von Natur aus idempotent - der Flag wird NUR nach
- * einem TATSAECHLICH erfolgreichen Aufruf gesetzt (siehe unten), ein
- * voruebergehend nicht erreichbarer Kern-API-Dienst verzoegert die Rotation
- * nur (naechster admin_init-Aufruf nach Ablauf der Sperrfrist versucht es
- * erneut), bricht sie nicht ab.
+ * Einmaliger boolescher Flag statt eines Versionsvergleichs: einfacher als
+ * eine fest verdrahtete Schwellenversion, und von Natur aus idempotent - der
+ * Flag wird NUR nach einem TATSAECHLICH erfolgreichen Aufruf gesetzt (siehe
+ * unten), ein voruebergehend nicht erreichbarer Kern-API-Dienst verzoegert
+ * die Rotation nur (naechster admin_init-Aufruf nach Ablauf der Sperrfrist
+ * versucht es erneut), bricht sie nicht ab.
  *
- * Downgrade-Fall (auf eine Plugin-Fassung VOR diesem Auftrag) ist
+ * Downgrade-Fall (auf eine Plugin-Fassung ohne Storefront-Tokens) ist
  * ungefaehrlich, braucht keine eigene Behandlung: eine aeltere Fassung
  * liest ki_berater_api_secret weiterhin als rohen X-Tenant-Secret-Wert aus
  * derselben Options-Spalte - die Rotation aendert nur den WERT, nicht die
@@ -62,8 +55,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 add_action( 'admin_init', 'ki_berater_maybe_rotate_secret_fuer_storefront_token' );
 
-// BUGFIX (Befund Infrastruktur 11.10.2026, S1): siehe Datei-Docblock oben -
-// wie lange ein Fehlschlag weitere Versuche sperrt.
+// Siehe Datei-Docblock oben - wie lange ein Fehlschlag weitere Versuche sperrt.
 const KI_BERATER_SECRET_ROTATION_SPERRFRIST_SEKUNDEN = 5 * MINUTE_IN_SECONDS;
 
 /**
@@ -75,7 +67,7 @@ function ki_berater_maybe_rotate_secret_fuer_storefront_token() {
 	if ( get_option( 'ki_berater_secret_rotiert_fuer_storefront_token' ) ) {
 		return;
 	}
-	// BUGFIX (Befund Infrastruktur 11.10.2026, S1): NUR bei einem echten
+	// NUR bei einem echten
 	// wp-admin-Seitenaufruf des angemeldeten Haendlers starten - admin_init
 	// laeuft sonst auch bei JEDEM admin-ajax.php-Aufruf (ob angemeldet oder
 	// anonym), siehe Datei-Docblock oben.

@@ -17,39 +17,31 @@
  * Codeverschiebung/-duplizierung noetig (insbesondere kein zweiter
  * WooCommerce-Query fuer die Kategorien-Analyse-Daten).
  *
- * Sechster Tab "Hilfe" (Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter +
- * einfache Guided Tour" TEIL A, admin/help-page.php): rein statischer
+ * Tab "Hilfe" (admin/help-page.php): rein statischer
  * Inhalt ohne eigenes JS-Bundle, folgt ansonsten demselben
  * Tab-Panel-Muster wie die vier obigen Seiten.
  *
- * Tab-Umschalten: admin/js/tabs.js (neu) - reines Ein-/Ausblenden per
+ * Tab-Umschalten: admin/js/tabs.js - reines Ein-/Ausblenden per
  * hidden-Attribut + data-active auf dem geklickten Trigger, KEIN Eingriff in
  * die vier bestehenden JS-Module. Standard-aktiver Tab: Einstellungen (wie
- * im v0-Mockup, app/page.tsx: useState('settings')). Kein URL-Sync (siehe
- * Auftrag) - rein clientseitiger Zustand, geht bei Reload verloren.
+ * im v0-Mockup, app/page.tsx: useState('settings')). Bewusst kein URL-Sync
+ * - rein clientseitiger Zustand, geht bei Reload verloren.
  *
  * Tab-Leiste: 1:1-Klassenketten aus components/ui/tabs.tsx (TabsList/
- * TabsTrigger, "default"-Variante). Der frueher hier vorhandene 5. Tab
- * "A/B-Test & KVP" (deaktivierter "Konzept"-Platzhalter ohne Backend,
- * siehe ARCHITECTURE.md Abschnitt 4.5) ist per explizitem Auftrag
- * entfernt (Folgeauftrag "A/B-Test & KVP-Reiter tatsaechlich entfernen") -
- * NUR die UI-Sichtbarkeit, das zugehoerige Backend (admin/ab_testing.py)
- * bleibt weiterhin deaktiviert (_AB_TESTING_ENABLED = False) bestehen,
- * wird hier nicht geloescht.
+ * TabsTrigger, "default"-Variante). Es gibt bewusst keinen Tab
+ * "A/B-Test & KVP" - das zugehoerige Backend (admin/ab_testing.py) bleibt
+ * deaktiviert (_AB_TESTING_ENABLED = False) bestehen.
  *
- * Aktiver-Tab-Kontrast (Folgeauftrag "Kontrast des aktiven Reiters
- * verbessern"): die Klassenketten "data-active:bg-background
+ * Aktiver-Tab-Kontrast: die Klassenketten "data-active:bg-background
  * data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm"
- * unten fehlten bisher komplett gegenueber dem v0-Original
- * (design-reference/components/ui/tabs.tsx, TabsTrigger) - dadurch gab es
- * BISHER GAR KEINEN sichtbaren Unterschied zwischen aktivem und inaktivem
- * Tab (beide blieben bei text-foreground/60 auf bg-muted). Jetzt wie im
- * Original: aktiver Tab bekommt einen weissen Kartenhintergrund
+ * unten entsprechen dem v0-Original
+ * (design-reference/components/ui/tabs.tsx, TabsTrigger) - ohne sie gaebe
+ * es keinen sichtbaren Unterschied zwischen aktivem und inaktivem Tab
+ * (beide bei text-foreground/60 auf bg-muted). Aktiver Tab bekommt einen weissen Kartenhintergrund
  * (bg-background) + vollen Text-Kontrast (text-foreground statt /60) +
  * dezenten Schatten.
  *
- * Willkommens-Hinweis (Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter +
- * einfache Guided Tour" TEIL B): rein statisches Markup hier, EIN einmalig
+ * Willkommens-Hinweis: rein statisches Markup hier, EIN einmalig
  * schliessbarer Hinweisblock oben im Dashboard, ausserhalb aller
  * Tab-Panels. Anzeige-/Speicherlogik (Einblenden nach dem Uebergang "noch
  * nicht eingerichtet" -> "Eingerichtet ✓" per API-Zugangsdaten-Button ODER
@@ -66,8 +58,8 @@
  * clientseitig (direkt nach einem erfolgreichen Klick, ohne Neuladen)
  * greifen, siehe settings.js.
  *
- * Visueller Stil: Auftrag verlangt "denselben Stil wie der bestehende
- * Einwilligungshinweis im Chat-Widget" (frontend/js/chat-widget.js
+ * Visueller Stil: angelehnt an den Einwilligungshinweis im Chat-Widget
+ * (frontend/js/chat-widget.js
  * ".kb-consent"/".kb-consent-accept"). Dessen CSS
  * (frontend/css/chat-widget.css) ist ausschliesslich fuer das
  * Shop-Frontend geladen (eigene CSS-Variablen wie --kb-widget-primary) und
@@ -80,13 +72,10 @@
  * plus einem farbigen linken Rand, der die Box von den uebrigen, neutralen
  * Hinweisboxen abhebt.
  *
- * Dashboard-Banner (Folgeauftrag "auffaelliges, volle Breite umspannendes
- * Banner oberhalb der Reiter-Navigation"): erscheint hier EINMAL ganz oben
- * im Inhaltsbereich, weil diese Datei bereits alle Tab-Panels rendert -
- * dadurch automatisch auf jedem Reiter sichtbar, ohne Code-Duplizierung.
- * (Urspruenglich 5 Reiter, seit dem "Status"-Tab unten sind es 6 - dieser
- * Kommentar zaehlt bewusst nicht mehr die exakte Anzahl mit, um bei
- * kuenftigen Tabs nicht erneut zu veralten.)
+ * Dashboard-Banner (volle Breite, oberhalb der Reiter-Navigation):
+ * erscheint hier EINMAL ganz oben im Inhaltsbereich, weil diese Datei
+ * bereits alle Tab-Panels rendert - dadurch automatisch auf jedem Reiter
+ * sichtbar, ohne Code-Duplizierung.
  * Bewusst NICHT die mitgelieferten WordPress.org-Store-Banner-Dateien
  * (admin/assets/banner-source.svg / banner-772x250.png / banner-1544x500.png,
  * festes Seitenverhaeltnis ca. 3,09:1 fuer die Store-Eintragsseite) direkt
@@ -187,9 +176,7 @@ function ki_berater_render_dashboard_page() {
 					</div>
 				</div>
 
-				<!-- DT-72 Abschnitt 2 (siehe
-				VORSCHLAG-DT-72-avv-zustimmung-backoffice-2026-10-11.md):
-				Nachhol-Banner fuer eine bereits verbundene Installation, die
+				<!-- Nachhol-Banner fuer eine bereits verbundene Installation, die
 				die aktuelle AVV-Fassung noch nicht bestaetigt hat - gleicher
 				visueller Stil wie der Willkommens-Hinweis oben. IMMER
 				gerendert, aber per Default versteckt (anders als der
@@ -202,7 +189,7 @@ function ki_berater_render_dashboard_page() {
 				JEDEM Laden abgerufen) avv_zustimmung_erforderlich=true
 				meldet - bewusst KEIN zusaetzlicher, eigener Kern-API-Aufruf
 				nur fuer dieses Banner. Der Chat laeuft waehrenddessen normal
-				weiter (Entscheidung DT 11.10.2026), dies ist reine
+				weiter, dies ist reine
 				Erinnerung, keine Sperre. #ki-berater-avv-banner-text bleibt
 				LEER im Markup - js/settings.js befuellt ihn (Praefix + rohe
 				Fassungsnummer + Suffix, siehe dortige STR_AVV_BANNER_*-Strings,
@@ -241,10 +228,9 @@ function ki_berater_render_dashboard_page() {
 					>
 						<?php esc_html_e( 'Settings', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 					</button>
-					<!-- Fund DT (25.10.2026, Plugin 1.4.0 im Testshop): die drei
-					Service-Agent-Karten standen bisher am Ende der langen
-					Einstellungen-Seite - eigener Reiter, admin/service-agent-page.php,
-					gleiches Tab-Prinzip wie die uebrigen fuenf. -->
+					<!-- Die drei Service-Agent-Karten haben einen eigenen Reiter
+					(admin/service-agent-page.php), damit die Einstellungen-Seite
+					nicht zu lang wird - gleiches Tab-Prinzip wie die uebrigen. -->
 					<button
 						type="button"
 						class="ki-berater-tab-trigger relative inline-flex h-[calc(100%-1px)] items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all hover:text-foreground data-active:bg-background data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm"

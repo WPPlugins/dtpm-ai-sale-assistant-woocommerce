@@ -1,5 +1,5 @@
 /**
- * Diagnose-Wizard (ARCHITECTURE.md Abschnitt 4.1 + 2.1): reines Vanilla-JS,
+ * Diagnose-Wizard: reines Vanilla-JS,
  * kein Framework. Jede Antwort geht per fetch() direkt an die Kern-API.
  * Basis-URL kommt aus der PHP-Konstante KI_BERATER_API_URL, via
  * wp_localize_script() als window.kiBeraterConfig.apiUrl eingespielt.
@@ -10,14 +10,13 @@
 	var config = ( typeof window !== 'undefined' && window.kiBeraterConfig ) || {};
 	var apiUrl = config.apiUrl || 'https://api.dt-pm.eu';
 	var tenantId = config.tenantId || '';
-	// Folgeauftrag "Zugriffsschutz" TEIL A: GET /subcategories nimmt
-	// tenant_id entgegen, braucht deshalb X-Tenant-Secret.
+	// GET /subcategories nimmt tenant_id entgegen, braucht deshalb
+	// X-Tenant-Secret.
 	var apiSecret = config.apiSecret || '';
 
-	// Folgeauftrag "Verbliebene deutsche String-Fragmente": diese Datei war
-	// die einzige der sechs JS-Dateien, die "Umstellung auf Englisch als
-	// Quelltext-Sprache" TEIL B nicht erfasst hat - gleiches Muster wie dort
-	// (siehe z. B. admin/js/content.js Modulanfang), reine Notfall-Fallbacks.
+	// Englische Notfall-Fallbacks, falls wp_localize_script() keine
+	// uebersetzten Texte liefert - gleiches Muster wie in den anderen
+	// Admin-Skripten (siehe z. B. admin/js/content.js Modulanfang).
 	var strings = config.strings || {};
 	var STR_PLEASE_SELECT = strings.pleaseSelect || 'Please select...';
 	var STR_SUBCATEGORIES_LOAD_FAILED = strings.subcategoriesLoadFailed || 'Subcategories could not be loaded (HTTP ';
@@ -40,9 +39,8 @@
 	}
 
 	/**
-	 * ARCHITECTURE.md Abschnitt 4.1: "Die Diagnose-Seite sollte bestaetigte
-	 * Subkategorien direkt aus Supabase auflisten (statt einer manuell
-	 * einzutippenden Subkategorie-ID)". Liefert eine einfache Liste
+	 * Listet bestaetigte Subkategorien direkt aus der Kern-API auf (statt
+	 * einer manuell einzutippenden Subkategorie-ID). Liefert eine einfache Liste
 	 * [{id, name}] - siehe admin/subcategories.py.
 	 */
 	function fetchSubcategories() {
@@ -150,8 +148,7 @@
 		window.alert( 'DT-PM AI Sale Assistant: ' + message );
 	}
 
-	// Folgeauftrag "Zugriffsschutz fuer die verbleibenden Endpunkte": auch
-	// /answer und /result nehmen jetzt tenant_id entgegen und brauchen
+	// Auch /answer und /result nehmen tenant_id entgegen und brauchen
 	// X-Tenant-Secret (exakt dasselbe Muster wie fetchSubcategories() oben).
 	function submitAnswer( subcategoryId, problemClass, answer ) {
 		return fetch( apiUrl + '/diagnosis/' + encodeURIComponent( subcategoryId ) + '/answer', {

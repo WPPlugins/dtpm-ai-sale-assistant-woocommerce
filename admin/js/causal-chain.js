@@ -1,12 +1,12 @@
 /**
- * Kausalketten (ARCHITECTURE.md Abschnitt 4.2, Punkt 1 von drei getrennten
- * Ausgabeobjekten - NUR die fuzzy Kausalkette/Gewichtung, nicht die harten
+ * Kausalketten (eines von drei getrennten Ausgabeobjekten - NUR die fuzzy
+ * Kausalkette/Gewichtung, nicht die harten
  * Kompatibilitaetsregeln oder Komplementaerprodukt-Beziehungen). Analog zu
  * js/category-analysis.js aufgebaut (gleiche Status-Message-Funktionen,
  * gleicher Ladezustands-Stil per setButtonLoading() - bewusst dupliziert,
  * nicht importiert, kein Build-Step im Plugin), aber bewusst OHNE dessen
  * komplexe Bearbeitungslogik (kein Zusammenfuehren, keine Dropdown-
- * Zuordnung): laut 4.2 ("Rolle des Haendlers, praezisiert") ist die
+ * Zuordnung): die
  * Haendler-Rolle hier Plausibilisierung, keine Fachbearbeitung - einfaches
  * Anpassen von Formulierungen reicht.
  *
@@ -35,7 +35,7 @@
  * kein Eingabefeld. Nach dem Speichern wird der State neu geladen, damit die
  * neue Versionsnummer sichtbar wird.
  *
- * Kurzfassung statt Fliesstext (Folgeauftrag): renderStages() zeigt/
+ * Kurzfassung statt Fliesstext: renderStages() zeigt/
  * bearbeitet pro Stufen-Karte NUR NOCH kurzfassung direkt im UI (mit
  * verstaendlicher Ueberschrift statt des internen Stufennamens, siehe
  * STAGE_HEADINGS) - die volle fachliche beschreibung bleibt UNVERAENDERT im
@@ -44,8 +44,7 @@
  * weiterhin den vollen Kontext hat. Bewusst KEIN Zwang zur Konsistenz
  * zwischen beiden - der Haendler bestaetigt nur die Kurzfassung.
  *
- * Preistoleranz pro Subkategorie (Folgeauftrag "Preisspanne pro
- * Subkategorie konfigurierbar"): zwei Zahlenfelder (unten/oben in %),
+ * Preistoleranz pro Subkategorie: zwei Zahlenfelder (unten/oben in %),
  * vorbefuellt aus GET /causal-chains/state (Default -30/10, siehe
  * admin/causal_chains.py) - werden zusammen mit der Kausalkette ueber
  * denselben "Speichern"-Button an POST /causal-chains/confirm geschickt.
@@ -56,14 +55,14 @@
 	var config = ( typeof window !== 'undefined' && window.kiBeraterCausalChainConfig ) || {};
 	var apiUrl = config.apiUrl || 'https://api.dt-pm.eu';
 	var tenantId = config.tenantId || '';
-	// Folgeauftrag "Zugriffsschutz" TEIL A: NUR fuer die drei tenant_id-
+	// X-Tenant-Secret: NUR fuer die drei tenant_id-
 	// tragenden Kern-API-Aufrufe dieser Datei noetig (fetchSubcategories(),
 	// fetchCausalChainOverview(), fetchNegativeFeedback()) - alle uebrigen
 	// Aufrufe hier nehmen subcategory_id statt tenant_id entgegen und
 	// bleiben unveraendert (siehe admin/causal_chains.py/subcategories.py).
 	var apiSecret = config.apiSecret || '';
-	// Folgeauftrag "Sprachweitergabe an admin-seitige Claude-Aufrufe": siehe
-	// admin/causal-chain-page.php fuer die Herkunft (get_bloginfo('language')).
+	// Shop-Sprache fuer admin-seitige Claude-Aufrufe, Herkunft siehe
+	// admin/causal-chain-page.php (get_bloginfo('language')).
 	var sprache = config.sprache || '';
 	var ajaxUrl = config.ajaxUrl || '';
 	var ajaxFetchSampleProductsAction =
@@ -72,8 +71,7 @@
 	var ajaxSearchProductsAction = config.searchProductsAction || 'ki_berater_search_causal_chain_products';
 	var ajaxSearchProductsNonce = config.searchProductsNonce || '';
 
-	// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache" TEIL B:
-	// ALLE sichtbaren Text-Literale kommen jetzt aus admin/causal-chain-page.php
+	// ALLE sichtbaren Text-Literale kommen aus admin/causal-chain-page.php
 	// (dort __()-gewrappt) - siehe frontend/js/chat-widget.js fuer dieselbe
 	// Begruendung/dasselbe Muster. Reine Notfall-Fallbacks unten.
 	var strings = config.strings || {};
@@ -87,6 +85,9 @@
 	var STR_CUSTOMER_FEEDBACK_LOAD_FAILED =
 		strings.customerFeedbackLoadFailed || 'Customer feedback could not be loaded (HTTP ';
 	var STR_DRAFT_FAILED = strings.draftFailed || 'Draft failed (HTTP ';
+	// DT-297: Kern-API ab v1.7.7 antwortet mit 502, wenn auch der zweite
+	// Versuch keinen vollstaendigen KI-Entwurf geliefert hat.
+	var STR_DRAFT_INCOMPLETE = strings.draftIncomplete || 'The AI draft was incomplete. Please request the draft again.';
 	var STR_QUESTION_GENERATION_FAILED = strings.questionGenerationFailed || 'Question generation failed (HTTP ';
 	var STR_SAVE_FAILED = strings.saveFailed || 'Saving failed (HTTP ';
 	var STR_SAMPLE_PRODUCTS_LOAD_FAILED =
@@ -112,9 +113,8 @@
 	var STR_VERSION_INFO_PREFIX = strings.versionInfoPrefix || 'Version ';
 	var STR_VERSION_INFO_MIDDLE = strings.versionInfoMiddle || ', last updated on ';
 	// date.toLocaleString('de-DE') bleibt BEWUSST unveraendert (Zeitformat,
-	// keine sichtbare Text-Zeichenkette im Sinne des Auftrags) - siehe
-	// Chatverlauf fuer dieselbe Abgrenzung wie beim Euro-Suffix in
-	// frontend/js/chat-widget.js.
+	// keine uebersetzbare Text-Zeichenkette) - gleiche Abgrenzung wie beim
+	// Euro-Suffix in frontend/js/chat-widget.js.
 	var STR_UNKNOWN_TIME = strings.unknownTime || 'an unknown time';
 	var STR_NEW_DRAFT_NOT_SAVED = strings.newDraftNotSaved || 'New draft - not saved yet.';
 	var STR_NO_MATCHES = strings.noMatches || 'No matches.';
@@ -146,8 +146,7 @@
 	var STR_QUESTION_GENERATION_FAILED_PREFIX =
 		strings.questionGenerationFailedPrefix || 'Question generation failed: ';
 	var STR_OVERVIEW_LOAD_FAILED = strings.overviewLoadFailed || 'Overview could not be loaded (HTTP ';
-	// Folgeauftrag "Transparenz der Fragevorschlaege": der Button ersetzt
-	// seit diesem Folgeauftrag IMMER die bisherigen Fragen, nicht nur beim
+	// Der Button ersetzt IMMER die bisherigen Fragen, nicht nur beim
 	// allerersten Mal - siehe admin/causal-chain-page.php fuer denselben
 	// Hinweis auf PHP-Seite.
 	var STR_SAMPLE_QUESTIONS_GENERATED_SUFFIX =
@@ -170,7 +169,20 @@
 	// statt einen zweiten, redundanten Endpunkt-Aufruf zu brauchen.
 	var subcategoryNameById = {};
 
-	// Folgeauftrag ("Kausalketten-Entwurf nutzt vorhandene Signale"): zuletzt
+	// Stapel-Entwurf (30.11.2026): zwischengespeicherte Entwuerfe je
+	// Subkategorie (GET /causal-chains/entwuerfe), die zuletzt geladene
+	// Uebersicht und der Abfrage-Takt, solange ein Stapel laeuft.
+	// stapelVerfuegbar bleibt false, wenn die Kern-API die Endpunkte noch
+	// nicht kennt (aeltere Fassung als v1.9.0) - dann bleibt alles wie bisher.
+	var currentEntwuerfe = {};
+	var lastOverviewItems = [];
+	var stapelVerfuegbar = false;
+	var stapelPollTimer = null;
+	var aktuellerEntwurfAusStapel = false;
+	var STAPEL_POLL_INTERVAL_MS = 10000;
+	var STAPEL_MAX_PRODUKTE = 60;
+
+	// Zuletzt
 	// fuer die AKTUELL gewaehlte Subkategorie geladene Abdeckungs-Luecken
 	// (siehe renderCoverageHint()) - performDraft() schickt sie automatisch
 	// an POST /causal-chains/draft mit, sobald "Neu entwerfen" durchlaufen
@@ -179,8 +191,7 @@
 	// Subkategorie versehentlich mitgeschickt werden.
 	var currentCoverageLuecken = [];
 
-	// Folgeauftrag "Haendler soll nie eine technische Luecken-Meldung sehen
-	// muessen": dieselbe Kandidaten-Auswahl, die performDraft() zuletzt an
+	// Dieselbe Kandidaten-Auswahl, die performDraft() zuletzt an
 	// POST /causal-chains/draft geschickt hat - handleSaveButtonClick()
 	// schickt sie beim "Speichern" ZUSAETZLICH an POST /causal-chains/confirm
 	// mit (siehe dort), damit admin/causal_chains.py sofort nach dem
@@ -194,16 +205,14 @@
 	// zurueckgesetzt, gleiches Prinzip wie currentCoverageLuecken oben.
 	var currentDraftSampleProducts = [];
 
-	// Folgeauftrag ("Coverage-Check-Beispiel-SKUs automatisch als Kandidaten
-	// aufnehmen"): SKU -> true fuer bereits per syncCoverageGapCandidates()
+	// SKU -> true fuer bereits per syncCoverageGapCandidates()
 	// versuchte Luecken-SKUs (Erfolg oder Fehlschlag) - verhindert wiederholte
 	// AJAX-Sucheanfragen fuer denselben SKU bei mehrfachen Aufrufen. Wird bei
 	// jedem Subkategorie-Wechsel zurueckgesetzt, gleiches Prinzip wie
 	// currentCoverageLuecken oben.
 	var coverageGapSkusAttempted = {};
 
-	// Folgeauftrag ("Coverage-Gap-Kandidaten unabhaengig von der
-	// Produktkandidaten-Sektion anzeigen"): bereits per SKU aufgeloeste
+	// Bereits per SKU aufgeloeste
 	// Produkte aus den aktuell gemeldeten Abdeckungs-Luecken (siehe
 	// syncCoverageGapCandidates()/renderCoverageGapCandidates()) - UNABHAENGIG
 	// davon, ob die eigentliche Produktkandidaten-Liste (currentCandidates
@@ -289,11 +298,10 @@
 	}
 
 	/**
-	 * Folgeauftrag "401 bei GET /tenants/me auf Kategorien-Analyse/
-	 * Kausalketten uebertragen" - siehe causal-chain-page.php Docblock,
-	 * identisches Muster wie js/category-analysis.js (dortige Begruendung,
-	 * warum GETRENNT von showStatusMessage()/hideStatusMessage() statt
-	 * HTML in die generische Statuszeile einzufuegen).
+	 * Hinweis bei 401 von GET /tenants/me - siehe causal-chain-page.php
+	 * Docblock, identisches Muster wie js/category-analysis.js (dortige
+	 * Begruendung, warum GETRENNT von showStatusMessage()/hideStatusMessage()
+	 * statt HTML in die generische Statuszeile einzufuegen).
 	 */
 	function showApiSecretHint() {
 		hideStatusMessage();
@@ -336,8 +344,7 @@
 	}
 
 	/**
-	 * Entwurfs-Hinweis (Folgeauftrag "Hinweis auf Entwurfs-/
-	 * Verarbeitungsstand", siehe causal-chain-page.php): sichtbar NUR
+	 * Entwurfs-Hinweis (siehe causal-chain-page.php): sichtbar NUR
 	 * zwischen einem frischen renderDraft()-Aufruf und dem naechsten
 	 * renderState()-Aufruf (egal ob initial geladen oder nach einem
 	 * erfolgreichen "Speichern").
@@ -357,11 +364,9 @@
 	}
 
 	/**
-	 * Navigations-Hinweis (siehe causal-chain-page.php - VEREINFACHT,
-	 * Folgeauftrag "Hinweis auf veraltete Produktabdeckung bei
-	 * Kausalketten-Update": die eigentliche "veraltet"-Erklaerung liefert
-	 * jetzt zuverlaessiger der dauerhafte Hinweisblock auf der
-	 * Produktabdeckung-Seite selbst, hier bleibt nur noch die
+	 * Navigations-Hinweis (siehe causal-chain-page.php - VEREINFACHT: die
+	 * eigentliche "veraltet"-Erklaerung liefert der dauerhafte Hinweisblock
+	 * auf der Produktabdeckung-Seite selbst, hier bleibt nur die
 	 * Direkt-Navigation). Sichtbar NUR direkt nach einem erfolgreichen
 	 * "Speichern" - wird beim naechsten Subkategorie-Wechsel oder neuen
 	 * Entwurfs-Versuch wieder ausgeblendet (der Hinweis bezieht sich auf
@@ -400,8 +405,7 @@
 		} );
 	}
 
-	// Folgeauftrag "Zugriffsschutz fuer die verbleibenden Endpunkte":
-	// GET /subcategories/{id}/external-categories nimmt jetzt tenant_id
+	// GET /subcategories/{id}/external-categories nimmt tenant_id
 	// entgegen, braucht deshalb X-Tenant-Secret (gleiches Muster wie
 	// fetchSubcategories() oben).
 	function fetchExternalCategories( subcategoryId ) {
@@ -436,9 +440,8 @@
 	}
 
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke GET /causal-chains/state": der
-	 * Endpunkt verlangt jetzt tenant_id + X-Tenant-Secret (siehe
-	 * admin/causal_chains.py) - vorher konnte JEDER mit einer bekannten/
+	 * Der Endpunkt verlangt tenant_id + X-Tenant-Secret (siehe
+	 * admin/causal_chains.py) - sonst koennte JEDER mit einer bekannten/
 	 * erratenen subcategory_id die Kausalkette eines BELIEBIGEN Mandanten
 	 * auslesen, kein Unterschied zu fetchCausalChainOverview() oben.
 	 */
@@ -456,17 +459,14 @@
 	}
 
 	/**
-	 * KVP Mechanismus 1 "Automatischer Abdeckungs-Check" (siehe Auftrag +
-	 * ARCHITECTURE.md "KVP - Kontinuierlicher Verbesserungsprozess") - liefert
+	 * KVP Mechanismus 1 "Automatischer Abdeckungs-Check" - liefert
 	 * NUR den zuletzt gespeicherten Check (GET /causal-chains/coverage-check,
 	 * admin/causal_chains.py), loest selbst KEINEN neuen Check aus - der
 	 * eigentliche Lauf passiert woechentlich per Cron
 	 * (dtpm-ai-sale-assistant-woocommerce/admin/availability-sync.php).
 	 */
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke GET /causal-chains/state auf alle
-	 * verbleibenden subcategory_id-Endpunkte uebertragen": tenant_id +
-	 * X-Tenant-Secret ergaenzt, gleiches Muster wie fetchCausalChainState().
+	 * tenant_id + X-Tenant-Secret, gleiches Muster wie fetchCausalChainState().
 	 */
 	function fetchCoverageCheck( subcategoryId ) {
 		return fetch(
@@ -482,9 +482,8 @@
 	}
 
 	/**
-	 * KVP Mechanismus 2 "Kunden-Feedback im Chat-Widget" (siehe Auftrag
-	 * "Kundenfeedback" + ARCHITECTURE.md "KVP - Kontinuierlicher
-	 * Verbesserungsprozess", admin/agent.py GET /agent/feedback/negative) -
+	 * KVP Mechanismus 2 "Kunden-Feedback im Chat-Widget" (admin/agent.py
+	 * GET /agent/feedback/negative) -
 	 * liefert NUR die juengsten (server-seitig auf 30 Tage begrenzt, siehe
 	 * dort _NEGATIVE_FEEDBACK_LOOKBACK_DAYS) negativ bewerteten Eintraege,
 	 * bereits nach subcategory_id gruppiert mit Anzahl. Tenant-weit, KEIN
@@ -503,8 +502,7 @@
 	}
 
 	/**
-	 * bekannteAbdeckungsluecken (Folgeauftrag "Kausalketten-Entwurf nutzt
-	 * vorhandene Signale", siehe core/tracking/causal_chain.py
+	 * bekannteAbdeckungsluecken (siehe core/tracking/causal_chain.py
 	 * draft_causal_chain()): optional - null/undefined bedeutet "Feld
 	 * weggelassen" und wird bewusst GAR NICHT ins JSON aufgenommen (siehe
 	 * unten), damit admin/causal_chains.py es unveraendert als None
@@ -512,15 +510,12 @@
 	 * Prinzip wie anthropicApiKey in admin/js/settings.js
 	 * updateTenantSettings()).
 	 *
-	 * KEIN negativesFeedbackKontext-Parameter mehr hier (Folgeauftrag
-	 * "Tieferer, anonymisierter Feedback-Kontext", AUFTRAG 2d) - wird jetzt
+	 * KEIN negativesFeedbackKontext-Parameter - der Feedback-Kontext wird
 	 * SERVERSEITIG frisch aus agent_feedback_kontext geladen (siehe
-	 * admin/causal_chains.py _load_negative_feedback_kontext()), nicht mehr
-	 * von hier mitgeschickt.
+	 * admin/causal_chains.py _load_negative_feedback_kontext()).
 	 */
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke ... uebertragen": tenant_id im
-	 * Body + X-Tenant-Secret-Header ergaenzt.
+	 * tenant_id im Body + X-Tenant-Secret-Header.
 	 */
 	function draftCausalChain( subcategoryId, sampleProducts, bekannteAbdeckungsluecken ) {
 		var body = {
@@ -541,29 +536,34 @@
 			},
 			body: JSON.stringify( body ),
 		} ).then( function ( response ) {
+			// Fehlerantworten werden NIE als JSON gelesen: 502 und jeder
+			// andere Fehlerstatus werfen hier sofort mit festem Text, der
+			// Antwortkoerper bleibt ungelesen. Nur eine 2xx-Antwort geht an
+			// response.json(); scheitert das Parsen, lehnt das Promise ab und
+			// der Aufrufer zeigt die Meldung in seinem .catch() an.
 			if ( ! response.ok ) {
-				throw new Error( STR_DRAFT_FAILED + response.status + ').' );
+				throw new Error(
+					response.status === 502
+						? STR_DRAFT_INCOMPLETE
+						: STR_DRAFT_FAILED + response.status + ').'
+				);
 			}
 			return response.json();
 		} );
 	}
 
 	/**
-	 * TEIL C (Folgeauftrag "Fragevorschlaege im Chat-Widget an-/abschaltbar"):
-	 * manueller Gegenpart zur automatischen Generierung beim Speichern (TEIL
-	 * B, siehe admin/causal_chains.py confirm_causal_chain()) - fuer bereits
+	 * Manueller Gegenpart zur automatischen Generierung beim Speichern
+	 * (siehe admin/causal_chains.py confirm_causal_chain()) - fuer bereits
 	 * bestaetigte Kausalketten ohne bisherige Fragen.
 	 */
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke ... uebertragen": tenant_id als
-	 * Query-Parameter + X-Tenant-Secret-Header ergaenzt.
+	 * tenant_id als Query-Parameter + X-Tenant-Secret-Header.
 	 *
-	 * Folgeauftrag "Sprachweitergabe an admin-seitige Claude-Aufrufe" TEIL A:
 	 * sprache ebenfalls als Query-Parameter (dieser Endpunkt hat keinen
 	 * Request-Body, siehe admin/causal_chains.py
-	 * generate_sample_questions_endpoint()) - VORHER fehlte das hier
-	 * komplett, die Fragevorschlaege liefen dadurch unabhaengig von der
-	 * Shop-Sprache immer auf Deutsch.
+	 * generate_sample_questions_endpoint()) - ohne sie liefen die
+	 * Fragevorschlaege unabhaengig von der Shop-Sprache immer auf Deutsch.
 	 */
 	function generateSampleQuestions( subcategoryId ) {
 		return fetch(
@@ -583,24 +583,20 @@
 	}
 
 	/**
-	 * Folgeauftrag "Zugriffsschutz-Luecke ... uebertragen": tenant_id im
-	 * Body + X-Tenant-Secret-Header ergaenzt.
+	 * tenant_id im Body + X-Tenant-Secret-Header.
 	 *
-	 * Folgeauftrag "Haendler soll nie eine technische Luecken-Meldung sehen
-	 * muessen": sampleProducts zusaetzlich mitgeschickt (siehe
+	 * sampleProducts zusaetzlich mitgeschickt (siehe
 	 * currentDraftSampleProducts/handleSaveButtonClick()) - admin/
 	 * causal_chains.py nutzt sie fuer den sofortigen, internen
 	 * Selbstheilungs-Check nach dem Bestaetigen (_verify_and_autoheal_coverage()).
 	 * Leeres Array bleibt ein gueltiger, vom Server erkannter "keine
 	 * Grundlage fuer einen Check"-Fall.
 	 *
-	 * Folgeauftrag "Sprachweitergabe an admin-seitige Claude-Aufrufe" TEIL A:
 	 * sprache mitgeschickt (siehe admin/causal_chains.py
 	 * CausalChainConfirmRequest.sprache) - wird von confirm_causal_chain()
-	 * an die automatische Fragevorschlaege-Generierung durchgereicht.
-	 * VORHER fehlte das hier komplett, obwohl draftCausalChain() oben
-	 * sprache bereits mitschickt - die Fragevorschlaege liefen dadurch
-	 * unabhaengig von der Shop-Sprache immer auf Deutsch.
+	 * an die automatische Fragevorschlaege-Generierung durchgereicht;
+	 * ohne sie liefen die Fragevorschlaege unabhaengig von der Shop-Sprache
+	 * immer auf Deutsch.
 	 */
 	function confirmCausalChain(
 		subcategoryId,
@@ -725,9 +721,8 @@
 	function loadSubcategories() {
 		var picker = document.getElementById( 'ki-berater-causal-chain-subcategory-picker' );
 		var hint = document.getElementById( 'ki-berater-causal-chain-no-subcategories-hint' );
-		// BUGFIX (Fund 10.10.2026, siehe js/tabs.js "ki-berater-tab-activated"):
-		// dieser Aufruf laeuft jetzt bei JEDEM Wechsel zu diesem Tab erneut,
-		// nicht mehr nur einmal beim Seitenaufbau - populateSubcategorySelect()
+		// Dieser Aufruf laeuft bei JEDEM Wechsel zu diesem Tab erneut (siehe
+		// js/tabs.js "ki-berater-tab-activated") - populateSubcategorySelect()
 		// baut die <select>-Optionen dabei komplett neu auf UND wuerde ohne
 		// diese Zwischenspeicherung die Auswahl stillschweigend auf "Bitte
 		// auswaehlen" zuruecksetzen, selbst wenn der Haendler mitten in der
@@ -749,6 +744,9 @@
 				subcategories.forEach( function ( subcategory ) {
 					subcategoryNameById[ subcategory.id ] = subcategory.name;
 				} );
+				// Die Pruefliste zeigt Namen - kam ladeEntwuerfe() vor dieser
+				// Antwort zurueck, jetzt mit Namen neu aufbauen.
+				renderPruefliste();
 
 				if ( ! subcategories.length ) {
 					if ( picker ) {
@@ -758,17 +756,10 @@
 						hint.style.display = 'block';
 					}
 				} else {
-					// BUGFIX (Fund 10.10.2026): dieser Zweig setzte picker/hint
-					// bisher NIE explizit zurueck - unschaedlich, SOLANGE
-					// loadSubcategories() nur einmal pro Seitenaufbau lief (der
-					// server-seitige HTML-Ausgangszustand zeigt den picker
-					// bereits/versteckt den hint bereits, siehe
-					// causal-chain-page.php). Seit dem erneuten Aufruf bei jedem
-					// Tab-Wechsel (siehe js/tabs.js) MUSS dieser Zweig den
-					// "keine Subkategorien"-Zustand eines fruehen Aufrufs
-					// explizit wieder aufheben koennen, sonst bleiben picker/hint
-					// auf dem letzten "leer"-Stand haengen, obwohl die neue
-					// Antwort bereits Subkategorien enthaelt.
+					// picker/hint hier explizit setzen: loadSubcategories() laeuft bei
+					// jedem Tab-Wechsel erneut (siehe js/tabs.js) - sonst blieben picker/hint
+					// auf dem "keine Subkategorien"-Stand eines fruehen Aufrufs haengen,
+					// obwohl die neue Antwort bereits Subkategorien enthaelt.
 					if ( picker ) {
 						picker.style.display = 'block';
 					}
@@ -788,9 +779,8 @@
 				loadNegativeFeedback();
 			} )
 			.catch( function ( error ) {
-				// Folgeauftrag "401 bei GET /tenants/me auf Kategorien-Analyse/
-				// Kausalketten uebertragen" - siehe causal-chain-page.php
-				// Docblock/js/settings.js loadState() fuer dieselbe Begruendung:
+				// 401: siehe causal-chain-page.php Docblock/js/settings.js
+				// loadState() fuer dieselbe Begruendung:
 				// ein Mandant ohne lokal gespeichertes Secret bekommt hier den
 				// ERWARTETEN Ausgangszustand (401), kein echtes Problem - zeigt
 				// deshalb den freundlichen Hinweis statt einer rohen
@@ -805,13 +795,15 @@
 	}
 
 	/**
-	 * "Noch offen"-Uebersicht (siehe Auftrag): listet alle Subkategorien OHNE
+	 * "Noch offen"-Uebersicht: listet alle Subkategorien OHNE
 	 * bestaetigte Kausalkette (version === null, siehe fetchCausalChainOverview()),
 	 * direkt beim Aufruf des Tabs, unabhaengig von einer Subkategorie-Auswahl.
 	 * Bleibt komplett versteckt, wenn keine Subkategorie zutrifft - kein leerer
-	 * Block (siehe Auftrag).
+	 * Block.
 	 */
 	function renderOpenOverview( items ) {
+		lastOverviewItems = items || [];
+		updateStapelButton();
 		var container = document.getElementById( 'ki-berater-causal-chain-open-overview' );
 		var list = document.getElementById( 'ki-berater-causal-chain-open-overview-list' );
 		if ( ! container || ! list ) {
@@ -850,14 +842,14 @@
 	}
 
 	/**
-	 * KVP Mechanismus 1 (siehe Auftrag): zeigt den zuletzt gespeicherten
+	 * KVP Mechanismus 1: zeigt den zuletzt gespeicherten
 	 * Abdeckungs-Check NUR, wenn er tatsaechlich nicht-leere Luecken meldet -
-	 * rein informativ, KEIN automatischer "Neu entwerfen"-Trigger (siehe
-	 * Auftrag). Bleibt komplett versteckt, wenn keine Luecken vorliegen (bzw.
+	 * rein informativ, KEIN automatischer "Neu entwerfen"-Trigger.
+	 * Bleibt komplett versteckt, wenn keine Luecken vorliegen (bzw.
 	 * noch nie geprueft wurde) - gleiches "kein leerer Block"-Prinzip wie
 	 * renderOpenOverview().
 	 *
-	 * Folgeauftrag ("Kausalketten-Entwurf nutzt vorhandene Signale"): haelt
+	 * Haelt
 	 * die geladenen Luecken zusaetzlich in currentCoverageLuecken fest (auch
 	 * im leeren Fall - siehe unten) - performDraft() schickt sie beim
 	 * "Neu entwerfen"-Ablauf automatisch an POST /causal-chains/draft mit,
@@ -892,8 +884,7 @@
 	}
 
 	/**
-	 * Folgeauftrag "Coverage-Hinweis nach dem Speichern automatisch
-	 * aktualisieren": reine, DOM-freie Entscheidungsfunktion (Vorbild:
+	 * Reine, DOM-freie Entscheidungsfunktion (Vorbild:
 	 * computeCategoryAssignment() in js/category-analysis.js, siehe dortige
 	 * tests/category-analysis.test.js) - liefert das an renderCoverageHint()
 	 * zu uebergebende Objekt, oder null, falls der BESTEHENDE Hinweis
@@ -920,8 +911,7 @@
 	}
 
 	/**
-	 * Folgeauftrag ("Coverage-Gap-Kandidaten unabhaengig von der
-	 * Produktkandidaten-Sektion anzeigen"): rendert coverageGapResolvedCandidates
+	 * Rendert coverageGapResolvedCandidates
 	 * in den eigenstaendigen, IMMER sichtbaren Anzeigebereich
 	 * (#ki-berater-causal-chain-coverage-gap-candidates, siehe
 	 * causal-chain-page.php) - komplett UNABHAENGIG davon, ob die eigentliche
@@ -955,31 +945,22 @@
 	}
 
 	/**
-	 * Folgeauftrag ("Coverage-Check-Beispiel-SKUs automatisch als Kandidaten
-	 * aufnehmen", spaeter korrigiert um "Coverage-Gap-Kandidaten unabhaengig
-	 * von der Produktkandidaten-Sektion anzeigen"): loest die in den
-	 * gemeldeten Abdeckungs-Luecken genannten beispiel_skus (siehe
-	 * renderCoverageHint()) zu echten Produkten auf - nicht nur im Fliesstext
-	 * dort erwaehnt, sondern als konkrete Produkte sichtbar.
+	 * Loest die in den gemeldeten Abdeckungs-Luecken genannten beispiel_skus
+	 * (siehe renderCoverageHint()) zu echten Produkten auf - nicht nur im
+	 * Fliesstext dort erwaehnt, sondern als konkrete Produkte sichtbar.
 	 *
-	 * FRUEHERE FASSUNG (Bug, live auf glueckskiste-flaschenlager.de
-	 * beobachtet): haengte die Anzeige faelschlich an der Sichtbarkeit der
-	 * eigentlichen Produktkandidaten-Sektion auf (nur waehrend eines
-	 * laufenden Neuentwurfs sichtbar, siehe renderCandidates()) - bei einer
-	 * BEREITS BESTAETIGTEN Kausalkette (dem eigentlich HAEUFIGSTEN Fall fuer
-	 * einen Coverage-Check ueberhaupt, siehe check_coverage()-Docstring in
-	 * core/tracking/causal_chain.py: prueft eine bereits bestaetigte Kette
-	 * gegen aktuelle Produktdaten) existiert diese Sektion gar nicht, der
-	 * gesamte Aufloese-Versuch blieb dadurch ein stiller No-Op - live
-	 * bestaetigt: keine einzige Sucheanfrage lief, obwohl der Hinweis mit
-	 * echten Luecken sichtbar war. Loest das jetzt vollstaendig
-	 * UNABHAENGIG: Ergebnisse landen in coverageGapResolvedCandidates und
-	 * werden ueber renderCoverageGapCandidates() in einem eigenen, IMMER
-	 * sichtbaren Bereich angezeigt (siehe dort) - UNABHAENGIG vom Zustand der
-	 * echten Kandidaten-Liste. Ist diese ZUSAETZLICH gerade sichtbar (siehe
-	 * Punkt 3 unten), wird sofort AUCH dort ergaenzt.
+	 * Bewusst UNABHAENGIG von der Sichtbarkeit der eigentlichen
+	 * Produktkandidaten-Sektion (nur waehrend eines laufenden Neuentwurfs
+	 * sichtbar, siehe renderCandidates()): bei einer BEREITS BESTAETIGTEN
+	 * Kausalkette (dem HAEUFIGSTEN Fall fuer einen Coverage-Check, siehe
+	 * check_coverage()-Docstring in core/tracking/causal_chain.py) existiert
+	 * diese Sektion gar nicht. Ergebnisse landen deshalb in
+	 * coverageGapResolvedCandidates und werden ueber
+	 * renderCoverageGapCandidates() in einem eigenen, IMMER sichtbaren
+	 * Bereich angezeigt (siehe dort). Ist die echte Kandidaten-Liste
+	 * ZUSAETZLICH gerade sichtbar, wird sofort AUCH dort ergaenzt.
 	 *
-	 * Punkt 3 (Uebernahme beim Neuentwurf): renderCandidates() (aufgerufen
+	 * Uebernahme beim Neuentwurf: renderCandidates() (aufgerufen
 	 * durch "Neu entwerfen"/den allerersten Entwurf) uebernimmt am eigenen
 	 * Ende zusaetzlich alles bereits in coverageGapResolvedCandidates
 	 * Aufgeloeste in die dann sichtbar werdende echte Liste (dedupliziert
@@ -992,7 +973,7 @@
 	 * SKU-Treffer erforderlich (product.sku === sku), da eine Freitextsuche
 	 * sonst auch unpassende Teiltreffer liefern koennte. Kein Treffer (z. B.
 	 * Produkt zwischenzeitlich geloescht) oder ein Fehlschlag der Suche selbst
-	 * werden sauber uebergangen, kein Fehler (siehe Auftrag Punkt 4) -
+	 * werden sauber uebergangen, kein Fehler -
 	 * gleiches "nicht fatal"-Prinzip wie loadCoverageHint().
 	 */
 	function syncCoverageGapCandidates() {
@@ -1067,7 +1048,7 @@
 	}
 
 	/**
-	 * KVP Mechanismus 2 (siehe Auftrag "Kundenfeedback"): zeigt die
+	 * KVP Mechanismus 2: zeigt die
 	 * juengsten negativ bewerteten Gespraeche gruppiert nach Subkategorie -
 	 * REIN informativ, KEIN automatischer Trigger (gleiches Prinzip wie
 	 * renderCoverageHint() oben - der Haendler entscheidet selbst, was er
@@ -1082,12 +1063,11 @@
 	 * bereits der Endpunkt selbst (admin/agent.py) - hier keine erneute
 	 * Sortierung noetig.
 	 *
-	 * Rein informativ fuer diese Anzeige - fliesst NICHT (mehr) in
+	 * Rein informativ fuer diese Anzeige - fliesst NICHT in
 	 * POST /causal-chains/draft ein (siehe performDraft()-Docblock): der
-	 * tiefere Feedback-Kontext dafuer kommt seit dem Folgeauftrag "Tieferer,
-	 * anonymisierter Feedback-Kontext" serverseitig aus agent_feedback_kontext
-	 * (admin/causal_chains.py), diese Zaehl-Uebersicht hier bleibt eine
-	 * unabhaengige, reine Anzeige-Funktion.
+	 * tiefere Feedback-Kontext dafuer kommt serverseitig aus
+	 * agent_feedback_kontext (admin/causal_chains.py), diese Zaehl-Uebersicht
+	 * hier bleibt eine unabhaengige, reine Anzeige-Funktion.
 	 */
 	function renderNegativeFeedback( response ) {
 		var container = document.getElementById( 'ki-berater-causal-chain-negative-feedback' );
@@ -1134,29 +1114,17 @@
 			} );
 	}
 
-	// Verstaendliche Ueberschriften statt der internen Stufennamen (siehe
-	// Auftrag "Kurzfassung statt Fliesstext im Backoffice") - fehlt eine
+	// Verstaendliche Ueberschriften statt der internen Stufennamen - fehlt eine
 	// Zuordnung (z. B. eine zukuenftige, noch unbekannte Stufe), faellt
 	// findStageHeading() unten auf den rohen stufe-Namen zurueck.
 	//
-	// Folgeauftrag "findStageHeading() sprachunabhaengig machen": VORHER war
-	// dies die einzige Tabelle, mit deutschen stufe-Texten als Schluessel -
-	// das ging so lange gut, wie Kausalketten IMMER auf Deutsch entworfen
-	// wurden. Seit core/tracking/causal_chain.py draft_causal_chain() auch
-	// stufe selbst gemaess sprache uebersetzt (Folgeauftrag
-	// "Sprachweitergabe an admin-seitige Claude-Aufrufe"), matcht ein
-	// englischer/franzoesischer/... stufe-Text hier nie mehr - die schoene
-	// Ueberschrift verschwand dadurch fuer jeden nicht-deutschen Shop,
-	// ersatzlos, ohne Fehler. Live bestaetigt: eine komplett englische
-	// Kette lieferte trotzdem nur die rohen stufe-Namen als Ueberschrift.
-	//
-	// Loesung: eine neue, sprachunabhaengige kategorie (core/tracking/
-	// causal_chain.py, IMMER Englisch, NIE uebersetzt) ist jetzt der
-	// primaere Schluessel. Die alte, deutsche Tabelle bleibt als
-	// Ruecksicherung fuer VOR diesem Folgeauftrag gespeicherte
-	// Kausalketten bestehen, deren Stufen noch kein kategorie-Feld tragen
-	// (kategorie dann "" bzw. undefined) - ein Neuentwurf ("Neu entwerfen")
-	// ersetzt sie automatisch durch eine Version mit kategorie.
+	// Primaerer Schluessel ist die sprachunabhaengige kategorie (core/tracking/
+	// causal_chain.py, IMMER Englisch, NIE uebersetzt): stufe selbst wird von
+	// draft_causal_chain() gemaess sprache uebersetzt und taugt deshalb nicht
+	// als Schluessel. Die deutsche stufe-Tabelle bleibt als Ruecksicherung fuer
+	// aeltere gespeicherte Kausalketten bestehen, deren Stufen noch kein
+	// kategorie-Feld tragen (kategorie dann "" bzw. undefined) - ein Neuentwurf
+	// ("Neu entwerfen") ersetzt sie automatisch durch eine Version mit kategorie.
 	var STAGE_HEADINGS_BY_KATEGORIE = {
 		intrinsic: STR_STAGE_HEADING_INTRINSIC,
 		modifiers: STR_STAGE_HEADING_MODIFIERS,
@@ -1176,15 +1144,33 @@
 	 * Schluessel) und stufe (Ruecksicherung fuer altes Datenmaterial ohne
 	 * kategorie - siehe oben).
 	 *
-	 * Folgeauftrag ("STAGE_HEADINGS-Gross-/Kleinschreibung"): sowohl
-	 * kategorie als auch stufe kommen aus einem freien LLM-Textfeld (core/
-	 * tracking/causal_chain.py) - der Prompt schreibt fuer kategorie zwar
-	 * exakte Kleinschreibung vor, fuer die alte stufe-Ruecksicherung gilt
-	 * unveraendert die urspruengliche Begruendung (Wein Version 3 lieferte
+	 * Sowohl kategorie als auch stufe kommen aus einem freien LLM-Textfeld
+	 * (core/tracking/causal_chain.py) - der Prompt schreibt fuer kategorie
+	 * zwar exakte Kleinschreibung vor, fuer stufe gilt das nicht (z. B.
 	 * "Intrinsische Eigenschaft" mit Grossbuchstabe I). Case-insensitive
 	 * Suche in BEIDEN Tabellen, robust gegen jede Gross-/
 	 * Kleinschreibungs-Variante.
 	 */
+	/**
+	 * DT-406: eine feste Ueberschrift nur fuer die ERSTE Stufe ihrer
+	 * Kategorie. Vergibt ein (aelterer) Entwurf eine feste Kategorie doppelt,
+	 * zeigen weitere Stufen ihren eigenen Stufennamen - sonst stuende z. B.
+	 * "Was bestimmt den Grundcharakter?" zweimal untereinander. Die Kern-API
+	 * normalisiert neue Entwuerfe seit v1.9.0 selbst; das hier faengt bereits
+	 * gespeicherte Ketten ab. Reine Funktion, nur Anzeige.
+	 */
+	function stageHeadings( stages ) {
+		var vergeben = {};
+		return ( stages || [] ).map( function ( stage ) {
+			var heading = findStageHeading( stage );
+			if ( vergeben[ heading ] && stage && stage.stufe ) {
+				return stage.stufe;
+			}
+			vergeben[ heading ] = true;
+			return heading;
+		} );
+	}
+
 	function findStageHeading( stage ) {
 		if ( ! stage || ! stage.stufe ) {
 			return stage ? stage.stufe : stage;
@@ -1202,8 +1188,8 @@
 			}
 		}
 
-		// Kein (bekanntes) kategorie-Feld - entweder eine VOR diesem
-		// Folgeauftrag gespeicherte alte Kausalkette, oder eine bewusst
+		// Kein (bekanntes) kategorie-Feld - entweder eine aeltere gespeicherte
+		// Kausalkette ohne kategorie, oder eine bewusst
 		// zusaetzliche Stufe mit kategorie="additional" (siehe
 		// core/tracking/causal_chain.py _build_prompt()), fuer die es
 		// ohnehin keine feste Ueberschrift gibt - in beiden Faellen
@@ -1224,8 +1210,8 @@
 	// renderStages()) - die Kurzfassung-Karten zeigen/bearbeiten NUR NOCH
 	// kurzfassung direkt im UI, beschreibung bleibt hier unveraendert
 	// hinterlegt und wird von collectEditedKausalkette() unangetastet
-	// zurueckgegeben (KEIN Zwang zur Konsistenz zwischen beiden, siehe
-	// Auftrag - der Haendler bestaetigt nur die Kurzfassung).
+	// zurueckgegeben (KEIN Zwang zur Konsistenz zwischen beiden - der
+	// Haendler bestaetigt nur die Kurzfassung).
 	var currentStages = [];
 
 	function clearStages() {
@@ -1239,13 +1225,12 @@
 	/**
 	 * Jede Stufe als eigene Karte: verstaendliche Ueberschrift (STAGE_HEADINGS)
 	 * statt des internen Stufennamens als nicht editierbarer Titel,
-	 * kurzfassung als Textarea (siehe Auftrag "Kurzfassung statt Fliesstext
-	 * im Backoffice" - keine komplexe Bearbeitungslogik wie in
+	 * kurzfassung als Textarea (keine komplexe Bearbeitungslogik wie in
 	 * category-analysis.js, nur Formulierungen anpassen). Die volle
 	 * fachliche beschreibung ist hier NICHT mehr sichtbar/editierbar,
 	 * bleibt aber unveraendert in currentStages hinterlegt (siehe oben).
-	 * Fehlt kurzfassung (leerer String, z. B. bei einer VOR dieser
-	 * Aenderung gespeicherten alten Kausalkette), zeigt die Textarea
+	 * Fehlt kurzfassung (leerer String, z. B. bei einer aelteren
+	 * gespeicherten Kausalkette), zeigt die Textarea
 	 * stattdessen einen erklaerenden Placeholder statt eines
 	 * kommentarlos leeren Felds. stufe wird als data-Attribut an der
 	 * Textarea mitgefuehrt, damit collectEditedKausalkette() die
@@ -1258,19 +1243,17 @@
 		}
 		container.innerHTML = '';
 		currentStages = stages;
+		var headings = stageHeadings( stages );
 
-		stages.forEach( function ( stage ) {
-			// Design-System-Klassen (card.tsx/textarea.tsx) statt der
-			// bisherigen Inline-Styles - DOM-Reihenfolge/Verschachtelung
-			// unveraendert, nur className/Inline-Styles angepasst, keine
-			// Logik/IDs/Events/Datenfluss geaendert.
+		stages.forEach( function ( stage, stageIndex ) {
+			// Design-System-Klassen (card.tsx/textarea.tsx).
 			var card = document.createElement( 'div' );
 			card.className =
 				'ki-berater-causal-chain-stage-card rounded-lg border border-border p-3 space-y-1.5';
 
 			var title = document.createElement( 'label' );
 			title.className = 'block text-sm font-medium';
-			title.textContent = findStageHeading( stage );
+			title.textContent = headings[ stageIndex ];
 			card.appendChild( title );
 
 			var textarea = document.createElement( 'textarea' );
@@ -1278,7 +1261,7 @@
 				'large-text ki-berater-causal-chain-stage-kurzfassung flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground';
 			textarea.rows = 2;
 			textarea.value = stage.kurzfassung || '';
-			// Fallback fuer eine VOR dieser Aenderung gespeicherte, alte
+			// Fallback fuer eine aeltere gespeicherte
 			// Kausalkette ohne kurzfassung-Feld: ein leeres Feld OHNE jede
 			// Erklaerung waere fuer den Haendler verwirrend - Placeholder
 			// statt eines dauerhaften Hinweistextes, verschwindet also
@@ -1300,7 +1283,7 @@
 	 * (siehe renderStages()) - die volle Fachbeschreibung ist im UI nicht
 	 * mehr sichtbar/editierbar, wird aber weiterhin an POST
 	 * /causal-chains/confirm mitgeschickt, damit core/tracking/agent.py den
-	 * vollen Kontext behaelt (siehe Auftrag). Aendert der Haendler nur die
+	 * vollen Kontext behaelt. Aendert der Haendler nur die
 	 * Kurzfassung, bleibt die beschreibung bewusst UNVERAENDERT stehen -
 	 * keine erzwungene Konsistenz zwischen beiden.
 	 */
@@ -1313,10 +1296,9 @@
 			} )[ 0 ];
 			return {
 				stufe: stufe,
-				// Folgeauftrag "findStageHeading() sprachunabhaengig machen":
-				// UNVERAENDERT wie beschreibung durchgereicht (der Haendler
+				// kategorie UNVERAENDERT wie beschreibung durchgereicht (der Haendler
 				// bearbeitet nur kurzfassung, siehe Docblock oben) - fehlt es
-				// (alte, VOR diesem Folgeauftrag geladene Kausalkette), bleibt
+				// (aeltere Kausalkette ohne kategorie), bleibt
 				// es leer, POST /causal-chains/confirm faellt serverseitig auf
 				// denselben Default zurueck (admin/causal_chains.py
 				// CausalChainStage.kategorie).
@@ -1420,20 +1402,19 @@
 	 * Rendert GET /causal-chains/state - entweder eine bereits gespeicherte
 	 * Version (version !== null) oder den "Noch kein Entwurf"-Zustand, der
 	 * automatisch die Kandidaten-Auswahl anstoesst (loadCandidates()) -
-	 * siehe Auftrag: der Zwischenschritt soll direkt nach Auswahl einer
+	 * der Zwischenschritt soll direkt nach Auswahl einer
 	 * Subkategorie ohne gespeicherten Stand erscheinen, nicht erst nach
 	 * einem weiteren Klick.
 	 */
 	/**
-	 * Preistoleranz-Zahlenfelder (siehe Auftrag "Preisspanne pro
-	 * Subkategorie konfigurierbar") mit dem TATSAECHLICH gespeicherten
+	 * Preistoleranz-Zahlenfelder mit dem TATSAECHLICH gespeicherten
 	 * Stand befuellen (GET /causal-chains/state liefert diese Felder IMMER,
 	 * auch ohne bestaetigte Kausalkette - siehe admin/causal_chains.py,
 	 * Default -30/10) - kein blindes Zuruecksetzen auf -30/10 bei jedem
 	 * Laden, das wuerde eine bereits gespeicherte Anpassung verschleiern.
 	 */
 	/**
-	 * TEIL C (siehe causal-chain-page.php, #ki-berater-causal-chain-sample-questions-row) -
+	 * Siehe causal-chain-page.php (#ki-berater-causal-chain-sample-questions-row) -
 	 * zeigt den manuellen "Fragen jetzt generieren"-Button NUR, wenn eine
 	 * Kausalkette bereits bestaetigt ist (renderState() ruft dies NUR im
 	 * "es gibt eine gespeicherte Version"-Zweig auf) UND noch keine Fragen
@@ -1450,8 +1431,7 @@
 	}
 
 	/**
-	 * TEIL A (Folgeauftrag "Generate-questions-Button-Kopplung pruefen"):
-	 * reine Entscheidungsfunktion, kein DOM/fetch - aus renderState()
+	 * Reine Entscheidungsfunktion, kein DOM/fetch - aus renderState()
 	 * extrahiert (siehe dort), damit sie direkt testbar ist (gleiches
 	 * Prinzip wie coverageHintUpdateFromConfirmResult() oben). Haengt
 	 * AUSSCHLIESSLICH am servergelieferten Zustand (GET
@@ -1464,23 +1444,21 @@
 	 * raeumt nur die UI auf und startet die Kandidaten-Auswahl neu (siehe
 	 * dort).
 	 *
-	 * Folgeauftrag "Transparenz der Fragevorschlaege": VORHER zusaetzlich an
-	 * state.anzahl_fragen === 0 gebunden (Button verschwand, sobald
-	 * irgendwelche Fragen existierten) - der Button ist jetzt IMMER
-	 * sichtbar, sobald ueberhaupt eine Kausalkette bestaetigt ist. Ein Klick
+	 * Der Button ist IMMER sichtbar, sobald ueberhaupt eine Kausalkette
+	 * bestaetigt ist (nicht nur bei state.anzahl_fragen === 0). Ein Klick
 	 * ERSETZT die bisherigen Fragen durch neu generierte (siehe
 	 * handleGenerateSampleQuestionsButtonClick()) - der Haendler soll
 	 * Vorschlaege jederzeit aktualisieren koennen, nicht nur einmalig fuer
-	 * eine noch fragen-lose Kette. Der bereits bestehende automatische Weg
-	 * (TEIL B, Neu-Generierung bei jedem "Speichern") bleibt davon
-	 * unberuehrt bestehen - beide Wege funktionieren nebeneinander.
+	 * eine noch fragen-lose Kette. Der automatische Weg (Neu-Generierung
+	 * bei jedem "Speichern") bleibt davon unberuehrt bestehen - beide Wege
+	 * funktionieren nebeneinander.
 	 */
 	function shouldShowGenerateSampleQuestionsButton( state ) {
 		return !! state && state.version !== null && state.version !== undefined;
 	}
 
 	/**
-	 * TEIL C (Folgeauftrag "Transparenz der Fragevorschlaege"): zeigt die
+	 * Zeigt die
 	 * aktuell gespeicherten Fragevorschlaege als einfache Liste - aus
 	 * state.fragen (GET /causal-chains/state) beim Laden/Subkategorie-
 	 * Wechsel, oder direkt aus der Server-Antwort nach einem Klick auf
@@ -1544,6 +1522,18 @@
 			}
 			currentQuellen = '';
 			updateQuellenDisplay();
+			var stapelEntwurf = currentEntwuerfe[ selectedSubcategoryId ];
+			if ( stapelEntwurf && stapelEntwurf.status === 'fertig' && stapelEntwurf.kausalkette ) {
+				// Stapel-Entwurf: direkt zur Pruefung anzeigen, keine
+				// Kandidatenauswahl. "Neu entwerfen" fuehrt weiter auf den
+				// Einzelweg mit eigener Produktauswahl.
+				if ( emptyHint ) {
+					emptyHint.style.display = 'none';
+				}
+				renderDraft( { kausalkette: stapelEntwurf.kausalkette, quellen: stapelEntwurf.quellen } );
+				zeigeStapelEntwurfHinweis( true );
+				return;
+			}
 			showCandidateSelectionUi();
 			loadCandidates();
 			return;
@@ -1558,7 +1548,7 @@
 
 		showDraftResultUi();
 		renderStages( state.kausalkette );
-		// TEIL C: nur hier (echter, gespeicherter Stand) - state.fragen kommt
+		// Nur hier (echter, gespeicherter Stand) - state.fragen kommt
 		// IMMER mit (siehe admin/causal_chains.py CausalChainStateResponse).
 		// Sichtbarkeits-Entscheidung selbst in
 		// shouldShowGenerateSampleQuestionsButton() (siehe dort) - reine
@@ -1584,9 +1574,9 @@
 		showDraftResultUi();
 		renderStages( draft.kausalkette );
 		showDraftHint();
-		// TEIL C: ein frischer, noch NICHT gespeicherter Entwurf hat per
+		// Ein frischer, noch NICHT gespeicherter Entwurf hat per
 		// Definition keine dazugehoerigen Fragen - "Fragen jetzt generieren"
-		// bleibt bis zum naechsten "Speichern" (das TEIL B ohnehin automatisch
+		// bleibt bis zum naechsten "Speichern" (das die Generierung ohnehin automatisch
 		// ausloest) ausgeblendet. Liste geleert (statt einfach unsichtbar mit
 		// veraltetem Inhalt liegen zu bleiben), fuer den Fall eines spaeteren
 		// erneuten Anzeigens.
@@ -1632,7 +1622,7 @@
 	}
 
 	/**
-	 * Zwischenschritt VOR dem eigentlichen Entwurf (siehe Auftrag): jeder
+	 * Zwischenschritt VOR dem eigentlichen Entwurf: jeder
 	 * Kandidat als eigene Checkbox-Zeile, Produktname + Herkunftskategorie
 	 * sichtbar, anfaenglich alle angehakt.
 	 */
@@ -1651,8 +1641,7 @@
 
 		section.style.display = 'block';
 
-		// Folgeauftrag ("Coverage-Gap-Kandidaten unabhaengig von der
-		// Produktkandidaten-Sektion anzeigen"), Punkt 3: alles bereits VOR
+		// Alles bereits VOR
 		// diesem Aufruf per syncCoverageGapCandidates() aufgeloeste (z. B.
 		// weil loadCoverageHint() unabhaengig/parallel, siehe
 		// handleSubcategoryChange(), schon frueher fertig wurde) jetzt
@@ -1706,8 +1695,7 @@
 	/**
 	 * Klick auf einen Suchtreffer: fuegt ihn der bestehenden Kandidaten-Liste
 	 * hinzu (bereits angehakt, siehe appendCandidateRow()) - kein Duplikat,
-	 * falls das Produkt (per vaterprodukt_id) schon in der Liste steht
-	 * (siehe Auftrag).
+	 * falls das Produkt (per vaterprodukt_id) schon in der Liste steht.
 	 */
 	function handleSearchResultClick( product ) {
 		if ( isDuplicateCandidate( product ) ) {
@@ -1742,8 +1730,7 @@
 		products.forEach( function ( product ) {
 			var button = document.createElement( 'button' );
 			button.type = 'button';
-			// button.tsx-Klassen (outline-Variante) statt der bisherigen
-			// Inline-Styles - Logik/Events unveraendert.
+			// button.tsx-Klassen (outline-Variante).
 			button.className =
 				'button ki-berater-causal-chain-search-result group/button flex w-full shrink-0 items-center justify-start rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none border-border bg-background hover:bg-muted hover:text-foreground h-8 gap-1.5 px-2.5 mb-1';
 			button.textContent = product.category_name
@@ -1775,7 +1762,7 @@
 	}
 
 	/**
-	 * Debounce (400ms, siehe Auftrag) - loest erst nach einer kurzen
+	 * Debounce (400ms) - loest erst nach einer kurzen
 	 * Tippunterbrechung tatsaechlich eine Suche aus, nicht bei jedem
 	 * einzelnen Tastenanschlag. Ab 3 Zeichen (SEARCH_MIN_LENGTH), darunter
 	 * wird die Ergebnisliste nur geleert.
@@ -1818,8 +1805,7 @@
 		if ( coverageGapCandidatesBlock ) {
 			coverageGapCandidatesBlock.style.display = 'none';
 		}
-		// Folgeauftrag ("Kausalketten-Entwurf nutzt vorhandene Signale"):
-		// zuruecksetzen, damit performDraft() nicht versehentlich die
+		// Zuruecksetzen, damit performDraft() nicht versehentlich die
 		// Luecken einer VORHER gewaehlten Subkategorie mitschickt - wird
 		// gleich unten (loadCoverageHint()) fuer die neue Subkategorie
 		// wieder befuellt.
@@ -1827,6 +1813,7 @@
 		coverageGapSkusAttempted = {};
 		coverageGapResolvedCandidates = [];
 		currentDraftSampleProducts = [];
+		zeigeStapelEntwurfHinweis( false );
 
 		if ( ! selectedSubcategoryId ) {
 			if ( content ) {
@@ -1860,12 +1847,12 @@
 	}
 
 	/**
-	 * Zwischenschritt aus dem Auftrag: externe Kategorien ermitteln -> per
+	 * Zwischenschritt: externe Kategorien ermitteln -> per
 	 * AJAX Kandidaten holen (bereits round-robin verteilt, siehe
 	 * admin/causal-chain-page.php) -> als Checkbox-Liste anzeigen. Aktiviert
 	 * "Entwurf erstellen" erst NACH erfolgreichem Laden - vorher ist der
 	 * Button sichtbar, aber deaktiviert (siehe showCandidateSelectionUi()).
-	 * Ruft NICHT mehr direkt POST /causal-chains/draft auf, das macht erst
+	 * Ruft NICHT direkt POST /causal-chains/draft auf, das macht erst
 	 * performDraft() nach der Haendler-Auswahl.
 	 */
 	function loadCandidates() {
@@ -1924,10 +1911,9 @@
 	/**
 	 * Ausgeloest durch den (erst nach loadCandidates() aktivierten)
 	 * "Entwurf erstellen"-Button - schickt AUSSCHLIESSLICH die angehakten
-	 * Kandidaten an POST /causal-chains/draft (siehe Auftrag).
+	 * Kandidaten an POST /causal-chains/draft.
 	 *
-	 * Folgeauftrag ("Kausalketten-Entwurf nutzt vorhandene Signale"):
-	 * schickt ZUSAETZLICH die bereits fuer diese Subkategorie geladenen
+	 * Schickt ZUSAETZLICH die bereits fuer diese Subkategorie geladenen
 	 * Abdeckungs-Luecken (currentCoverageLuecken, siehe renderCoverageHint())
 	 * automatisch mit - keine zusaetzliche Nutzerinteraktion noetig, die
 	 * Daten liegen ja schon auf der Seite vor. Betrifft NICHT nur "Neu
@@ -1939,11 +1925,9 @@
 	 * currentCoverageLuecken leer - draftCausalChain() laesst das Feld dann
 	 * wie gewohnt weg, siehe dort.
 	 *
-	 * Der Feedback-Kontext (frueher hier client-seitig als Zaehlung
-	 * mitgeschickt) kommt seit dem Folgeauftrag "Tieferer, anonymisierter
-	 * Feedback-Kontext" (AUFTRAG 2d) NICHT MEHR von hier - admin/
+	 * Der Feedback-Kontext kommt NICHT von hier - admin/
 	 * causal_chains.py laedt die tatsaechlichen, anonymisierten Eintraege
-	 * jetzt SERVERSEITIG frisch aus agent_feedback_kontext (siehe dort).
+	 * SERVERSEITIG frisch aus agent_feedback_kontext (siehe dort).
 	 */
 	function performDraft() {
 		if ( ! selectedSubcategoryId ) {
@@ -1956,8 +1940,7 @@
 			return;
 		}
 
-		// Folgeauftrag "Haendler soll nie eine technische Luecken-Meldung
-		// sehen muessen": dieselbe Auswahl fuer den spaeteren
+		// Dieselbe Auswahl fuer den spaeteren
 		// POST /causal-chains/confirm-Aufruf vorhalten (siehe
 		// currentDraftSampleProducts oben/handleSaveButtonClick()).
 		currentDraftSampleProducts = sampleProducts;
@@ -1970,7 +1953,7 @@
 		setButtonLoading( redraftButton, true, STR_DRAFTING );
 		// Sichtbar machen, dass die Checkbox-Filterung tatsaechlich greift -
 		// sonst muesste man nur vermuten, ob wirklich nur die angehakten
-		// Produkte mitgeschickt werden (siehe Auftrag).
+		// Produkte mitgeschickt werden.
 		showStatusMessage(
 			STR_DRAFTING_WITH_PREFIX +
 				sampleProducts.length +
@@ -2001,8 +1984,8 @@
 
 	/**
 	 * "Neu entwerfen" verwirft die aktuelle (ggf. noch nicht gespeicherte)
-	 * Ansicht nach Rueckfrage und startet den Kandidaten-Auswahl-Schritt aus
-	 * Punkt 2 erneut - der bereits gespeicherte Stand in Supabase bleibt
+	 * Ansicht nach Rueckfrage und startet den Kandidaten-Auswahl-Schritt
+	 * erneut - der bereits gespeicherte Stand in Supabase bleibt
 	 * davon unberuehrt, bis erneut "Speichern" geklickt wird.
 	 */
 	function handleRedraftButtonClick() {
@@ -2045,7 +2028,7 @@
 
 		// currentQuellen kommt aus dem geladenen/entworfenen Zustand (siehe
 		// renderState()/renderDraft()), nicht aus einem Formularfeld - das
-		// Feld ist jetzt reiner Anzeigetext (siehe causal-chain-page.php).
+		// Feld ist reiner Anzeigetext (siehe causal-chain-page.php).
 		// Preistoleranz-Felder werden hier direkt aus dem DOM gelesen -
 		// anders als currentQuellen gibt es dafuer keinen separaten
 		// JS-Zustand, sie sind ja selbst schon direkt editierbare
@@ -2061,8 +2044,7 @@
 			preistoleranzOben = 10;
 		}
 
-		// Folgeauftrag "Coverage-Hinweis nach dem Speichern automatisch
-		// aktualisieren": zwischengespeichert, weil der zweite .then() unten
+		// Zwischengespeichert, weil der zweite .then() unten
 		// (fetchCausalChainState()) das JSON von confirmCausalChain() sonst
 		// nicht mehr sehen wuerde (jedes .then() bekommt nur den Rueckgabewert
 		// des UNMITTELBAR vorherigen).
@@ -2093,12 +2075,15 @@
 				// bietet zusaetzlich zur obigen Erfolgsmeldung einen direkten
 				// Sprung zur Produktabdeckung-Seite an - die eigentliche
 				// "Produkte basieren noch auf der vorherigen Version"-Erklaerung
-				// zeigt jetzt zuverlaessiger deren eigener, dauerhafter
+				// zeigt deren eigener, dauerhafter
 				// Hinweisblock (#ki-berater-content-outdated-overview).
 				showReprocessHint();
-				// Folgeauftrag "Coverage-Hinweis nach dem Speichern automatisch
-				// aktualisieren" - siehe coverageHintUpdateFromConfirmResult()
-				// fuer die Begruendung (null = unveraendert lassen). Ruft den
+				// Stapel-Entwurf: die Freigabe hat den Entwurf serverseitig
+				// geloescht - Pruefliste und "Naechster Entwurf" neu laden.
+				zeigeStapelEntwurfHinweis( false );
+				ladeEntwuerfe();
+				// Siehe coverageHintUpdateFromConfirmResult() fuer die Begruendung
+				// (null = unveraendert lassen). Ruft den
 				// bereits bestehenden Rendering-Mechanismus (renderCoverageHint(),
 				// sonst nur ueber loadCoverageHint()/fetchCoverageCheck()
 				// erreicht) direkt mit dem frischen Ergebnis erneut auf - KEIN
@@ -2119,12 +2104,10 @@
 	}
 
 	/**
-	 * TEIL C (siehe generateSampleQuestions() oben) - laeuft NUR fuer die
+	 * Siehe generateSampleQuestions() oben - laeuft NUR fuer die
 	 * aktuell ausgewaehlte (bereits bestaetigte) Subkategorie.
 	 *
-	 * Folgeauftrag "Transparenz der Fragevorschlaege": VORHER blendete ein
-	 * Erfolg den Button direkt aus (er war ja nur fuer den "noch keine
-	 * Fragen"-Fall gedacht). Der Button bleibt jetzt IMMER sichtbar (siehe
+	 * Der Button bleibt IMMER sichtbar (siehe
 	 * shouldShowGenerateSampleQuestionsButton()) - ein Klick ERSETZT
 	 * stattdessen die angezeigte Liste direkt mit der Server-Antwort
 	 * (result.fragen), OHNE dafuer auf einen erneuten GET
@@ -2132,7 +2115,7 @@
 	 * lokales Feedback"-Prinzip wie handleTonalitySaveClick() in
 	 * js/settings.js) - ein erneuter Subkategorie-Wechsel/Seiten-Reload
 	 * laedt den tatsaechlichen Stand ueber renderState() ohnehin korrekt
-	 * neu. Der bestehende automatische Weg (TEIL B, Neu-Generierung bei
+	 * neu. Der automatische Weg (Neu-Generierung bei
 	 * jedem "Speichern") bleibt unveraendert bestehen - beide Wege
 	 * funktionieren nebeneinander.
 	 */
@@ -2159,6 +2142,416 @@
 			} )
 			.finally( function () {
 				setButtonLoading( button, false );
+			} );
+	}
+
+	// -----------------------------------------------------------------------
+	// Stapel-Entwurf (Entscheidung DT im Chat 30.11.2026): Entwuerfe fuer
+	// alle offenen Subkategorien in EINEM Aufruf (POST
+	// /causal-chains/draft-batch). Die Kern-API entwirft im Hintergrund und
+	// speichert die Entwuerfe zwischen - die Seite darf dabei geschlossen
+	// werden. Die Freigabe bleibt bewusst EINZELN: jede Kette wird ueber die
+	// Pruefliste geoeffnet, ggf. angepasst und mit "Speichern" freigegeben.
+	// Es gibt absichtlich kein "alle freigeben".
+	//
+	// Die Beispielprodukte stellt wie im Einzelweg WordPress zusammen (gleiche
+	// AJAX-Aktion, bereits ueber die Kategorien verteilt), hier aber ohne
+	// Haendler-Auswahl: die ersten STAPEL_MAX_PRODUKTE Kandidaten.
+	// -----------------------------------------------------------------------
+	var STR_BATCH_BUTTON = strings.batchButton || 'Create drafts for all open subcategories';
+	var STR_BATCH_COLLECTING_PREFIX = strings.batchCollectingPrefix || 'Collecting example products: ';
+	var STR_BATCH_STARTED =
+		strings.batchStarted ||
+		'The drafts are being created in the background. You can leave this page - the review list updates itself.';
+	var STR_BATCH_ALREADY_RUNNING =
+		strings.batchAlreadyRunning ||
+		'Drafts are already being created for this shop. Please wait until they are finished.';
+	var STR_BATCH_FAILED = strings.batchFailed || 'The batch draft could not be started (HTTP ';
+	var STR_BATCH_NOTHING_TO_DO = strings.batchNothingToDo || 'All open subcategories already have a draft.';
+	var STR_BATCH_SKIPPED_PREFIX =
+		strings.batchSkippedPrefix || 'Skipped because no example products were found: ';
+	var STR_BATCH_SKIPPED_SUFFIX = strings.batchSkippedSuffix || '. Please create these drafts individually.';
+	var STR_BATCH_SUMMARY_READY = strings.batchSummaryReady || 'Ready for review: ';
+	var STR_BATCH_SUMMARY_RUNNING = strings.batchSummaryRunning || 'Still being drafted: ';
+	var STR_BATCH_SUMMARY_FAILED = strings.batchSummaryFailed || 'Failed: ';
+	var STR_REVIEW_DRAFT = strings.reviewDraft || 'Review';
+	var STR_DRAFT_STATUS_WAITING = strings.draftStatusWaiting || 'waiting';
+	var STR_DRAFT_STATUS_RUNNING = strings.draftStatusRunning || 'being drafted';
+	var STR_DRAFT_STATUS_READY = strings.draftStatusReady || 'draft ready';
+	var STR_DRAFT_STATUS_FAILED = strings.draftStatusFailed || 'failed - please create this draft individually';
+	var STR_DISCARD_FAILED = strings.discardFailed || 'The draft could not be discarded (HTTP ';
+	var STR_DRAFT_DISCARDED = strings.draftDiscarded || 'Draft discarded.';
+	var STR_DRAFTS_LOAD_FAILED = strings.draftsLoadFailed || 'The drafts could not be loaded (HTTP ';
+
+	/**
+	 * Reine Funktion: offene Subkategorien (ohne bestaetigte Kausalkette), die
+	 * in einen neuen Stapel gehoeren - also noch keinen Entwurf haben oder
+	 * deren letzter Versuch fehlgeschlagen ist.
+	 */
+	function stapelKandidaten( overviewItems, entwuerfe ) {
+		return ( overviewItems || [] ).filter( function ( item ) {
+			if ( item.version !== null && item.version !== undefined ) {
+				return false;
+			}
+			var entwurf = ( entwuerfe || {} )[ item.subcategory_id ];
+			return ! entwurf || entwurf.status === 'fehler';
+		} );
+	}
+
+	/** Reine Funktion: laeuft fuer diesen Shop noch ein Stapel? */
+	function stapelLaeuft( entwuerfe ) {
+		return Object.keys( entwuerfe || {} ).some( function ( id ) {
+			var status = entwuerfe[ id ].status;
+			return status === 'wartet' || status === 'laeuft';
+		} );
+	}
+
+	/**
+	 * Reine Funktion: naechster pruefbereiter Entwurf (alphabetisch nach
+	 * Subkategorie-Name), ausser der gerade angezeigten Subkategorie.
+	 */
+	function naechsterFertigerEntwurf( entwuerfe, ausserId, nameById ) {
+		var namen = nameById || {};
+		var ids = Object.keys( entwuerfe || {} ).filter( function ( id ) {
+			return id !== ausserId && entwuerfe[ id ].status === 'fertig';
+		} );
+		ids.sort( function ( a, b ) {
+			return String( namen[ a ] || a ).localeCompare( String( namen[ b ] || b ) );
+		} );
+		return ids.length ? ids[ 0 ] : null;
+	}
+
+	/** Reine Funktion: Zaehlung fuer die Zusammenfassung der Pruefliste. */
+	function stapelZusammenfassung( entwuerfe ) {
+		var zaehlung = { fertig: 0, laufend: 0, fehler: 0 };
+		Object.keys( entwuerfe || {} ).forEach( function ( id ) {
+			var status = entwuerfe[ id ].status;
+			if ( status === 'fertig' ) {
+				zaehlung.fertig++;
+			} else if ( status === 'fehler' ) {
+				zaehlung.fehler++;
+			} else {
+				zaehlung.laufend++;
+			}
+		} );
+		return zaehlung;
+	}
+
+	/**
+	 * GET /causal-chains/entwuerfe. Liefert null, wenn die Kern-API den
+	 * Endpunkt noch nicht kennt (404, Fassung vor v1.9.0) - die Seite
+	 * arbeitet dann unveraendert ohne Stapel weiter.
+	 */
+	function fetchEntwuerfe() {
+		return fetch( apiUrl + '/causal-chains/entwuerfe?tenant_id=' + encodeURIComponent( tenantId ), {
+			headers: { 'X-Tenant-Secret': apiSecret },
+		} ).then( function ( response ) {
+			if ( response.status === 404 ) {
+				return null;
+			}
+			if ( ! response.ok ) {
+				throw new Error( STR_DRAFTS_LOAD_FAILED + response.status + ').' );
+			}
+			return response.json();
+		} );
+	}
+
+	function starteStapel( eintraege ) {
+		return fetch( apiUrl + '/causal-chains/draft-batch', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				'X-Tenant-Secret': apiSecret,
+			},
+			body: JSON.stringify( { tenant_id: tenantId, eintraege: eintraege, sprache: sprache } ),
+		} ).then( function ( response ) {
+			if ( response.status === 409 ) {
+				throw new Error( STR_BATCH_ALREADY_RUNNING );
+			}
+			if ( ! response.ok ) {
+				throw new Error( STR_BATCH_FAILED + response.status + ').' );
+			}
+			return response.json();
+		} );
+	}
+
+	function verwirfEntwurf( subcategoryId ) {
+		return fetch(
+			apiUrl +
+				'/causal-chains/entwuerfe/' +
+				encodeURIComponent( subcategoryId ) +
+				'?tenant_id=' +
+				encodeURIComponent( tenantId ),
+			{ method: 'DELETE', headers: { 'X-Tenant-Secret': apiSecret } }
+		).then( function ( response ) {
+			if ( ! response.ok ) {
+				throw new Error( STR_DISCARD_FAILED + response.status + ').' );
+			}
+		} );
+	}
+
+	function ladeEntwuerfe() {
+		return fetchEntwuerfe()
+			.then( function ( liste ) {
+				stapelVerfuegbar = liste !== null;
+				currentEntwuerfe = {};
+				( liste || [] ).forEach( function ( entwurf ) {
+					currentEntwuerfe[ entwurf.subcategory_id ] = entwurf;
+				} );
+				renderPruefliste();
+				updateStapelButton();
+				updateNaechsterButton();
+				planeStapelAbfrage();
+			} )
+			.catch( function () {
+				// Nicht fatal - wie loadOpenOverview(): die Pruefliste ist ein
+				// Zusatz, der Einzelweg funktioniert unabhaengig davon.
+			} );
+	}
+
+	function planeStapelAbfrage() {
+		if ( stapelPollTimer || ! stapelLaeuft( currentEntwuerfe ) ) {
+			return;
+		}
+		stapelPollTimer = setTimeout( function () {
+			stapelPollTimer = null;
+			ladeEntwuerfe();
+		}, STAPEL_POLL_INTERVAL_MS );
+	}
+
+	function updateStapelButton() {
+		var container = document.getElementById( 'ki-berater-causal-chain-batch' );
+		var button = document.getElementById( 'ki-berater-causal-chain-batch-button' );
+		if ( ! container || ! button ) {
+			return;
+		}
+		var anzahl = stapelKandidaten( lastOverviewItems, currentEntwuerfe ).length;
+		var sichtbar = stapelVerfuegbar && anzahl > 0 && ! stapelLaeuft( currentEntwuerfe );
+		container.style.display = sichtbar ? 'block' : 'none';
+		if ( sichtbar && ! button.disabled ) {
+			button.textContent = STR_BATCH_BUTTON + ' (' + anzahl + ')';
+		}
+	}
+
+	function statusText( entwurf ) {
+		if ( entwurf.status === 'fertig' ) {
+			return STR_DRAFT_STATUS_READY;
+		}
+		if ( entwurf.status === 'fehler' ) {
+			return STR_DRAFT_STATUS_FAILED;
+		}
+		return entwurf.status === 'laeuft' ? STR_DRAFT_STATUS_RUNNING : STR_DRAFT_STATUS_WAITING;
+	}
+
+	function renderPruefliste() {
+		var container = document.getElementById( 'ki-berater-causal-chain-review' );
+		var list = document.getElementById( 'ki-berater-causal-chain-review-list' );
+		var summary = document.getElementById( 'ki-berater-causal-chain-review-summary' );
+		if ( ! container || ! list ) {
+			return;
+		}
+
+		list.innerHTML = '';
+		var ids = Object.keys( currentEntwuerfe ).filter( function ( id ) {
+			// Nur Subkategorien, die es (noch) gibt.
+			return subcategoryNameById[ id ] !== undefined;
+		} );
+		if ( ! ids.length ) {
+			container.style.display = 'none';
+			return;
+		}
+		ids.sort( function ( a, b ) {
+			return String( subcategoryNameById[ a ] ).localeCompare( String( subcategoryNameById[ b ] ) );
+		} );
+
+		ids.forEach( function ( id ) {
+			var entwurf = currentEntwuerfe[ id ];
+			var listItem = document.createElement( 'li' );
+			listItem.className = 'flex items-center gap-2';
+			var text = document.createElement( 'span' );
+			text.textContent = subcategoryNameById[ id ] + ' - ' + statusText( entwurf );
+			listItem.appendChild( text );
+			if ( entwurf.status === 'fertig' ) {
+				var button = document.createElement( 'button' );
+				button.type = 'button';
+				button.className = 'button button-small';
+				button.textContent = STR_REVIEW_DRAFT;
+				button.addEventListener( 'click', function () {
+					oeffneEntwurf( id );
+				} );
+				listItem.appendChild( button );
+			}
+			list.appendChild( listItem );
+		} );
+
+		if ( summary ) {
+			var zaehlung = stapelZusammenfassung( currentEntwuerfe );
+			var teile = [ STR_BATCH_SUMMARY_READY + zaehlung.fertig ];
+			if ( zaehlung.laufend ) {
+				teile.push( STR_BATCH_SUMMARY_RUNNING + zaehlung.laufend );
+			}
+			if ( zaehlung.fehler ) {
+				teile.push( STR_BATCH_SUMMARY_FAILED + zaehlung.fehler );
+			}
+			summary.textContent = teile.join( ' · ' );
+		}
+		container.style.display = 'block';
+	}
+
+	function oeffneEntwurf( subcategoryId ) {
+		var select = document.getElementById( 'ki-berater-causal-chain-subcategory-select' );
+		if ( ! select ) {
+			return;
+		}
+		select.value = subcategoryId;
+		handleSubcategoryChange();
+		var content = document.getElementById( 'ki-berater-causal-chain-content' );
+		if ( content && typeof content.scrollIntoView === 'function' ) {
+			content.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+		}
+	}
+
+	function zeigeStapelEntwurfHinweis( sichtbar ) {
+		aktuellerEntwurfAusStapel = sichtbar;
+		var hinweis = document.getElementById( 'ki-berater-causal-chain-batch-draft-hint' );
+		var verwerfenButton = document.getElementById( 'ki-berater-causal-chain-discard-draft-button' );
+		if ( hinweis ) {
+			hinweis.style.display = sichtbar ? 'block' : 'none';
+		}
+		if ( verwerfenButton ) {
+			verwerfenButton.style.display = sichtbar ? '' : 'none';
+		}
+		updateNaechsterButton();
+	}
+
+	function updateNaechsterButton() {
+		var button = document.getElementById( 'ki-berater-causal-chain-next-draft-button' );
+		if ( ! button ) {
+			return;
+		}
+		var naechster = naechsterFertigerEntwurf( currentEntwuerfe, selectedSubcategoryId, subcategoryNameById );
+		button.style.display = naechster && selectedSubcategoryId ? '' : 'none';
+	}
+
+	function handleNaechsterEntwurfClick() {
+		var naechster = naechsterFertigerEntwurf( currentEntwuerfe, selectedSubcategoryId, subcategoryNameById );
+		if ( naechster ) {
+			oeffneEntwurf( naechster );
+		}
+	}
+
+	function handleEntwurfVerwerfenClick() {
+		if ( ! selectedSubcategoryId || ! aktuellerEntwurfAusStapel ) {
+			return;
+		}
+		var subcategoryId = selectedSubcategoryId;
+		var button = document.getElementById( 'ki-berater-causal-chain-discard-draft-button' );
+		setButtonLoading( button, true );
+		verwirfEntwurf( subcategoryId )
+			.then( function () {
+				delete currentEntwuerfe[ subcategoryId ];
+				zeigeStapelEntwurfHinweis( false );
+				showStatusMessage( STR_DRAFT_DISCARDED, 'success', true );
+				clearStages();
+				loadState();
+				ladeEntwuerfe();
+			} )
+			.catch( function ( error ) {
+				showStatusMessage( error.message, 'error', false );
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+			} );
+	}
+
+	/**
+	 * Holt NACHEINANDER (nicht parallel - schont den Shop-Server) je
+	 * Subkategorie die Beispielprodukte. Subkategorien ohne zugeordnete
+	 * Kategorien oder ohne Produkte werden uebersprungen und gezaehlt.
+	 */
+	function sammleStapelEintraege( kandidaten, onFortschritt ) {
+		var eintraege = [];
+		var uebersprungen = 0;
+		var kette = Promise.resolve();
+
+		kandidaten.forEach( function ( item, index ) {
+			kette = kette.then( function () {
+				onFortschritt( index + 1, kandidaten.length );
+				return fetchExternalCategories( item.subcategory_id )
+					.then( function ( kategorien ) {
+						if ( ! kategorien.length ) {
+							return [];
+						}
+						return fetchSampleProducts(
+							kategorien.map( function ( kategorie ) {
+								return kategorie.external_category_id;
+							} )
+						);
+					} )
+					.catch( function () {
+						return [];
+					} )
+					.then( function ( produkte ) {
+						var auswahl = ( produkte || [] ).slice( 0, STAPEL_MAX_PRODUKTE ).map( function ( produkt ) {
+							return {
+								sku: produkt.sku,
+								vaterprodukt_id: produkt.vaterprodukt_id,
+								name: produkt.name,
+								attributes: produkt.attributes,
+								price: produkt.price,
+							};
+						} );
+						if ( auswahl.length ) {
+							eintraege.push( { subcategory_id: item.subcategory_id, sample_products: auswahl } );
+						} else {
+							uebersprungen++;
+						}
+					} );
+			} );
+		} );
+
+		return kette.then( function () {
+			return { eintraege: eintraege, uebersprungen: uebersprungen };
+		} );
+	}
+
+	function handleStapelButtonClick() {
+		var kandidaten = stapelKandidaten( lastOverviewItems, currentEntwuerfe );
+		if ( ! kandidaten.length ) {
+			showStatusMessage( STR_BATCH_NOTHING_TO_DO, 'info', true );
+			return;
+		}
+
+		var button = document.getElementById( 'ki-berater-causal-chain-batch-button' );
+		hideStatusMessage();
+		setButtonLoading( button, true, STR_BATCH_COLLECTING_PREFIX );
+
+		var uebersprungenHinweis = '';
+		sammleStapelEintraege( kandidaten, function ( nummer, gesamt ) {
+			if ( button ) {
+				button.textContent = STR_BATCH_COLLECTING_PREFIX + nummer + ' / ' + gesamt;
+			}
+		} )
+			.then( function ( ergebnis ) {
+				if ( ergebnis.uebersprungen ) {
+					uebersprungenHinweis =
+						' ' + STR_BATCH_SKIPPED_PREFIX + ergebnis.uebersprungen + STR_BATCH_SKIPPED_SUFFIX;
+				}
+				if ( ! ergebnis.eintraege.length ) {
+					throw new Error( uebersprungenHinweis.trim() );
+				}
+				return starteStapel( ergebnis.eintraege );
+			} )
+			.then( function () {
+				showStatusMessage( STR_BATCH_STARTED + uebersprungenHinweis, 'success', false );
+				return ladeEntwuerfe();
+			} )
+			.catch( function ( error ) {
+				showStatusMessage( error.message, 'error', false );
+			} )
+			.finally( function () {
+				setButtonLoading( button, false );
+				updateStapelButton();
 			} );
 	}
 
@@ -2192,23 +2585,36 @@
 				generateSampleQuestionsButton.addEventListener( 'click', handleGenerateSampleQuestionsButtonClick );
 			}
 
+			var stapelButton = document.getElementById( 'ki-berater-causal-chain-batch-button' );
+			var naechsterButton = document.getElementById( 'ki-berater-causal-chain-next-draft-button' );
+			var verwerfenButton = document.getElementById( 'ki-berater-causal-chain-discard-draft-button' );
+			if ( stapelButton ) {
+				stapelButton.addEventListener( 'click', handleStapelButtonClick );
+			}
+			if ( naechsterButton ) {
+				naechsterButton.addEventListener( 'click', handleNaechsterEntwurfClick );
+			}
+			if ( verwerfenButton ) {
+				verwerfenButton.addEventListener( 'click', handleEntwurfVerwerfenClick );
+			}
+
 			loadSubcategories();
 			loadOpenOverview();
+			ladeEntwuerfe();
 
-			// BUGFIX (Fund 10.10.2026, Dirk, siehe js/tabs.js fuer die volle
-			// Begruendung): ohne Seiten-Reload zeigte dieser Tab nach einem
-			// rein client-seitigen Wechsel weiterhin den Stand von VOR einer
-			// zwischenzeitlich in "Kategorien-Analyse" bestaetigten Analyse
-			// ("Kategorie-Analyse noch nicht gemacht"). loadSubcategories()/
-			// loadOpenOverview() sind beide bereits vollstaendig
-			// idempotent (bauen Auswahl/Uebersicht jedes Mal komplett neu
-			// aus der Server-Antwort auf) - ein erneuter Aufruf bei JEDEM
-			// Wechsel zu diesem Tab ist deshalb gefahrlos.
+			// Erneut laden bei jedem Tab-Wechsel (siehe js/tabs.js): sonst zeigt
+			// dieser Tab nach einem rein client-seitigen Wechsel weiterhin den Stand
+			// von VOR einer zwischenzeitlich in "Kategorien-Analyse" bestaetigten
+			// Analyse. loadSubcategories()/loadOpenOverview() sind beide
+			// idempotent (bauen Auswahl/Uebersicht jedes Mal komplett neu aus der
+			// Server-Antwort auf) - ein erneuter Aufruf bei JEDEM Wechsel ist
+			// deshalb gefahrlos.
 			if ( typeof document.addEventListener === 'function' ) {
 				document.addEventListener( 'ki-berater-tab-activated', function ( event ) {
 					if ( event.detail && event.detail.panelId === 'ki-berater-tab-panel-causal-chain' ) {
 						loadSubcategories();
 						loadOpenOverview();
+						ladeEntwuerfe();
 					}
 				} );
 			}
@@ -2218,15 +2624,18 @@
 	// Fuer Tests (Node, kein Browser/Build-Step) - reine Funktion ohne
 	// DOM-Zugriff, siehe dtpm-ai-sale-assistant-woocommerce/tests/category-analysis.test.js
 	// fuer dasselbe Muster und tests/causal-chain.test.js fuer diesen Test.
-	// findStageHeading() (Folgeauftrag "findStageHeading() sprachunabhaengig
-	// machen") ebenfalls DOM-frei - braucht nur das Stufen-Objekt, kein
-	// echtes Element. shouldShowGenerateSampleQuestionsButton() (TEIL A,
-	// Folgeauftrag "Generate-questions-Button-Kopplung pruefen") ebenso.
+	// findStageHeading() ebenfalls DOM-frei - braucht nur das Stufen-Objekt,
+	// kein echtes Element. shouldShowGenerateSampleQuestionsButton() ebenso.
 	if ( typeof module !== 'undefined' && module.exports ) {
 		module.exports = {
 			coverageHintUpdateFromConfirmResult: coverageHintUpdateFromConfirmResult,
 			findStageHeading: findStageHeading,
+			stageHeadings: stageHeadings,
 			shouldShowGenerateSampleQuestionsButton: shouldShowGenerateSampleQuestionsButton,
+			stapelKandidaten: stapelKandidaten,
+			naechsterFertigerEntwurf: naechsterFertigerEntwurf,
+			stapelZusammenfassung: stapelZusammenfassung,
+			stapelLaeuft: stapelLaeuft,
 		};
 	}
 } )();

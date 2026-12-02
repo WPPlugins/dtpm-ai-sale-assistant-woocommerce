@@ -1,12 +1,10 @@
 <?php
 /**
- * Produktabdeckung-Seite (ARCHITECTURE.md Abschnitt 9, Punkt 11 -
- * "Embedding-Grundlage (Folge von 4.2)": Backend erledigt, hier die noch
- * offene wp-admin-UI). Eigene Seite statt Erweiterung der Kausalketten-Seite
- * - gleiche Begruendung wie dort: 4.2 bekam bereits eine eigene Seite statt
- * in die Kategorien-Analyse eingebaut zu werden, aus demselben Grund bleibt
- * jeder Baustein fuer sich uebersichtlich, statt eine Seite mit zwei
- * eigenstaendigen Ablaeufen zu ueberladen.
+ * Produktabdeckung-Seite (wp-admin-UI fuer die Embedding-Grundlage).
+ * Eigene Seite statt Erweiterung der Kausalketten-Seite - gleiche
+ * Begruendung wie bei der Kausalketten-Seite gegenueber der
+ * Kategorien-Analyse: jeder Baustein bleibt fuer sich uebersichtlich, statt
+ * eine Seite mit zwei eigenstaendigen Ablaeufen zu ueberladen.
  *
  * Anders als bei causal-chain-page.php werden hier ALLE Produkte der
  * zugeordneten externen Kategorien geladen (limit=-1 bei wc_get_products,
@@ -20,24 +18,22 @@
  *
  * Design-System (1:1-Klassenketten aus dtpm-ai-sale-assistant-woocommerce/design-reference/
  * components/ui/card.tsx, button.tsx) fuer die statische PHP-Huelle -
- * js/content.js baute hier urspruenglich (anders als causal-chain.js/
- * category-analysis.js) KEINE komplexen Karten/Tabellen per
- * document.createElement(), sondern setzte nur textContent/style.display auf
+ * js/content.js baut hier (anders als causal-chain.js/
+ * category-analysis.js) grundsaetzlich KEINE komplexen Karten/Tabellen per
+ * document.createElement(), sondern setzt nur textContent/style.display auf
  * bereits bestehenden Elementen. Der v0-Mockup zeigt fuer diesen Tab einen
  * echten Progress-Balken (components/ui/progress.tsx) mit numerischem
  * Prozentwert - das haette eine neue, laufend zu aktualisierende
  * Breiten-Berechnung in js/content.js gebraucht (keine reine Klassen-/
- * Style-Anpassung mehr, siehe Auftrag), hier deshalb bewusst NICHT
+ * Style-Anpassung mehr), hier deshalb bewusst NICHT
  * uebernommen: #ki-berater-content-progress bleibt der bestehende Text
  * "X von Y Produkten verarbeitet", nur typografisch gestylt.
  *
- * Folgeauftrag "Varianten-Attribut-Klassifizierung als Onboarding-Schritt"
- * (TEIL C) durchbricht das oben beschriebene "keine createElement()-Tabellen"-
- * Muster EINMAL bewusst: das Klassifizierungs-GATE (#ki-berater-content-
+ * Die Varianten-Attribut-Klassifizierung durchbricht das oben beschriebene
+ * "keine createElement()-Tabellen"-Muster EINMAL bewusst: das Klassifizierungs-GATE (#ki-berater-content-
  * variation-gate) rendert eine dynamische Zeilenliste (Attribut +
  * Beispielwerte + zwei benannte Zustaende als Radiobuttons - "eigenstaendige
- * Variante" vs. "nur Bestelloption", Folgeauftrag "Frageformulierung statt
- * relevant/kaufentscheidend"), deren Zeilenzahl von den tatsaechlich
+ * Variante" vs. "nur Bestelloption"), deren Zeilenzahl von den tatsaechlich
  * vorkommenden Variationsattributen abhaengt - dafuer reicht kein
  * statisches, nur ein-/ausblendbares Markup mehr, siehe js/content.js,
  * renderVariationGate()/renderVariationGateRow().
@@ -56,10 +52,9 @@ add_action( 'wp_ajax_ki_berater_fetch_content_products', 'ki_berater_ajax_fetch_
  * ist vollstaendige Produktabdeckung fuer die Embedding-Grundlage, nicht
  * eine repraesentative Stichprobe.
  *
- * Folgeauftrag "Varianten-Attribut-Klassifizierung als Onboarding-Schritt"
- * (TEIL C): anders als vorher (die immer nur EINE Zeile je Vaterprodukt
- * lieferte, ueber ki_berater_fetch_sample_products() aus
- * category-analysis-page.php) wird hier jetzt PRO Vaterprodukt entschieden,
+ * Anders als ki_berater_fetch_sample_products() aus
+ * category-analysis-page.php (immer nur EINE Zeile je Vaterprodukt) wird
+ * hier PRO Vaterprodukt entschieden,
  * ob es als EINE Zeile (Vaterprodukt) oder als MEHRERE Zeilen (eine je
  * distinkter Kombination der RELEVANTEN unterscheidenden Attributwerte,
  * repraesentiert durch je eine Variation - siehe
@@ -75,9 +70,9 @@ add_action( 'wp_ajax_ki_berater_fetch_content_products', 'ki_berater_ajax_fetch_
  * die Kern-API an keiner anderen Stelle in diesem Plugin aufruft (Ausnahme:
  * der serverseitige Cron in availability-sync.php, der keinen Browser hat).
  *
- * Deduplizierung jetzt ueber sku statt vaterprodukt_id (vorher: ein Produkt,
- * das mehreren zugeordneten Kategorien gleichzeitig angehoert, tauchte in
- * der WooCommerce-Antwort entsprechend mehrfach auf) - mit Varianten-Zeilen
+ * Deduplizierung ueber sku statt vaterprodukt_id (ein Produkt, das mehreren
+ * zugeordneten Kategorien gleichzeitig angehoert, taucht in der
+ * WooCommerce-Antwort entsprechend mehrfach auf) - mit Varianten-Zeilen
  * waeren mehrere echte, unterschiedliche SKUs desselben Vaterprodukts sonst
  * faelschlich als "Duplikat" zusammengefallen.
  */
@@ -88,8 +83,8 @@ function ki_berater_ajax_fetch_content_products() {
 
 	check_ajax_referer( 'ki_berater_fetch_content_products', 'nonce' );
 
-	// Folgeauftrag "Plugin-Check-Einreichungswarnungen beheben": sanitize_text_field()
-	// (per array_map()) UND wp_unslash() jetzt in DERSELBEN Anweisung wie der
+	// sanitize_text_field()
+	// (per array_map()) UND wp_unslash() in DERSELBEN Anweisung wie der
 	// $_GET-Zugriff selbst - der Plugin-Check-Sniff erkennt eine Bereinigung
 	// erst dann, wenn sie direkt um den Superglobal-Zugriff herum liegt, nicht
 	// erst in einer nachfolgenden Zeile (gleiches Muster wie beim Einzelwert-
@@ -161,7 +156,7 @@ function ki_berater_fetch_content_products_for_category( $category_id, $relevant
 }
 
 /**
- * TEIL C der Klassifizierungs-Auftragsfolge: ermittelt zunaechst, welche
+ * Ermittelt zunaechst, welche
  * Attribute die veroeffentlichten Varianten dieses Produkts UEBERHAUPT
  * unterscheiden (mehr als ein distinkter Wert ueber alle Varianten hinweg),
  * und davon wiederum, welche in $relevant_attributes (bestaetigt relevant)
@@ -169,11 +164,10 @@ function ki_berater_fetch_content_products_for_category( $category_id, $relevant
  * Vaterprodukt, keine Einzelvarianten - fuer die Kundenberatung sind die
  * Varianten dann austauschbar.
  *
- * Korrektur (Folgeauftrag "Denkfehler im urspruenglichen TEIL-C-Auftrag"):
- * Ist MINDESTENS EIN unterscheidendes Attribut relevant, wird NICHT mehr
- * jede volle Variantenkombination einzeln embedded (das haette bei
+ * Ist MINDESTENS EIN unterscheidendes Attribut relevant, wird NICHT
+ * jede volle Variantenkombination einzeln embedded (das wuerde bei
  * gleichzeitig vorhandenen NICHT relevanten unterscheidenden Attributen
- * unnoetig viele, aus Beratungssicht redundante Eintraege erzeugt - z. B.
+ * unnoetig viele, aus Beratungssicht redundante Eintraege erzeugen - z. B.
  * 9 Eintraege bei 3 relevanten x 3 nicht-relevanten Auspraegungen, obwohl
  * nur die 3 relevanten Auspraegungen fuer die Empfehlung zaehlen).
  * Stattdessen wird NUR nach der Kombination der RELEVANTEN unterscheidenden
@@ -278,7 +272,7 @@ function ki_berater_expand_variable_product_for_content( $product, $relevant_att
  * jeweilige ID (nicht die des Vaterprodukts) - analog zu
  * ki_berater_fetch_sample_products().
  *
- * date_modified_gmt (Folgeauftrag "Inkrementelle Verarbeitung"): das EIGENE
+ * date_modified_gmt (fuer die inkrementelle Verarbeitung): das EIGENE
  * Aenderungsdatum von $product (bei einer Variation ALSO ihr eigenes, nicht
  * das des Vaterprodukts - eine einzelne Variation kann unabhaengig von den
  * anderen geaendert worden sein, siehe WooCommerce REST-API-Doku,
@@ -308,12 +302,11 @@ function ki_berater_build_content_product_row( $product, $parent_product ) {
 add_action( 'wp_ajax_ki_berater_fetch_variation_attribute_samples', 'ki_berater_ajax_fetch_variation_attribute_samples' );
 
 /**
- * Folgeauftrag "Varianten-Attribut-Klassifizierung als Onboarding-Schritt"
- * (TEIL B, Punkt 3): liefert die TATSAECHLICH vorkommenden Variationsattribute
+ * Varianten-Attribut-Klassifizierung: liefert die TATSAECHLICH vorkommenden Variationsattribute
  * + 2-3 Beispielwerte je Attribut fuer die externen Kategorien EINER
  * Subkategorie - Grundlage fuer
  * core/tracking/variation_attributes.py::classify_variation_attributes().
- * Kapselungsregel (ARCHITECTURE.md Abschnitt 2): die Kern-API darf
+ * Kapselungsregel: die Kern-API darf
  * WooCommerce nicht selbst befragen, deshalb muss PHP diese Werte fertig
  * aufbereitet liefern, aehnliches Muster wie die bestehende
  * Kandidaten-Ermittlung in causal-chain-page.php
@@ -400,8 +393,8 @@ function ki_berater_ajax_fetch_variation_attribute_samples() {
 
 	check_ajax_referer( 'ki_berater_fetch_variation_attribute_samples', 'nonce' );
 
-	// Folgeauftrag "Plugin-Check-Einreichungswarnungen beheben" - siehe
-	// gleiches Muster weiter oben in dieser Datei.
+	// Siehe gleiches Muster weiter oben in dieser Datei (Plugin Check
+	// verlangt die Bereinigung direkt am Superglobal-Zugriff).
 	$category_ids = isset( $_GET['category_ids'] )
 		? array_map( 'sanitize_text_field', (array) wp_unslash( $_GET['category_ids'] ) )
 		: array();
@@ -427,7 +420,7 @@ function ki_berater_render_content_page() {
 		return;
 	}
 
-	// Tenant-Selbstregistrierung (ARCHITECTURE.md Abschnitt 4.7): keine
+	// Tenant-Selbstregistrierung: keine
 	// manuelle Eingabe, ID kommt aus der Aktivierung - siehe auch
 	// admin/causal-chain-page.php fuer dasselbe Muster.
 	$tenant_id = get_option( 'ki_berater_tenant_id' );
@@ -449,14 +442,12 @@ function ki_berater_render_content_page() {
 		array(
 			'apiUrl'                            => KI_BERATER_API_URL,
 			'tenantId'                          => $tenant_id,
-			// Folgeauftrag "Zugriffsschutz" TEIL A - siehe admin/settings-page.php
-			// fuer dieselbe Begruendung.
+			// Siehe admin/settings-page.php fuer die Begruendung.
 			'apiSecret'                         => get_option( 'ki_berater_api_secret' ),
 			'ajaxUrl'                           => admin_url( 'admin-ajax.php' ),
 			'fetchProductsAction'               => 'ki_berater_fetch_content_products',
 			'fetchProductsNonce'                => wp_create_nonce( 'ki_berater_fetch_content_products' ),
-			// Folgeauftrag "Varianten-Attribut-Klassifizierung als
-			// Onboarding-Schritt" (TEIL C): das GATE in js/content.js
+			// Das Varianten-Attribut-GATE in js/content.js
 			// braucht die tatsaechlich vorkommenden Variationsattribute
 			// (WP-AJAX/WooCommerce, siehe ki_berater_ajax_fetch_variation_attribute_samples()
 			// oben) UND den bestaetigten Klassifizierungsstand (Kern-API,
@@ -466,11 +457,25 @@ function ki_berater_render_content_page() {
 			// eigene Konfiguration (apiUrl reicht, wie ueberall sonst).
 			'fetchVariationAttributeSamplesAction' => 'ki_berater_fetch_variation_attribute_samples',
 			'fetchVariationAttributeSamplesNonce'  => wp_create_nonce( 'ki_berater_fetch_variation_attribute_samples' ),
-			// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache"
-			// TEIL B: ALLE sichtbaren Text-Literale aus admin/js/content.js
+			// Verarbeitungs-Warteschlange (admin/verarbeitung-warteschlange.php).
+			'warteschlangeNonce'                   => wp_create_nonce( 'ki_berater_verarbeitung_warteschlange' ),
+			// ALLE sichtbaren Text-Literale aus admin/js/content.js
 			// extrahiert - siehe frontend/chat-widget.php Docblock fuer
 			// dieselbe Begruendung/dasselbe Muster.
 			'strings' => array(
+				// Verarbeitungs-Warteschlange (30.11.2026), siehe js/content.js.
+				'queueStatusRunningPrefix'            => __( 'Running: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueStatusDone'                     => __( 'Done: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueStatusOf'                       => __( ' of ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueStatusIdle'                     => __( 'No processing queue is running.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueStatusWaiting'                  => __( 'Starting - the first subcategory follows within a few minutes.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueStatusFinished'                 => __( 'Queue finished.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueSkippedGate'                    => __( 'variation attributes not yet confirmed', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueSkippedNoCategories'            => __( 'no WooCommerce category assigned', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueSkippedStalled'                 => __( 'processing did not progress', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueSkippedError'                   => __( 'could not be loaded', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueSkippedPrefix'                  => __( 'Skipped: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'queueActionFailed'                   => __( 'The processing queue could not be updated.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'subcategoriesLoadFailed'             => __( 'Subcategories could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'causalChainStateLoadFailed'          => __( 'Causal chain status could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'relatedCategoriesLoadFailed'         => __( 'Related categories could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -487,8 +492,7 @@ function ki_berater_render_content_page() {
 				'pleaseSelect'                        => __( 'Please select...', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'standaloneVariant'                   => __( 'Standalone variant (recommended individually)', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'orderOptionOnly'                     => __( 'Order option only (customer chooses at checkout)', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder"
-				// TEIL A Punkt 5 - siehe admin/js/content.js renderVariationGateRow().
+				// Siehe admin/js/content.js renderVariationGateRow().
 				'variationGateTooltip'                => __( 'Choose "Standalone variant" if the values are different enough to recommend separately in the chat (e.g. different scents or materials). Choose "Order option only" if it\'s just a checkout choice with no advisory relevance (e.g. a color option or package size that doesn\'t change which product fits the customer).', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'creatingSuggestion'                  => __( 'Creating suggestion...', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'suggestionCreateFailedPrefix'        => __( 'Suggestion could not be created: ', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -517,30 +521,26 @@ function ki_berater_render_content_page() {
 				'outdatedUpdatedSuffix'               => __( ') - ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'outdatedUpdatedProductsSuffix'       => __( ' products are still based on the old version.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'overviewLoadFailed'                  => __( 'Overview could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Verbliebene deutsche String-Fragmente": renderOpenOverview()
-				// und der Fortschrittstext waren bislang fest deutsch, liefen nie durch __().
+				// Fuer renderOpenOverview() und den Fortschrittstext.
 				'openOverviewMiddle'                  => __( ' of ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'openOverviewSuffix'                  => __( ' open', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'productsProcessedMiddle'             => __( ' of ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'productsProcessedSuffix'             => __( ' products processed.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Free-Tarif-Kataloggrenze + Statusmeldung bei hoher
-				// Auslastung": siehe js/content.js PROGRESS_STALL_THRESHOLD_MS -
+				// Statusmeldung bei hoher Auslastung: siehe js/content.js
+				// PROGRESS_STALL_THRESHOLD_MS -
 				// erscheint NUR, wenn processedCount ungewoehnlich lange (deutlich
 				// laenger als ein einzelnes Paeckchen normalerweise braucht)
-				// unveraendert bleibt, KEINE exakte Warteschlangenposition/ETA
-				// (siehe Auftrag, bewusst zurueckgestellt).
+				// unveraendert bleibt, bewusst KEINE exakte
+				// Warteschlangenposition/ETA.
 				'highLoadMessage'                     => __( 'High demand right now - processing is taking longer than usual. It will continue automatically in the background.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Free-Tarif-Grenze: kein dauerhafter Ausschluss,
-				// sondern Nachrangigkeit": siehe js/content.js deferredCount -
-				// hat Vorrang vor highLoadMessage oben, wenn beides zutrifft.
-				// Wortlaut-Korrektur (Backlog-Fund 01.10.2026, siehe
-				// project_backlog_kosmetische_fixes-Notiz): "your current
-				// plan's limit" war irrefuehrend fuer einen Posten, der unter
-				// einem FRUEHEREN Tarif zurueckgestellt wurde, aber nach einem
-				// Upgrade (z. B. 'unbegrenzt', ohne Katalog-Obergrenze) immer
-				// noch in dieser Warteschlange steht - klingt dann so, als
-				// wuerde der AKTUELLE Tarif noch begrenzen. Jetzt zeitlich
-				// neutral ("beim Zurueckstellen", nicht "aktuell").
+				// Tarifgrenze ohne dauerhaften Ausschluss, nur Nachrangigkeit:
+				// siehe js/content.js deferredCount - hat Vorrang vor
+				// highLoadMessage oben, wenn beides zutrifft. Wortlaut bewusst
+				// zeitlich neutral ("beim Zurueckstellen", nicht "aktueller
+				// Tarif"): ein Posten kann unter einem FRUEHEREN Tarif
+				// zurueckgestellt worden sein und nach einem Upgrade (z. B.
+				// 'unbegrenzt', ohne Katalog-Obergrenze) noch in dieser
+				// Warteschlange stehen.
 				'deferredMessageSuffix'               => __( ' product(s) exceeded a plan\'s processing limit when queued and are still waiting their turn - they will be processed automatically, at lower priority, as soon as capacity allows.', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
@@ -561,7 +561,7 @@ function ki_berater_render_content_page() {
 				</div>
 
 				<!--
-				"Noch offen"-Uebersicht (siehe Auftrag): listet ALLE Subkategorien mit
+				"Noch offen"-Uebersicht: listet ALLE Subkategorien mit
 				bereits bestaetigter Kausalkette, bei denen noch nicht alle Produkte
 				verarbeitet sind, direkt beim Aufruf des Tabs sichtbar - noch VOR einer
 				Subkategorie-Auswahl. Wird von js/content.js (renderOpenOverview())
@@ -578,19 +578,17 @@ function ki_berater_render_content_page() {
 				</div>
 
 				<!--
-				Folgeauftrag "Hinweis auf veraltete Produktabdeckung bei
-				Kausalketten-Update": DAUERHAFTER Hinweis (kein einmaliger
+				Hinweis auf veraltete Produktabdeckung nach einem
+				Kausalketten-Update: DAUERHAFTER Hinweis (kein einmaliger
 				Toast) fuer jede Subkategorie, deren bereits verarbeitete
 				Produkte ueberwiegend noch auf einer AELTEREN
 				Kausalketten-Version basieren als der aktuell aktiven (siehe
 				GET /content/overview, admin/content.py). Wird von
 				js/content.js (renderOutdatedOverview()) befuellt und bleibt
 				so lange sichtbar, bis "Alle neu verarbeiten" fuer die
-				betroffene Subkategorie gelaufen ist - ersetzt den bisherigen
-				EINMALIGEN Hinweis direkt nach dem Speichern auf der
-				Kausalketten-Seite (siehe dtpm-ai-sale-assistant-woocommerce/admin/js/
-				causal-chain.js), der denselben Fall nur zum Speicherzeitpunkt
-				zeigte, nicht mehr danach.
+				betroffene Subkategorie gelaufen ist - anders als ein einmaliger
+				Hinweis direkt nach dem Speichern auf der Kausalketten-Seite
+				(admin/js/causal-chain.js) bleibt der Fall auch danach sichtbar.
 				-->
 				<div
 					id="ki-berater-content-outdated-overview"
@@ -599,6 +597,32 @@ function ki_berater_render_content_page() {
 				>
 					<p class="font-medium"><?php esc_html_e( 'Causal chain updated - product coverage outdated', 'dtpm-ai-sale-assistant-woocommerce' ); ?></p>
 					<ul id="ki-berater-content-outdated-overview-list" class="list-disc pl-5 space-y-0.5"></ul>
+				</div>
+
+				<!--
+				Verarbeitungs-Warteschlange (Entscheidung DT 30.11.2026, siehe
+				admin/verarbeitung-warteschlange.php): alle Subkategorien mit
+				freigegebener Kausalkette nacheinander im Hintergrund verarbeiten.
+				Den Stand fuellt js/content.js (ladeWarteschlange()).
+				-->
+				<div
+					id="ki-berater-content-queue"
+					class="group/alert relative grid w-full gap-1 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground mb-6 max-w-3xl"
+				>
+					<p class="font-medium"><?php esc_html_e( 'Process all subcategories', 'dtpm-ai-sale-assistant-woocommerce' ); ?></p>
+					<p class="text-muted-foreground">
+						<?php esc_html_e( 'Processes every subcategory with an approved causal chain one after another in the background. You can leave this page. Subcategories whose variation attributes still need confirming are skipped - confirm them below and start again.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+					</p>
+					<p id="ki-berater-content-queue-status" class="text-muted-foreground"></p>
+					<ul id="ki-berater-content-queue-skipped" class="list-disc pl-5 space-y-0.5"></ul>
+					<div class="flex flex-wrap gap-2">
+						<button type="button" class="button button-primary group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/80 h-8 gap-1.5 px-2.5" id="ki-berater-content-queue-start-button">
+							<?php esc_html_e( 'Process all', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+						</button>
+						<button type="button" class="button group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 border-border bg-background hover:bg-muted hover:text-foreground h-8 gap-1.5 px-2.5" id="ki-berater-content-queue-cancel-button" style="display:none;">
+							<?php esc_html_e( 'Stop queue', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+						</button>
+					</div>
 				</div>
 
 				<div
@@ -673,15 +697,14 @@ function ki_berater_render_content_page() {
 						</p>
 
 						<!--
-						Folgeauftrag "Varianten-Attribut-Klassifizierung als
-						Onboarding-Schritt" (TEIL C, GATE): blockiert
+						Varianten-Attribut-GATE: blockiert
 						ki-berater-content-body, solange fuer diese Subkategorie
 						Variationsprodukte existieren, deren tatsaechlich
 						vorkommende Attribute noch nicht VOLLSTAENDIG bestaetigt
 						sind (siehe js/content.js, loadCoverage()) - bleibt
 						komplett unsichtbar, falls die Subkategorie ueberhaupt
-						keine Variationsprodukte hat (kein Gate noetig, siehe
-						Auftrag) oder bereits alles bestaetigt ist.
+						keine Variationsprodukte hat (kein Gate noetig) oder
+						bereits alles bestaetigt ist.
 						-->
 						<div id="ki-berater-content-variation-gate" style="display:none;">
 							<p class="group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground">
@@ -693,19 +716,18 @@ function ki_berater_render_content_page() {
 							</p>
 							<?php
 							/**
-							 * DT-69 (Wunsch DT im Chat, 11.10.2026): dieselbe
-							 * Erklaerung, die bisher nur als Tooltip-Symbol je
-							 * Attributzeile erschien (appendTooltipIcon(),
-							 * js/content.js renderVariationGateRow()), steht
-							 * jetzt zusaetzlich EINMAL sichtbar ueber der
-							 * Tabelle - wie im Shopify-Adapter. Derselbe
+							 * Dieselbe Erklaerung wie das Tooltip-Symbol je
+							 * Attributzeile (appendTooltipIcon(),
+							 * js/content.js renderVariationGateRow()) steht
+							 * zusaetzlich EINMAL sichtbar ueber der Tabelle -
+							 * wie im Shopify-Adapter. Derselbe
 							 * Zeichenketten-Schluessel wie der
 							 * variationGateTooltip-Lokalisierungswert
 							 * (identischer Text, zweite esc_html_e()-Stelle -
 							 * WordPress' i18n loest Uebersetzungen ueber
 							 * msgid+Domain auf, nicht ueber die Aufrufstelle,
 							 * keine neue Zeichenkette noetig). Tooltip je Zeile
-							 * bleibt zusaetzlich bestehen (Ticket-Vorgabe).
+							 * bleibt zusaetzlich bestehen.
 							 */
 							?>
 							<p class="group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground">
@@ -753,8 +775,7 @@ function ki_berater_render_content_page() {
 									<?php esc_html_e( 'Update changed products', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 								</button>
 								<?php
-								// Folgeauftrag "Irrefuehrende Button-Beschriftungen nach der
-								// Inkrementell-Umstellung klaeren": gleiches Tooltip-Muster wie
+								// Gleiches Tooltip-Muster wie
 								// ki_berater_render_tooltip_icon() ueberall sonst
 								// (admin/causal-chain-page.php, admin/settings-page.php) - hier
 								// als SIBLING nach dem Button, NICHT als dessen Kindelement,

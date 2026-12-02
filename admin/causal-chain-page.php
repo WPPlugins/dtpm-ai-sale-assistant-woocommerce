@@ -1,18 +1,17 @@
 <?php
 /**
- * Rendert die Kausalketten-Seite (ARCHITECTURE.md Abschnitt 4.2, Punkt 1:
- * NUR die fuzzy Kausalkette/Gewichtung, nicht die harten Kompatibilitaets-
- * regeln oder Komplementaerprodukt-Beziehungen - das sind getrennte
- * Objekte). Anders als der Diagnose-Wizard (4.1) bewusst NICHT aus dem
- * Menue entfernt - hier ist laut 4.2 ("Rolle des Haendlers, praezisiert:
- * Plausibilisierung") echte Haendler-Interaktion vorgesehen, kein rein
- * internes Werkzeug.
+ * Rendert die Kausalketten-Seite (NUR die fuzzy Kausalkette/Gewichtung,
+ * nicht die harten Kompatibilitaetsregeln oder Komplementaerprodukt-
+ * Beziehungen - das sind getrennte Objekte). Anders als der
+ * Diagnose-Wizard bewusst NICHT aus dem Menue entfernt - hier ist echte
+ * Haendler-Interaktion (Plausibilisierung) vorgesehen, kein rein internes
+ * Werkzeug.
  *
  * Holt selbst keine Fachlogik - der eigentliche Entwurfs-/Bestaetigungs-
  * Schritt laeuft ueber fetch() in js/causal-chain.js gegen die Kern-API
  * (admin/causal_chains.py, admin/subcategories.py). Beispielprodukte fuer
- * den Entwurf muessen aber ueber WooCommerce geholt werden (Kapselungsregel,
- * Abschnitt 2: das darf die Kern-API nicht selbst) - dafuer der AJAX-
+ * den Entwurf muessen aber ueber WooCommerce geholt werden (Kapselungsregel:
+ * das darf die Kern-API nicht selbst) - dafuer der AJAX-
  * Endpunkt unten, analog zu ki_berater_ajax_fetch_categories() in
  * category-analysis-page.php, aber auf eine gegebene Kategorie-ID-Liste
  * beschraenkt statt auf den kompletten Kategorienbestand.
@@ -20,9 +19,8 @@
  * Der AJAX-Endpunkt liefert dabei nur KANDIDATEN, keine bereits final
  * feststehende Auswahl - der Haendler sieht sie als Checkbox-Liste (siehe
  * js/causal-chain.js) und kann vor dem eigentlichen Entwurf einzelne
- * abwaehlen. Vorher (bis zu diesem Umbau) ging die Kandidaten-Auswahl per
- * globalem shuffle()+Kappung direkt und unsichtbar in den Entwurf ein - das
- * ist jetzt sichtbar und beeinflussbar.
+ * abwaehlen - die Kandidaten-Auswahl ist damit sichtbar und beeinflussbar,
+ * statt unsichtbar in den Entwurf einzugehen.
  *
  * Liefert NUR den Karteninhalt (ohne die aeussere wrap/h1-Seitenhuelle) -
  * wird von admin/dashboard-page.php als EIN Tab-Panel eingebunden.
@@ -31,40 +29,36 @@
  * components/ui/card.tsx, button.tsx, input.tsx, textarea.tsx) fuer die
  * statische PHP-Huelle. Die Stufen-Karten (renderStages()) und die
  * Kandidaten-Checkbox-Zeilen (appendCandidateRow()) werden von
- * js/causal-chain.js per document.createElement() gebaut - dort wurden NUR
- * die className/style-Zeilen auf dieselben v0-Klassen umgestellt (keine
- * Logik/IDs/Events/Datenfluss geaendert). Das v0-Mockup zeigt fuer diesen
+ * js/causal-chain.js per document.createElement() gebaut und nutzen dort
+ * dieselben v0-Klassen. Das v0-Mockup zeigt fuer diesen
  * Tab zusaetzlich zwei Konzept-Platzhalter-Karten ("Harte
  * Kompatibilitaetsregeln", "Komplementaer-Produkte", beide laut Docblock
  * oben explizit NICHT Teil dieses Bausteins) - hier bewusst NICHT
  * uebernommen, um nichts vorzugaukeln, das noch nicht existiert; die Karte
  * fuellt deshalb nur eine Spalte statt der v0-3-Spalten-Aufteilung.
  *
- * Kurzfassung statt Fliesstext (Folgeauftrag): renderStages() zeigt/
- * bearbeitet pro Stufen-Karte nur noch eine Stichwort-kurzfassung mit
+ * Kurzfassung statt Fliesstext: renderStages() zeigt/
+ * bearbeitet pro Stufen-Karte nur eine Stichwort-kurzfassung mit
  * verstaendlicher Ueberschrift statt des internen Stufennamens - die volle
  * fachliche beschreibung bleibt unveraendert im Hintergrund erhalten und
- * wird weiterhin an core/tracking/agent.py durchgereicht (siehe
+ * wird an core/tracking/agent.py durchgereicht (siehe
  * js/causal-chain.js fuer die Begruendung).
  *
- * Preistoleranz pro Subkategorie (Folgeauftrag "Preisspanne pro
- * Subkategorie konfigurierbar"): die beiden Zahlenfelder unten im Markup
+ * Preistoleranz pro Subkategorie: die beiden Zahlenfelder unten im Markup
  * gehoeren zur jeweils ausgewaehlten Subkategorie selbst, nicht zu einer
  * bestimmten Kausalketten-Version - werden aber ueber denselben
  * "Kausalkette speichern"-Button mitgeschickt (kein eigener Speichern-Klick
  * noetig, siehe js/causal-chain.js).
  *
- * Abdeckungs-Check-Hinweis (Folgeauftrag, KVP Mechanismus 1 "Automatischer
- * Abdeckungs-Check", siehe ARCHITECTURE.md "KVP - Kontinuierlicher
- * Verbesserungsprozess"): reiner Anzeigeblock fuer den zuletzt gespeicherten
+ * Abdeckungs-Check-Hinweis (automatischer Abdeckungs-Check): reiner
+ * Anzeigeblock fuer den zuletzt gespeicherten
  * Check (GET /causal-chains/coverage-check, admin/causal_chains.py) - der
  * eigentliche woechentliche Check-Lauf passiert per Cron
  * (dtpm-ai-sale-assistant-woocommerce/admin/availability-sync.php), diese Seite loest ihn
  * NICHT selbst aus, zeigt nur dessen letztes Ergebnis.
  *
- * Kundenfeedback (Folgeauftrag, KVP Mechanismus 2 "Kunden-Feedback im
- * Chat-Widget", siehe ARCHITECTURE.md "KVP - Kontinuierlicher
- * Verbesserungsprozess" + admin/agent.py GET /agent/feedback/negative):
+ * Kundenfeedback aus dem Chat-Widget (admin/agent.py GET
+ * /agent/feedback/negative):
  * reiner Anzeigeblock fuer die juengsten negativ bewerteten Gespraeche,
  * gruppiert nach Subkategorie - gleiches "page-level, unabhaengig von der
  * Subkategorie-Auswahl"-Prinzip wie die "Noch offen"-Uebersicht oben, da
@@ -76,8 +70,7 @@
  * loadNegativeFeedback()) befuellt/blendet ein - bleibt komplett
  * verborgen, wenn kein negatives Feedback vorliegt.
  *
- * 401-ohne-Geheimnis-Schutz (Folgeauftrag "401 bei GET /tenants/me" auf
- * Kategorien-Analyse/Kausalketten uebertragen): gleiches Prinzip wie
+ * 401-ohne-Geheimnis-Schutz: gleiches Prinzip wie
  * admin/settings-page.php/js/settings.js loadState() - ein Mandant ohne
  * lokal gespeichertes api_secret bekommt von der Kern-API einen erwarteten
  * 401 (kein echtes Problem, siehe dortiger Docblock), zeigt hier aber
@@ -93,15 +86,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Hoechstens so viele Produkte je zugeordneter externer Kategorie werden
-// ueberhaupt als Kandidaten geholt (WooCommerce-Query-Limit) - vorher ein
-// unbenannter Literal (5) im Funktionsaufruf, jetzt benannt, da die
-// Kandidaten-Auswahl (siehe unten) darauf angewiesen ist, dass jede
+// ueberhaupt als Kandidaten geholt (WooCommerce-Query-Limit) - benannt, da
+// die Kandidaten-Auswahl (siehe unten) darauf angewiesen ist, dass jede
 // Kategorie mehrere Kandidaten liefert, nicht nur einen.
 const KI_BERATER_CAUSAL_CHAIN_PRODUCTS_PER_CATEGORY = 5;
 
 // Standard-Obergrenze fuer die insgesamt angezeigten Kandidaten (Haendler
 // kann per Checkbox weiter einschraenken, siehe js/causal-chain.js) - "bis
-// zu 10-15 Stueck" laut Auftrag, hier am oberen Ende, da der Haendler ja
+// zu 10-15 Stueck", hier am oberen Ende, da der Haendler ja
 // noch selbst abwaehlen kann.
 const KI_BERATER_CAUSAL_CHAIN_MAX_CANDIDATE_PRODUCTS = 15;
 
@@ -114,8 +106,8 @@ add_action( 'wp_ajax_ki_berater_fetch_causal_chain_sample_products', 'ki_berater
  * Zufall fast alle Slots an eine grosse Kategorie vergeben und andere
  * komplett verdraengen. Round-Robin garantiert, dass jede Kategorie mit
  * Kandidaten auch im Ergebnis vertreten ist, solange $max_total gross genug
- * ist (siehe Auftrag: "moeglichst breit ... gestreut statt nur aus der
- * ersten/groessten Kategorie"). Kategorien mit weniger Kandidaten fallen in
+ * ist (moeglichst breit gestreut statt nur aus der ersten/groessten
+ * Kategorie). Kategorien mit weniger Kandidaten fallen in
  * spaeteren Runden einfach heraus, ohne die Verteilung zu stoeren.
  */
 function ki_berater_distribute_candidates_round_robin( $products_per_category, $max_total ) {
@@ -170,7 +162,7 @@ function ki_berater_ajax_fetch_causal_chain_sample_products() {
 
 	check_ajax_referer( 'ki_berater_fetch_causal_chain_sample_products', 'nonce' );
 
-	// Folgeauftrag "Plugin-Check-Diagnose": wp_unslash() VOR sanitize_text_field()
+	// wp_unslash() VOR sanitize_text_field()
 	// (WordPress fuegt bei $_GET/$_POST automatisch Slashes vor Anfuehrungszeichen
 	// ein - ohne wp_unslash() bliebe ein z. B. per Freitext eingegebener
 	// Anfuehrungszeichen-Wert falsch escaped) - gleiches Muster wie bereits beim
@@ -232,21 +224,17 @@ add_action( 'wp_ajax_ki_berater_search_causal_chain_products', 'ki_berater_ajax_
  * product_cat-Taxonomie, falls vorhanden) - Treffer aus der Volltextsuche
  * muessen keiner der bereits zugeordneten externen Kategorien angehoeren.
  *
- * Folgeauftrag ("SKU-Lookup fuer Coverage-Gap-Kandidaten beheben", Bugfix
- * nach Live-Diagnose auf glueckskiste-flaschenlager.de): wc_get_products()
- * mit 's' durchsucht NUR Titel/Inhalt/Auszug - NICHT die Artikelnummer
- * (SKU). Das war live beobachtbar: syncCoverageGapCandidates()
- * (js/causal-chain.js) sucht hier gezielt nach exakten SKUs wie "192433"
- * oder "amont_LUST" - beides echte, aktive Produkte im Katalog
- * ("Spreitzer | Riesling Muschelkalk" bzw. "Lustau - Amontillado Los
- * Arcos - Jerez D.O."), die die bisherige reine Namens-/Inhaltssuche
- * trotzdem NIE fand. Deshalb ZUERST ein exakter SKU-Abgleich per
+ * SKU-Lookup fuer Coverage-Gap-Kandidaten: wc_get_products() mit 's'
+ * durchsucht NUR Titel/Inhalt/Auszug - NICHT die Artikelnummer (SKU).
+ * syncCoverageGapCandidates() (js/causal-chain.js) sucht hier aber gezielt
+ * nach exakten SKUs (z. B. "192433" oder "amont_LUST"), die eine reine
+ * Namens-/Inhaltssuche nie findet. Deshalb ZUERST ein exakter SKU-Abgleich per
  * wc_get_product_id_by_sku() (findet SOWOHL einfache Produkte ALS AUCH
  * Variationen, durchsucht postmeta._sku direkt statt post_title/-content) -
- * nur falls das KEINEN Treffer liefert, laeuft wie bisher die
+ * nur falls das KEINEN Treffer liefert, laeuft die
  * Namens-/Inhaltssuche weiter. "Weitere Produkte suchen" (manuelle
  * Eingabe eines Produktnamens durch den Haendler, siehe Platzhaltertext
- * in causal-chain.js) bleibt dadurch unveraendert - ein Produktname trifft
+ * in causal-chain.js) bleibt dadurch unbeeintraechtigt - ein Produktname trifft
  * praktisch nie zufaellig exakt eine SKU.
  */
 function ki_berater_ajax_search_causal_chain_products() {
@@ -314,7 +302,7 @@ function ki_berater_render_causal_chain_page() {
 		return;
 	}
 
-	// Tenant-Selbstregistrierung (ARCHITECTURE.md Abschnitt 4.7): keine
+	// Tenant-Selbstregistrierung: keine
 	// manuelle Eingabe, ID kommt aus der Aktivierung. Fehlt sie, zeigt
 	// ki_berater_maybe_show_connection_notice() (ki-berater.php) bereits
 	// den Hinweis - die Seite selbst wird dann nicht geladen.
@@ -337,10 +325,8 @@ function ki_berater_render_causal_chain_page() {
 		array(
 			'apiUrl'    => KI_BERATER_API_URL,
 			'tenantId'  => $tenant_id,
-			// Folgeauftrag "Zugriffsschutz" TEIL A - siehe admin/settings-page.php
-			// fuer dieselbe Begruendung.
+			// Siehe admin/settings-page.php fuer die Begruendung.
 			'apiSecret' => get_option( 'ki_berater_api_secret' ),
-			// Folgeauftrag "Sprachweitergabe an admin-seitige Claude-Aufrufe":
 			// get_bloginfo('language') statt get_locale() - Letzteres liefert im
 			// wp-admin-Kontext seit WP 4.7 die persoenliche Spracheinstellung des
 			// eingeloggten Benutzers, NICHT die tatsaechliche Website-Sprache
@@ -354,15 +340,13 @@ function ki_berater_render_causal_chain_page() {
 			// Fuer "Weitere Produkte suchen" (siehe oben, ki_berater_ajax_search_causal_chain_products()).
 			'searchProductsAction' => 'ki_berater_search_causal_chain_products',
 			'searchProductsNonce'  => wp_create_nonce( 'ki_berater_search_causal_chain_products' ),
-			// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache"
-			// TEIL B: ALLE sichtbaren Text-Literale aus admin/js/causal-chain.js
+			// ALLE sichtbaren Text-Literale aus admin/js/causal-chain.js
 			// extrahiert - siehe frontend/chat-widget.php Docblock fuer
 			// dieselbe Begruendung/dasselbe Muster. stageHeading* sind die
 			// verstaendlichen Ueberschriften fuer STAGE_HEADINGS (js) - deren
 			// SCHLUESSEL (die rohen LLM-generierten Stufennamen wie
 			// "intrinsische Eigenschaft") bleiben bewusst UNUEBERSETZT, die
-			// muessen exakt mit dem (heute nicht Teil dieser Umstellung
-			// seienden) Output von core/tracking/causal_chain.py
+			// muessen exakt mit dem Output von core/tracking/causal_chain.py
 			// uebereinstimmen.
 			'strings'              => array(
 				'subcategoriesLoadFailed'          => __( 'Subcategories could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -371,8 +355,29 @@ function ki_berater_render_causal_chain_page() {
 				'coverageCheckLoadFailed'          => __( 'Coverage check could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'customerFeedbackLoadFailed'       => __( 'Customer feedback could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'draftFailed'                      => __( 'Draft failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'draftIncomplete'                  => __( 'The AI draft was incomplete. Please request the draft again.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'questionGenerationFailed'         => __( 'Question generation failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'saveFailed'                       => __( 'Saving failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				// Stapel-Entwurf (30.11.2026), siehe js/causal-chain.js.
+				'batchButton'                      => __( 'Create drafts for all open subcategories', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchCollectingPrefix'            => __( 'Collecting example products: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchStarted'                     => __( 'The drafts are being created in the background. You can leave this page - the review list updates itself.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchAlreadyRunning'              => __( 'Drafts are already being created for this shop. Please wait until they are finished.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchFailed'                      => __( 'The batch draft could not be started (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchNothingToDo'                 => __( 'All open subcategories already have a draft.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchSkippedPrefix'               => __( 'Skipped because no example products were found: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchSkippedSuffix'               => __( '. Please create these drafts individually.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchSummaryReady'                => __( 'Ready for review: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchSummaryRunning'              => __( 'Still being drafted: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'batchSummaryFailed'               => __( 'Failed: ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'reviewDraft'                      => __( 'Review', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'draftStatusWaiting'               => __( 'waiting', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'draftStatusRunning'               => __( 'being drafted', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'draftStatusReady'                 => __( 'draft ready', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'draftStatusFailed'                => __( 'failed - please create this draft individually', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'discardFailed'                    => __( 'The draft could not be discarded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'draftDiscarded'                   => __( 'Draft discarded.', 'dtpm-ai-sale-assistant-woocommerce' ),
+				'draftsLoadFailed'                 => __( 'The drafts could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'sampleProductsLoadFailed'         => __( 'Example products could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'sampleProductsLoadFailedGeneric'  => __( 'Example products could not be loaded.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'productSearchFailed'              => __( 'Product search failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -413,18 +418,16 @@ function ki_berater_render_causal_chain_page() {
 				'generating'                       => __( 'Generating...', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'questionGenerationFailedPrefix'   => __( 'Question generation failed: ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'overviewLoadFailed'               => __( 'Overview could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Transparenz der Fragevorschlaege": der Button
-				// ersetzt seit diesem Folgeauftrag IMMER die bisherigen Fragen
-				// (nicht nur beim allerersten Mal) - die Meldung sagt das jetzt
-				// ausdruecklich, statt nur "generated and saved" zu melden.
+				// Der Button ersetzt IMMER die bisherigen Fragen (nicht nur beim
+				// allerersten Mal) - die Meldung sagt das ausdruecklich, statt
+				// nur "generated and saved" zu melden.
 				'sampleQuestionsGeneratedSuffix'   => __( ' example question(s) generated - the suggestions above have been updated.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'noSampleQuestionsYet'             => __( 'No example questions saved yet.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Verbliebene deutsche String-Fragmente": renderCoverageHint()
-				// (js/causal-chain.js) haengt die Beleg-SKUs einer Abdeckungsluecke an -
-				// war bislang fest deutsch ("(Beispiele: ...)"), lief nie durch __().
+				// renderCoverageHint() (js/causal-chain.js) haengt die Beleg-SKUs
+				// einer Abdeckungsluecke an.
 				'coverageGapExamplesPrefix'        => __( ' (examples: ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'coverageGapExamplesSuffix'        => __( ')', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// handleSearchResultClick(): Duplikat-Warnung, war bislang fest deutsch.
+				// handleSearchResultClick(): Duplikat-Warnung.
 				'productAlreadyInListSuffix'       => __( '" is already in the list.', 'dtpm-ai-sale-assistant-woocommerce' ),
 			),
 		)
@@ -481,7 +484,7 @@ function ki_berater_render_causal_chain_page() {
 				</div>
 
 				<!--
-				"Noch offen"-Uebersicht (siehe Auftrag): listet ALLE Subkategorien ohne
+				"Noch offen"-Uebersicht: listet ALLE Subkategorien ohne
 				bestaetigte Kausalkette, direkt beim Aufruf des Tabs sichtbar - noch VOR
 				einer Subkategorie-Auswahl. Wird von js/causal-chain.js
 				(renderOpenOverview()) befuellt und nur eingeblendet, wenn mindestens eine
@@ -494,6 +497,33 @@ function ki_berater_render_causal_chain_page() {
 				>
 					<p class="font-medium"><?php esc_html_e( 'Open', 'dtpm-ai-sale-assistant-woocommerce' ); ?></p>
 					<ul id="ki-berater-causal-chain-open-overview-list" class="list-disc pl-5 space-y-0.5"></ul>
+					<!--
+					Stapel-Entwurf (Entscheidung DT 30.11.2026, siehe js/causal-chain.js):
+					nur sichtbar, wenn die Kern-API die Stapel-Endpunkte kennt und offene
+					Subkategorien ohne Entwurf existieren. Beschriftung samt Anzahl setzt das JS.
+					-->
+					<div id="ki-berater-causal-chain-batch" class="mt-2" style="display:none;">
+						<button type="button" class="button button-primary group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/80 h-8 gap-1.5 px-2.5" id="ki-berater-causal-chain-batch-button">
+							<?php esc_html_e( 'Create drafts for all open subcategories', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+						</button>
+						<p class="text-muted-foreground mt-1">
+							<?php esc_html_e( 'The drafts are created one after another in the background. You then review and approve each causal chain individually.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+						</p>
+					</div>
+				</div>
+
+				<!--
+				Pruefliste der Stapel-Entwuerfe: je Subkategorie Status und - sobald
+				fertig - "Pruefen". Freigabe bleibt einzeln ("Speichern" je Kette).
+				-->
+				<div
+					id="ki-berater-causal-chain-review"
+					class="group/alert relative grid w-full gap-1 rounded-lg border px-2.5 py-2 text-left text-sm bg-card text-card-foreground mb-6"
+					style="display:none;"
+				>
+					<p class="font-medium"><?php esc_html_e( 'Drafts awaiting your approval', 'dtpm-ai-sale-assistant-woocommerce' ); ?></p>
+					<p id="ki-berater-causal-chain-review-summary" class="text-muted-foreground"></p>
+					<ul id="ki-berater-causal-chain-review-list" class="space-y-1"></ul>
 				</div>
 
 				<!--
@@ -541,18 +571,14 @@ function ki_berater_render_causal_chain_page() {
 							</p>
 
 							<!--
-							Navigations-Hinweis (Folgeauftrag "Hinweis auf veraltete
-							Produktabdeckung bei Kausalketten-Update"): erscheint NUR direkt
-							nach einem erfolgreichen "Speichern" (POST /causal-chains/confirm,
-							siehe js/causal-chain.js handleSaveButtonClick()). VEREINFACHT
-							gegenueber der vorherigen Fassung - die erklaerte frueher hier
-							ZUSAETZLICH, dass bereits verarbeitete Produkte noch auf der
-							vorherigen Version basieren; das uebernimmt jetzt zuverlaessiger
-							der neue DAUERHAFTE Hinweisblock auf der Produktabdeckung-Seite
-							selbst (dtpm-ai-sale-assistant-woocommerce/admin/content-page.php,
-							#ki-berater-content-outdated-overview) - der bleibt (anders als
-							dieser Hinweis hier) auch nach einem Tab-/Seitenwechsel sichtbar,
-							bis tatsaechlich neu verarbeitet wurde. Die reine
+							Navigations-Hinweis: erscheint NUR direkt nach einem erfolgreichen
+							"Speichern" (POST /causal-chains/confirm, siehe js/causal-chain.js
+							handleSaveButtonClick()). Dass bereits verarbeitete Produkte noch
+							auf der vorherigen Version basieren, erklaert der DAUERHAFTE
+							Hinweisblock auf der Produktabdeckung-Seite selbst
+							(admin/content-page.php, #ki-berater-content-outdated-overview) -
+							der bleibt (anders als dieser Hinweis hier) auch nach einem
+							Tab-/Seitenwechsel sichtbar, bis tatsaechlich neu verarbeitet wurde. Die reine
 							Direkt-Navigation bleibt trotzdem sinnvoll: der Haendler steht
 							gerade schon auf dieser Seite, ein Klick spart das manuelle Suchen
 							des richtigen Tabs. Der Link nutzt dieselbe generische
@@ -581,9 +607,7 @@ function ki_berater_render_causal_chain_page() {
 							</div>
 
 							<!--
-							Abdeckungs-Check-Hinweis (KVP Mechanismus 1, siehe Auftrag +
-							ARCHITECTURE.md "KVP - Kontinuierlicher Verbesserungsprozess"): rein
-							informativ, KEIN automatischer "Neu entwerfen"-Trigger. Nur sichtbar,
+							Abdeckungs-Check-Hinweis: rein informativ, KEIN automatischer "Neu entwerfen"-Trigger. Nur sichtbar,
 							wenn der zuletzt gespeicherte Check (GET /causal-chains/coverage-check)
 							tatsaechlich Luecken meldet - js/causal-chain.js
 							(loadCoverageHint()/renderCoverageHint()) befuellt/blendet ein.
@@ -605,16 +629,15 @@ function ki_berater_render_causal_chain_page() {
 							</div>
 
 							<!--
-							Folgeauftrag ("Coverage-Gap-Kandidaten unabhaengig von der
-							Produktkandidaten-Sektion anzeigen"): eigenstaendiger, IMMER
+							Coverage-Gap-Kandidaten, unabhaengig von der
+							Produktkandidaten-Sektion: eigenstaendiger, IMMER
 							sichtbarer Block (unabhaengig davon, ob eine Kausalkette bereits
 							bestaetigt ist oder gerade neu entworfen wird) - die
 							Produktkandidaten-Sektion direkt darunter bleibt WEITERHIN nur
-							waehrend eines laufenden Neuentwurfs sichtbar (unveraendert), ein
-							bereits bestaetigter Stand zeigt sie gar nicht erst an. Vorher
-							hing syncCoverageGapCandidates() faelschlich an genau dieser
-							Sichtbarkeit, wodurch die Beispiel-SKUs beim (weitaus
-							haeufigeren) "bereits bestaetigt"-Fall nie sichtbar wurden - siehe
+							waehrend eines laufenden Neuentwurfs sichtbar, ein bereits
+							bestaetigter Stand zeigt sie gar nicht erst an. Haengte dieser
+							Block an derselben Sichtbarkeit, waeren die Beispiel-SKUs beim
+							(weitaus haeufigeren) "bereits bestaetigt"-Fall nie sichtbar - siehe
 							js/causal-chain.js fuer die Aufloesung selbst
 							(syncCoverageGapCandidates()/renderCoverageGapCandidates()).
 							-->
@@ -682,8 +705,7 @@ function ki_berater_render_causal_chain_page() {
 							</div>
 
 							<!--
-							Preistoleranz pro Subkategorie (siehe Auftrag "Preisspanne pro
-							Subkategorie konfigurierbar"): eigenstaendige Einstellung der
+							Preistoleranz pro Subkategorie: eigenstaendige Einstellung der
 							Subkategorie, unabhaengig vom Kausalketten-Entwurf selbst - wird
 							trotzdem ueber denselben "Kausalkette speichern"-Button
 							mitgeschickt (js/causal-chain.js, kein separater Speichern-Klick
@@ -710,7 +732,7 @@ function ki_berater_render_causal_chain_page() {
 										id="ki-berater-causal-chain-preistoleranz-unten"
 										class="regular-text h-8 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm"
 										value="-30"
-										<?php // Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": das <label for> traegt jetzt zusaetzlich den Tooltip-Text - explizites aria-label haelt die Barrierefreiheits-Bezeichnung sauber (siehe admin/settings-page.php fuer dieselbe Begruendung). ?>
+										<?php // Das <label for> traegt zusaetzlich den Tooltip-Text - explizites aria-label haelt die Barrierefreiheits-Bezeichnung sauber (siehe admin/settings-page.php fuer dieselbe Begruendung). ?>
 										aria-label="<?php echo esc_attr__( 'Price tolerance below in %', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 									/>
 								</p>
@@ -731,15 +753,14 @@ function ki_berater_render_causal_chain_page() {
 										id="ki-berater-causal-chain-preistoleranz-oben"
 										class="regular-text h-8 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm"
 										value="10"
-										<?php // Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": siehe aria-label-Kommentar beim "unten"-Feld oben. ?>
+										<?php // Siehe aria-label-Kommentar beim "unten"-Feld oben. ?>
 										aria-label="<?php echo esc_attr__( 'Price tolerance above in %', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 									/>
 								</p>
 							</div>
 
 							<!--
-							Entwurfs-Hinweis (Folgeauftrag "Hinweis auf Entwurfs-/
-							Verarbeitungsstand"): erscheint NUR nach einem frischen, noch NICHT
+							Entwurfs-Hinweis: erscheint NUR nach einem frischen, noch NICHT
 							gespeicherten Entwurf ("Entwurf erstellen"/"Neu entwerfen", siehe
 							js/causal-chain.js renderDraft()) - verschwindet automatisch, sobald
 							ein tatsaechlich gespeicherter Stand angezeigt wird (renderState(),
@@ -763,6 +784,14 @@ function ki_berater_render_causal_chain_page() {
 								?>
 							</div>
 
+							<div
+								id="ki-berater-causal-chain-batch-draft-hint"
+								class="group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm"
+								style="display:none;"
+							>
+								<?php esc_html_e( 'This draft was created in the batch from automatically selected example products. Check it, adjust the wording if necessary and approve it with "Save" - or create it again with your own product selection via "Redraft".', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+							</div>
+
 							<div id="ki-berater-causal-chain-stages" class="space-y-4"></div>
 
 							<div>
@@ -774,15 +803,19 @@ function ki_berater_render_causal_chain_page() {
 								>
 									<?php esc_html_e( 'Save causal chain', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 								</button>
+								<div class="flex flex-wrap gap-2 mt-2">
+									<button type="button" class="button group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 border-border bg-background hover:bg-muted hover:text-foreground h-8 gap-1.5 px-2.5" id="ki-berater-causal-chain-discard-draft-button" style="display:none;">
+										<?php esc_html_e( 'Discard draft', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+									</button>
+									<button type="button" class="button group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 border-border bg-background hover:bg-muted hover:text-foreground h-8 gap-1.5 px-2.5" id="ki-berater-causal-chain-next-draft-button" style="display:none;">
+										<?php esc_html_e( 'Next draft', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+									</button>
+								</div>
 							</div>
 
 							<!--
-							Manueller "Fragen jetzt generieren"-Button (Folgeauftrag
-							"Fragevorschlaege im Chat-Widget an-/abschaltbar", TEIL C).
-							Folgeauftrag "Transparenz der Fragevorschlaege": VORHER nur
-							sichtbar, wenn noch KEINE Beispielfragen gespeichert waren
-							(state.anzahl_fragen === 0) - jetzt IMMER sichtbar, sobald eine
-							Kausalkette bereits bestaetigt ist (state.version !== null,
+							Manueller "Fragen jetzt generieren"-Button: IMMER sichtbar, sobald
+							eine Kausalkette bereits bestaetigt ist (state.version !== null,
 							siehe js/causal-chain.js shouldShowGenerateSampleQuestionsButton()),
 							damit ein Haendler bestehende Vorschlaege jederzeit aktualisieren
 							kann, nicht nur einmalig fuer eine noch fragen-lose Kette. Die

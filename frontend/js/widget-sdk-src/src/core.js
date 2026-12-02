@@ -1,16 +1,14 @@
 /**
- * DT-196 (Umsetzungskonzept Widget-SDK, Stand 12.11.2026): plattformneutraler
+ * Plattformneutraler
  * Kern des Chat-Widgets. Liest NUR das init()-Konfigurationsobjekt
  * (DTPM.init({...}), Anforderung A11 "keine globalen
  * Konfigurationsobjekte") - kein Bezug zu einer bestimmten Shop-Plattform
  * jeder Art (Anforderung A1, automatisch geprueft in
  * test/a1-no-platform-refs.test.mjs - bewusst strikt genug, dass selbst ein
- * Kommentar mit einem Plattform-Eigennamen den Test bricht, siehe
- * BERICHT-DT-196.md fuer die Begruendung). Alles Plattformgebundene laeuft
+ * Kommentar mit einem Plattform-Eigennamen den Test bricht). Alles Plattformgebundene laeuft
  * ausschliesslich ueber die vom Aufrufer mitgegebenen adapter-Funktionen.
  *
- * STAND DIESES DATEIS: siehe BERICHT-DT-196.md fuer Herkunft (Zeilenangaben
- * im Quell-Plugin). init() baut seit Punkt 6 den kompletten Shadow-DOM-
+ * init() baut den kompletten Shadow-DOM-
  * Aufbau (Lazy-Loader/A17, Panel/Bubble/Consent/Eingabezeile) und verdrahtet
  * dabei createRenderers()/createKernApiClient()/createConversation()/
  * resolveThemeDesignValues() zu einem lauffaehigen Widget, INKLUSIVE
@@ -24,8 +22,7 @@
 
 // ---------------------------------------------------------------------------
 // Farb-/Kontrast-Mathematik (chat-widget.js, ehemals Zeilen 1338-1407 und
-// 1652-1691) - 1:1 portiert, reine Funktionen ohne jeden Plattformbezug,
-// siehe BERICHT-DT-196.md Abschnitt 2 ("bereits heute plattformneutral").
+// 1652-1691) - 1:1 portiert, reine Funktionen ohne jeden Plattformbezug.
 // ---------------------------------------------------------------------------
 
 function parseColorToRgb( colorString ) {
@@ -119,11 +116,9 @@ function deriveBorderOnLight( primaryRgb, backgroundRgb ) {
 // Gestaltungswerte (Hauptfarbe/Eckenradius/Schriftfamilie) vom Host-Theme der
 // Seite. ABWEICHEND vom Original: die dort hartkodierten, plattformeigenen
 // Selektor-/CSS-Variablen-Listen sind NICHT mehr im Kern - config.theme.stages
-// (siehe init()) nimmt sie entgegen. Eigene Entscheidung (DT-196, Punkt 5,
-// siehe BERICHT-DT-196.md Abschnitt 4 "eigene Entscheidung noetig" - das dort
-// zitierte theme.selectors?: string[] der bisherigen Schnittstellen-Notiz
-// bildet die dreistufige, je Stufe unterschiedlich gelesene Werte-Quelle
-// NICHT 1:1 ab, siehe dort): die drei Original-Stufen reduzieren sich auf
+// (siehe init()) nimmt sie entgegen. Ein einfaches theme.selectors?: string[]
+// wuerde die dreistufige, je Stufe unterschiedlich gelesene Werte-Quelle
+// NICHT 1:1 abbilden, deshalb: die drei Original-Stufen reduzieren sich auf
 // zwei wiederverwendbare Stufen-TYPEN, ohne Reihenfolge oder Verhalten zu
 // aendern -
 // - 'element': probiert eine Liste von { selector, colorProperty }-
@@ -146,20 +141,15 @@ function deriveBorderOnLight( primaryRgb, backgroundRgb ) {
 // Phase 2, "Beispielshop"-Theme).
 //
 // ANNAHME, NICHT belegt (config.theme.accentColor/A14 "explizite Akzentfarbe
-// vor Ableitung" ist nur als Stichwort ueberliefert, siehe BERICHT-DT-196.md -
-// die genaue Spezifikation liegt nicht vor): accentColor ersetzt NUR die
+// vor Ableitung" ist nur als Stichwort ueberliefert - die genaue Spezifikation liegt nicht vor): accentColor ersetzt NUR die
 // abgeleitete Farbe, Radius/Schrift kommen weiterhin aus der Stufensuche -
 // zu bestaetigen, bevor ein Adapter sich darauf verlaesst.
 //
-// NACHTRAG 14.11.2026 (Entscheidung DT, Linear-Rueckmeldung): die
-// urspruengliche, hier vorher vorhandene Seiten-uebergreifende Erinnerung
-// per sessionStorage ("kein Flackern zwischen Seiten", 1:1 aus dem Original
-// uebernommen) ist ENTFERNT - sie lief vor dem ersten Klick, unabhaengig von
-// einem konfigurierten consentGate, und verstiess damit gegen die
-// Designregel "vor dem ersten Klick kein Zugriff auf sessionStorage/
-// localStorage" (siehe BERICHT-DT-196.md, vorher als "tolerierbar"
-// eingeschaetzt - diese Einschaetzung war falsch, DT hat das jetzt
-// ausdruecklich klargestellt). Der Anti-Flackern-Zweck entfaellt dadurch
+// Bewusst KEINE seitenuebergreifende Erinnerung per sessionStorage ("kein
+// Flackern zwischen Seiten" im Original): sie liefe vor dem ersten Klick,
+// unabhaengig von einem konfigurierten consentGate, und verstiesse damit
+// gegen die Designregel "vor dem ersten Klick kein Zugriff auf
+// sessionStorage/localStorage". Der Anti-Flackern-Zweck entfaellt dadurch
 // NICHT ersatzlos: der Adapter kann stattdessen config.theme.accentColor
 // liefern (serverseitig/dauerhaft gespeichert, z. B. ein WordPress-Options-
 // Wert) - das ersetzt die Stufensuche fuer die Farbe komplett, ohne jeden
@@ -305,8 +295,31 @@ function escapeHtml( text ) {
 		.replace( /'/g, '&#39;' );
 }
 
+// DT-276 Schritt 2: https-Adressen in Antworten (Verfolgungslinks aus der
+// Bestellauskunft) werden klickbar. Arbeitet auf dem BEREITS escapten Text:
+// die Adresse endet vor Leerzeichen, '<' und vor den Entitaeten fuer
+// Anfuehrungszeichen und spitze Klammern, ein Satzzeichen am Ende gehoert
+// nicht zur Adresse. Nur https - http, javascript: usw. bleiben reiner Text.
+// Die Kern-API laesst fuer sendungen.link ohnehin nur https ohne
+// HTML-Sonderzeichen durch (admin/agent.py SendungIn), das hier ist die
+// zweite Linie fuer jede Adresse, die das Modell selbst schreibt.
+var HTTPS_ADRESSE = /https:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<])+/g;
+
+function verlinkeHttpsAdressen( escapedText ) {
+	return escapedText.replace( HTTPS_ADRESSE, function ( treffer ) {
+		var adresse = treffer.replace( /[.,;:!?)\]]+$/, '' );
+		var rest = treffer.slice( adresse.length );
+		if ( adresse.length <= 'https://'.length ) {
+			return treffer;
+		}
+		return (
+			'<a href="' + adresse + '" target="_blank" rel="noopener noreferrer nofollow">' + adresse + '</a>' + rest
+		);
+	} );
+}
+
 function renderInlineMarkdown( escapedText ) {
-	return escapedText.replace( /\*\*([^*]+?)\*\*/g, '<strong>$1</strong>' );
+	return verlinkeHttpsAdressen( escapedText.replace( /\*\*([^*]+?)\*\*/g, '<strong>$1</strong>' ) );
 }
 
 function markdownToHtml( text ) {
@@ -362,9 +375,8 @@ function markdownToHtml( text ) {
 
 // ---------------------------------------------------------------------------
 // Preisformatierung - ABWEICHEND vom Original (chat-widget.js formatPrice(),
-// ehemals Zeilen 1761-1793, liest dort shop-eigene Formateinstellungen,
-// siehe BERICHT-DT-196.md Abschnitt 2 "Grenzfall, geklaert" fuer die dort
-// genannte Plattform und die Begruendung dieser Abweichung): der Kern nutzt
+// ehemals Zeilen 1761-1793, liest dort shop-eigene Formateinstellungen):
+// der Kern nutzt
 // stattdessen Intl.NumberFormat mit config.currency.code/.locale - ein
 // sinnvoller, plattformneutraler Standard, den ein Adapter ueber
 // config.adapter.formatPrice() optional ueberschreiben kann (siehe init()
@@ -390,10 +402,8 @@ function defaultFormatPrice( amount, currency ) {
 // lesen/schreiben dort stillschweigend geschlossene Variablen von
 // buildWidget() (messages/renderedTurns/konversationId/letzterAgent/
 // panel.hidden) - hier nimmt storeSession(state) den Zustand explizit als
-// Parameter entgegen (noch keine eigene Zustandsverwaltung im Kern, siehe
-// BERICHT-DT-196.md Abschnitt 4 Punkt 4, "Pause/Continue-Orchestrierung" -
-// die konkrete Form dieser Zustandsverwaltung ist Teil davon, nicht
-// vorweggenommen).
+// Parameter entgegen (die Zustandsverwaltung liegt in createConversation(),
+// siehe "Pause/Continue-Orchestrierung" weiter unten).
 // ---------------------------------------------------------------------------
 
 const CONSENT_STORAGE_KEY = 'ki_berater_consent_given';
@@ -471,15 +481,14 @@ function storeSession( state ) {
 // 3004 und 3165-3289, Teil von buildWidget()) - KEIN eigener Plattformbezug,
 // aber ECHTE DOM-Funktionen (document.createElement() usw.), deshalb als
 // Factory statt als Modul-weite Funktion: createRenderers() nimmt die
-// DOM-Einbettung (messagesEl) UND die noch nicht portierten Abhaengigkeiten
-// aus Punkt 4/5 des Fortsetzungsplans (BERICHT-DT-196.md Abschnitt 4) als
-// injizierte Parameter entgegen, statt sie (noch) selbst zu implementieren:
+// DOM-Einbettung (messagesEl) UND ihre Abhaengigkeiten als injizierte
+// Parameter entgegen, statt sie selbst zu implementieren:
 // - adapter.addToCart()/adapter.sendHandover() (D3-D7, Punkt 5) - beide laut
 //   Adapter-Schnittstelle OPTIONAL, deshalb hier mit einem Fallback-Verhalten
 //   abgesichert (Button entfaellt/Versand gilt als fehlgeschlagen), statt
 //   anzunehmen, dass sie immer existieren (anders als chat-widget.js, wo die
 //   entsprechenden Mechanismen der dort fest verdrahteten Plattform auf
-//   jedem Shop vorhanden sind, siehe BERICHT-DT-196.md fuer deren Namen).
+//   jedem Shop vorhanden sind).
 // - sendAgentFeedback()/sendAgentFeedbackKontext()/fetchGreeting() (SSE-/
 //   Kern-API-Pfad, Punkt 4) - noch NICHT implementiert, deshalb hier als
 //   optionale Parameter: fehlen sie, unterbleibt der jeweilige Netzwerk-
@@ -497,10 +506,8 @@ function storeSession( state ) {
 // NEUES Konfigurationsfeld config.isLoggedIn (siehe deps.isLoggedIn unten) -
 // im Original chat-widget.js Zeile 331 ein eigenes config.isLoggedIn (von
 // WordPress is_user_logged_in()), in der bisherigen Umsetzungskonzept-
-// Adapter-/Konfigurationsschnittstelle ABER NICHT aufgefuehrt (siehe
-// BERICHT-DT-196.md Abschnitt 4 Punkt 5 bzw. "Besonderheiten"-Notiz) - echte
-// Luecke in der schriftlichen Schnittstelle, nicht selbst entschieden, hier
-// nur mechanisch mit demselben Namen/derselben Bedeutung uebernommen.
+// Adapter-/Konfigurationsschnittstelle ABER NICHT aufgefuehrt - hier
+// mechanisch mit demselben Namen/derselben Bedeutung uebernommen.
 // ---------------------------------------------------------------------------
 
 export function createRenderers( deps ) {
@@ -588,7 +595,7 @@ export function createRenderers( deps ) {
 			.then( function () {
 				button.textContent = str.addedToCart;
 				button.disabled = true;
-				// A18 (Linear-Dokument "Umsetzungskonzept Widget-SDK"): Ereignis
+				// A18 (Umsetzungskonzept Widget-SDK): Ereignis
 				// nach erfolgreichem Warenkorb-Hinzufuegen, damit die Host-Seite
 				// reagieren kann (z. B. eigenes Mini-Warenkorb-Icon aktualisieren) -
 				// NEU verdrahtet (14.11.2026, war vorher uebersehen). Auf window,
@@ -828,21 +835,28 @@ export function createRenderers( deps ) {
 	 * Modul-Docstring dort, "kennt bewusst keine Eingabeelemente/keinen
 	 * Konversationszustand"). Der WordPress-Adapter (D6,
 	 * ki_berater_ajax_send_uebergabe()) braucht konversation_id ZWINGEND
-	 * (DT-104-Sicherheitsnachtrag: beweist bei der Kern-API, dass eine echte
+	 * (Sicherheitspruefung: beweist bei der Kern-API, dass eine echte
 	 * Pause stattfand, verhindert einen offenen Relay) - ohne diesen
 	 * Parameter koennte ein echter Adapter sendHandover() gar nicht korrekt
 	 * implementieren. Deshalb hier nachgezogen, Aufruferstelle in
 	 * createConversation() (continueAgentLoopForUebergabe()) entsprechend
 	 * erweitert.
 	 */
-	function renderUebergabeBestaetigung( zusammenfassung, konversationId ) {
+	function renderUebergabeBestaetigung( zusammenfassung, konversationId, optionen ) {
+		// DT-276 Schritt 3: dasselbe Formular fuer anliegen_melden.
+		// optionen.intro ersetzt den Einleitungstext, optionen.send(text) den
+		// Versand ueber adapter.sendHandover(). Ein Anliegen gibt es nur fuer
+		// eingeloggte Kunden (die Kern-API bietet das Werkzeug nur dann an),
+		// deshalb ohne Kontaktfelder.
+		var anliegenModus = !! ( optionen && typeof optionen.send === 'function' );
+		var mitKontaktfeldern = ! isLoggedIn && ! anliegenModus;
 		return new Promise( function ( resolve ) {
 			var wrapper = document.createElement( 'div' );
 			wrapper.className = 'kb-uebergabe';
 
 			var introP = document.createElement( 'p' );
 			introP.className = 'kb-uebergabe-intro';
-			introP.textContent = str.uebergabeSummaryIntro;
+			introP.textContent = ( optionen && optionen.intro ) || str.uebergabeSummaryIntro;
 			wrapper.appendChild( introP );
 
 			var textarea = document.createElement( 'textarea' );
@@ -865,7 +879,7 @@ export function createRenderers( deps ) {
 
 			var emailInput = null;
 			var phoneInput = null;
-			if ( ! isLoggedIn ) {
+			if ( mitKontaktfeldern ) {
 				var contactHeading = document.createElement( 'p' );
 				contactHeading.className = 'kb-uebergabe-contact-heading';
 				contactHeading.textContent = str.uebergabeContactHeading;
@@ -921,7 +935,7 @@ export function createRenderers( deps ) {
 				errorP.style.display = 'none';
 				var kontaktadresse = null;
 				var telefon = '';
-				if ( ! isLoggedIn ) {
+				if ( mitKontaktfeldern ) {
 					kontaktadresse = ( emailInput.value || '' ).trim();
 					telefon = ( phoneInput.value || '' ).trim();
 					if ( ! kontaktadresse || kontaktadresse.indexOf( '@' ) === -1 ) {
@@ -938,7 +952,10 @@ export function createRenderers( deps ) {
 						: function () {
 								return Promise.resolve( { versendet: false, hinweis: str.genericErrorRetry } );
 						  };
-				sendHandover( textarea.value, kontaktadresse, telefon, konversationId ).then( function ( ergebnis ) {
+				var versand = anliegenModus
+					? optionen.send( textarea.value )
+					: sendHandover( textarea.value, kontaktadresse, telefon, konversationId );
+				versand.then( function ( ergebnis ) {
 					if ( ! ergebnis.versendet ) {
 						lockButtons( false );
 						errorP.textContent = ergebnis.hinweis || str.uebergabeFailurePrefix;
@@ -1116,8 +1133,93 @@ function createRateLimitError( retryAfterSeconds ) {
 	return error;
 }
 
+// Pfad fuer den Gespraechszug. Standard
+// ist der gemeinsame Einstieg /chat/turn (Beratung UND Service). Ein Adapter
+// ohne Service-Funktionen (Bestellung, Uebergabe) kann /agent/turn waehlen -
+// dort kommen nur Beratungs-Pausen, die der Kern immer bedienen kann. Nur
+// diese zwei Werte sind erlaubt (Allow-Liste), jeder andere faellt auf den
+// Standard zurueck, damit kein beliebiger Pfad konfiguriert werden kann.
+//
+// Zwei Listen mit unterschiedlichem Zweck (Pruefbericht v1.7.0 F04/F05/F06/F09):
+//
+// 1. CHAT_PATHS_ERLAUBT - die EINZIGEN Pfade, die ein Adapter per
+//    config.chatPath als Einstiegspunkt eines Gespraechszugs waehlen darf.
+//    Service-Agent-Pfade stehen hier bewusst nicht, aus zwei Gruenden:
+//    (a) einen ersten Service-Zug gibt es als eigenen Endpunkt gar nicht -
+//    die Kern-API waehlt Beratung oder Service selbst hinter /chat/turn
+//    (Router, core/tracking/router.py), inklusive Guthaben- und
+//    Zugangspruefung; (b) /service-agent/continue-with-* setzen eine bereits
+//    vom Router gestartete Service-Pause fort und waeren als Einstieg ohne
+//    diese Pause sinnlos. Ein Adapter soll den Router nicht umgehen koennen.
+// 2. KERN_API_PFADE - ALLE Pfade, die dieser Client ueberhaupt aufrufen darf,
+//    einschliesslich der Service-Agent-Fortsetzungen. fetchKernApi() prueft
+//    JEDEN Aufruf dagegen, bevor etwas an session.apiUrl gehaengt wird.
+const CHAT_PATH_DEFAULT = '/chat/turn';
+const CHAT_PATHS_ERLAUBT = Object.freeze( [ '/chat/turn', '/agent/turn' ] );
+
+// Herkunft der Pfade (Pruefbericht v1.7.0 F07): jeder buildRequest() in
+// createKernApiClient() liefert einen festen Text aus dieser Liste - einzige
+// Ausnahme ist chatPath, der vorher durch resolveChatPath() auf
+// CHAT_PATHS_ERLAUBT begrenzt wird. Keine Kundeneingabe und keine Antwort
+// der Kern-API fliesst in einen Pfad. Die Pruefung in fetchKernApi() faengt
+// trotzdem jede kuenftige Abweichung ab (Verteidigung in der Tiefe).
+const KERN_API_PFADE = Object.freeze( [
+	'/chat/turn',
+	'/agent/turn',
+	'/agent/continue-with-live-data',
+	'/agent/continue-with-order-data',
+	'/service-agent/continue-with-order-data',
+	'/agent/continue-with-bestellhistorie',
+	'/service-agent/continue-with-bestellhistorie',
+	'/agent/continue-with-uebergabe',
+	'/service-agent/continue-with-uebergabe',
+	'/service-agent/continue-with-anliegen',
+	'/agent/feedback',
+	'/agent/feedback/kontext',
+	'/tenants/me',
+	'/agent/greeting',
+] );
+
+// Pruefbericht v1.7.0 F08/F09: einziger erlaubter Query-String ist
+// tenant_id, und NUR fuer die beiden GET-Pfade, die ihn tatsaechlich
+// brauchen.
+//
+// Format der tenant_id (Pruefbericht v1.7.0 F08/F11, vierter Lauf):
+// tenants.id ist in der Kern-API eine UUID (db/schema.sql). Erlaubt sind
+// deshalb nur Buchstaben, Ziffern und Bindestrich, 1 bis 64 Zeichen - eine
+// UUID (36 Zeichen) passt immer, Prozent-Kodierungen, '&', '=', '/', '?',
+// '#' oder ueberlange Werte nie. Buchstaben jenseits a-f bleiben erlaubt,
+// weil Testdaten Kennungen wie 'tenant-1' verwenden; die Kern-API prueft
+// die Kennung ohnehin selbst gegen das Storefront-Token.
+const PFADE_MIT_TENANT_ID_QUERY = Object.freeze( [ '/tenants/me', '/agent/greeting' ] );
+const ERLAUBTER_QUERY_STRING = /^tenant_id=[A-Za-z0-9-]{1,64}$/;
+
+export function resolveChatPath( value ) {
+	// Pruefbericht v1.7.0 F06: null/undefined (kein chatPath konfiguriert)
+	// ausdruecklich als Standard behandelt, jeder Nicht-String ebenso.
+	if ( value === null || value === undefined || typeof value !== 'string' ) {
+		return CHAT_PATH_DEFAULT;
+	}
+	return CHAT_PATHS_ERLAUBT.indexOf( value ) !== -1 ? value : CHAT_PATH_DEFAULT;
+}
+
+export function istErlaubterKernApiPfad( path ) {
+	if ( typeof path !== 'string' ) {
+		return false;
+	}
+	var fragezeichen = path.indexOf( '?' );
+	var reinerPfad = fragezeichen === -1 ? path : path.slice( 0, fragezeichen );
+	if ( KERN_API_PFADE.indexOf( reinerPfad ) === -1 ) {
+		return false;
+	}
+	if ( fragezeichen === -1 ) {
+		return true;
+	}
+	return PFADE_MIT_TENANT_ID_QUERY.indexOf( reinerPfad ) !== -1 && ERLAUBTER_QUERY_STRING.test( path.slice( fragezeichen + 1 ) );
+}
+
 /**
- * deps: { adapter, str }. Buendelt fetchKernApi()/streamAgentEndpoint() (chat-
+ * deps: { adapter, str, chatPath? }. Buendelt fetchKernApi()/streamAgentEndpoint() (chat-
  * widget.js ehemals Zeilen 753-802) und jeden einzelnen Kern-API-Aufruf
  * (ehemals Zeilen 822-1091) - siehe Modul-Docstring oben fuer die
  * Abweichungen bei der Session-Beschaffung. Die acht fast identischen
@@ -1129,10 +1231,14 @@ function createRateLimitError( retryAfterSeconds ) {
 export function createKernApiClient( deps ) {
 	const adapter = deps.adapter;
 	const str = deps.str;
+	const chatPath = resolveChatPath( deps.chatPath );
 
 	function fetchKernApi( buildRequest, method ) {
 		function performFetch( session ) {
 			var request = buildRequest( session );
+			if ( ! istErlaubterKernApiPfad( request.path ) ) {
+				throw new Error( 'Kern-API: Pfad nicht erlaubt.' );
+			}
 			var headers = { 'X-Storefront-Token': session.token };
 			var init = { method: method || 'GET', headers: headers };
 			if ( request.body !== undefined ) {
@@ -1185,6 +1291,11 @@ export function createKernApiClient( deps ) {
 			seiten_sprache: context.seitenSprache,
 			konversation_id: context.konversationId,
 		};
+		// DT-276 Schritt 3: nur mitschicken, wenn es etwas zu melden gibt -
+		// sonst bleibt jede Anfrage byte-gleich zum bisherigen Stand.
+		if ( Array.isArray( context.faehigkeiten ) && context.faehigkeiten.length ) {
+			payload.faehigkeiten = context.faehigkeiten;
+		}
 		Object.keys( extra ).forEach( function ( key ) {
 			payload[ key ] = extra[ key ];
 		} );
@@ -1194,7 +1305,7 @@ export function createKernApiClient( deps ) {
 	function callAgentTurn( context, onEvent ) {
 		return streamAgentEndpoint( function ( session ) {
 			return {
-				path: '/chat/turn',
+				path: chatPath,
 				body: buildContinuePayload( session, context, {
 					letzter_agent: context.letzterAgent,
 					produktseiten_external_category_ids: context.productPageCategoryIds,
@@ -1288,6 +1399,17 @@ export function createKernApiClient( deps ) {
 		}, onEvent );
 	}
 
+	function callServiceAgentContinueWithAnliegen( context, ergebnis, onEvent ) {
+		return streamAgentEndpoint( function ( session ) {
+			return {
+				path: '/service-agent/continue-with-anliegen',
+				body: buildContinuePayload( session, context, {
+					ergebnis: ergebnis,
+				} ),
+			};
+		}, onEvent );
+	}
+
 	function sendAgentFeedback( subcategoryIds, hilfreich ) {
 		return fetchKernApi( function ( session ) {
 			return {
@@ -1354,6 +1476,7 @@ export function createKernApiClient( deps ) {
 		callServiceAgentContinueWithBestellhistorie,
 		callAgentContinueWithUebergabe,
 		callServiceAgentContinueWithUebergabe,
+		callServiceAgentContinueWithAnliegen,
 		sendAgentFeedback,
 		sendAgentFeedbackKontext,
 		fetchTenantConfig,
@@ -1363,8 +1486,8 @@ export function createKernApiClient( deps ) {
 
 // ---------------------------------------------------------------------------
 // Pause/Continue-Orchestrierung + Konversationszustand (chat-widget.js,
-// ehemals Zeilen 3018-3346 und 3360-3583, Teil von buildWidget()) - der in
-// Punkt 3 (BERICHT-DT-196.md) bewusst ausgesparte Rest: appendUserMessage/
+// ehemals Zeilen 3018-3346 und 3360-3583, Teil von buildWidget()):
+// appendUserMessage/
 // appendBotMessage/maybeShowGreeting brauchen echten Konversationszustand
 // (messages/renderedTurns/konversationId/letzterAgent/productContextBySku),
 // der hier jetzt entsteht. D4-D6 (fetchProductsBySkus/fetchOrder/
@@ -1397,6 +1520,11 @@ export function createConversation( deps ) {
 	const MAX_ORDER_LOOKUP_ROUNDS = 5;
 
 	var state = { messages: [], renderedTurns: [], konversationId: null, letzterAgent: null };
+	// DT-276 Schritt 3: anliegen_melden nur anfordern, wenn der Kunde
+	// eingeloggt ist UND der Adapter es versenden kann - sonst bietet die
+	// Kern-API das Werkzeug gar nicht an.
+	var faehigkeiten =
+		deps.isLoggedIn && typeof adapter.sendAnliegen === 'function' ? [ 'anliegen_melden' ] : [];
 	var productContextBySku = {};
 	var greetingRequested = false;
 
@@ -1439,6 +1567,7 @@ export function createConversation( deps ) {
 			letzterAgent: state.letzterAgent,
 			productPageCategoryIds: deps.productPageCategoryIds || [],
 			seitenSprache: deps.seitenSprache,
+			faehigkeiten: faehigkeiten,
 		};
 	}
 
@@ -1478,6 +1607,9 @@ export function createConversation( deps ) {
 		if ( result.status === 'benoetigt_uebergabe_bestaetigung' ) {
 			return continueAgentLoopForUebergabe( result, round, onEvent );
 		}
+		if ( result.status === 'benoetigt_anliegen_bestaetigung' ) {
+			return continueAgentLoopForAnliegen( result, round, onEvent );
+		}
 		if ( result.status !== 'benoetigt_live_daten' ) {
 			return Promise.resolve( result );
 		}
@@ -1486,8 +1618,7 @@ export function createConversation( deps ) {
 		}
 
 		state.konversationId = result.konversation_id;
-		// BUGFIX (14.11.2026, beim Bau des Shopware-Adapters gefunden, siehe
-		// BERICHT-DT-196.md): MUSS vor buildContext() passieren - result.messages
+		// MUSS vor buildContext() passieren - result.messages
 		// trägt den fuer DIESE Pause maßgeblichen Verlauf INKLUSIVE des offenen
 		// tool_use-Blocks, den die Kern-API bei der Fortsetzung per
 		// find_pending_tool_use() erwartet (chat-widget.js-Vorbild: reichte
@@ -1617,6 +1748,43 @@ export function createConversation( deps ) {
 		} );
 	}
 
+	/**
+	 * DT-276 Schritt 3: anliegen_melden (nur Service-Agent). Gleiches
+	 * Formular wie die Uebergabe, Versand ueber adapter.sendAnliegen()
+	 * (prueft serverseitig, dass die Bestellung dem eingeloggten Kunden
+	 * gehoert, und autorisiert bei der Kern-API). Keine eigene
+	 * sessionStorage-Sperre: die Einmal-Grenze erzwingt die Kern-API.
+	 */
+	function continueAgentLoopForAnliegen( result, round, onEvent ) {
+		if ( round >= MAX_ORDER_LOOKUP_ROUNDS ) {
+			throw new Error( str.genericErrorRetry );
+		}
+
+		state.konversationId = result.konversation_id;
+		state.messages = result.messages; // siehe Bugfix-Kommentar in continueAgentLoop() oben.
+		var konversationId = state.konversationId;
+		var bestellnummer = result.bestellnummer || '';
+
+		var ergebnisPromise =
+			typeof adapter.sendAnliegen === 'function'
+				? renderers.renderUebergabeBestaetigung( result.zusammenfassung, konversationId, {
+						intro: str.anliegenSummaryIntro.replace( '%s', bestellnummer ),
+						send: function ( text ) {
+							return adapter.sendAnliegen( result.anliegen_typ, bestellnummer, text, konversationId );
+						},
+				  } )
+				: Promise.resolve( { versendet: false, hinweis: str.genericErrorRetry } );
+
+		return ergebnisPromise.then( function ( ergebnis ) {
+			return kernApiClient
+				.callServiceAgentContinueWithAnliegen( buildContext(), ergebnis, onEvent )
+				.then( function ( nextResult ) {
+					nextResult.agent = result.agent;
+					return continueAgentLoop( nextResult, round + 1, onEvent );
+				} );
+		} );
+	}
+
 	function handleSendMessage( text ) {
 		if ( typeof deps.onBeforeSend === 'function' ) {
 			deps.onBeforeSend();
@@ -1659,8 +1827,7 @@ export function createConversation( deps ) {
 				return continueAgentLoop( result, 0, handleStreamEvent );
 			} )
 			.then( function ( result ) {
-				// BUGFIX (14.11.2026, beim A5-Nachweis gefunden, siehe
-				// BERICHT-DT-196.md): chat-widget.js setzt an GENAU dieser Stelle
+				// chat-widget.js setzt an GENAU dieser Stelle
 				// (ehemals Zeile 3429) messages = result.messages - das war beim
 				// Portieren uebersehen worden. Der frueher behobene
 				// state.messages-Bug (Commit 5be0b82) deckte nur die Zwischenstaende
@@ -1783,8 +1950,7 @@ export function init( rawConfig ) {
 		throw new Error( 'DTPM.init(): config.adapter.getProductsBySkus ist Pflicht (siehe Umsetzungskonzept, Adapter-Schnittstelle).' );
 	}
 
-	// A2/Adapter-Schnittstelle, Ergaenzung (Entscheidung DT 14.11.2026, siehe
-	// BERICHT-DT-196.md Abschnitt 0e/6): init() gibt jetzt { open() } zurueck.
+	// A2/Adapter-Schnittstelle: init() gibt { open() } zurueck.
 	// Fuer einen Adapter, dessen EIGENER Lade-Knopf das Widget-Skript erst
 	// nach einem Klick nachlaedt (Shopify, Shopware - der "erste Klick" im
 	// Sinne der Designregel hat dann bereits stattgefunden, bevor init()
@@ -1809,9 +1975,8 @@ export function init( rawConfig ) {
 	// Englische Vorgabewerte, 1:1 aus chat-widget.js uebernommen (dort
 	// "Notfall-Fallbacks", falls PHP strings nicht vollstaendig liefert) -
 	// hier die PRIMAERE Quelle, da der Kern kein WordPress-__() hat.
-	// Anforderung A6: ein vollstaendiges deutsches Sprachpaket (aus den
-	// bestehenden .po-Dateien exportiert) ist NOCH NICHT eingebunden, siehe
-	// BERICHT-DT-196.md.
+	// Anforderung A6: Sprachpakete liegen unter i18n/ und werden vom Adapter
+	// ueber config.strings uebergeben.
 	const str = {
 		agentRequestFailed: strings.agentRequestFailed || 'Advisor request failed (HTTP ',
 		streamEndedWithoutFinish:
@@ -1871,6 +2036,9 @@ export function init( rawConfig ) {
 			strings.uebergabeFailurePrefix || 'Sending failed. Please contact us directly instead: ',
 		uebergabeInvalidEmailError: strings.uebergabeInvalidEmailError || 'Please enter a valid email address.',
 		uebergabeDeclinedHint: strings.uebergabeDeclinedHint || 'The customer chose not to send this.',
+		anliegenSummaryIntro:
+			strings.anliegenSummaryIntro ||
+			'This request about order %s would be forwarded to the shop, which decides on it - you can still edit it:',
 		uebergabeLimitReachedHint:
 			strings.uebergabeLimitReachedHint ||
 			'Only one handover is allowed per conversation; a handover was already sent earlier in this chat.',
@@ -1890,7 +2058,7 @@ export function init( rawConfig ) {
 
 	// adapter.formatPrice() ist laut Adapter-Schnittstelle optional - nur wenn
 	// ein Adapter ihn liefert, ueberschreibt er den Intl.NumberFormat-Standard
-	// (siehe defaultFormatPrice() oben, BERICHT-DT-196.md Abschnitt 2).
+	// (siehe defaultFormatPrice() oben).
 	const formatPrice =
 		typeof config.adapter.formatPrice === 'function'
 			? config.adapter.formatPrice
@@ -1932,15 +2100,10 @@ export function init( rawConfig ) {
 
 	const resolved = {
 		locale: config.locale || 'en',
-		// NEU (DT-196 Punkt 6, Gap 2 aus VORSCHLAG-DT-196-adapter-schnittstelle-
-		// luecken-2026-11-14.md - von DT am 14.11.2026 bestaetigt): eigenes,
-		// optionales Feld statt der bisherigen Annahme "= locale" - faellt ohne
-		// eigenen Wert weiterhin auf locale zurueck (rueckwaertskompatibel).
+		// Eigenes, optionales Feld - faellt ohne eigenen Wert auf locale
+		// zurueck.
 		pageLanguage: config.pageLanguage || config.locale || 'en',
-		// NEU (DT-196 Punkt 6, Gap 3 aus demselben Vorschlag, DT-bestaetigt):
-		// 1:1 wie das bisher schon in createRenderers() verdrahtete
-		// deps.isLoggedIn, jetzt offiziell Teil der init()-Konfiguration statt
-		// nur mechanisch uebernommen.
+		// 1:1 wie deps.isLoggedIn in createRenderers().
 		isLoggedIn: !! config.isLoggedIn,
 		formalAddress: !! config.formalAddress,
 		str,
@@ -1965,8 +2128,7 @@ export function init( rawConfig ) {
 	};
 
 	/**
-	 * A15 ("spaetes Init nach DOMContentLoaded" als Kern-Anforderung, siehe
-	 * BERICHT-DT-196.md Abschnitt 2) - der Kern bringt diese Wartelogik HIER
+	 * A15 ("spaetes Init nach DOMContentLoaded" als Kern-Anforderung) - der Kern bringt diese Wartelogik HIER
 	 * selbst mit (Entscheidung dieser Portierung: ein Adapter/Loader kann
 	 * DTPM.init(config) deshalb GEFAHRLOS sofort beim Laden seines eigenen
 	 * Skripts aufrufen, ohne selbst auf DOMContentLoaded warten zu muessen -
@@ -1985,10 +2147,8 @@ export function init( rawConfig ) {
 	}
 
 	/**
-	 * config.consentGate (Konfiguration, NICHT Adapter - siehe Linear-
-	 * Rueckmeldung Kern-API-Koordination, 14.11.2026): `() => Promise<void>`.
-	 * F7 ("Datenschutz-Einordnung vor Einwilligung", RUECKMELDUNG-widget-sdk-
-	 * abstimmung-kern-api-2026-11-02.md Punkt 7) ist damit KEINE offene
+	 * config.consentGate (Konfiguration, NICHT Adapter): `() => Promise<void>`.
+	 * F7 ("Datenschutz-Einordnung vor Einwilligung") ist damit KEINE offene
 	 * Rechtsfrage mehr, sondern durch die Designregel "vor dem ersten Klick
 	 * kein Serverkontakt, kein Browser-Speicher" ERSETZT - solange ein
 	 * konfigurierter consentGate() noch nicht aufgeloest hat, darf buildWidget()
@@ -2049,8 +2209,7 @@ export function init( rawConfig ) {
 	}
 
 	/**
-	 * A17 (Lazy-Loader als fest verdrahtetes Standardverhalten, Entscheidung
-	 * DT 12.11.2026, siehe BERICHT-DT-196.md Abschnitt 3): NUR die Bubble
+	 * A17 (Lazy-Loader als fest verdrahtetes Standardverhalten): NUR die Bubble
 	 * (Launcher) entsteht hier sofort, OHNE jeden Kern-API-Aufruf. Der
 	 * eigentliche Panel-Inhalt (Consent/Verlauf/Eingabezeile) UND
 	 * kernApiClient.fetchTenantConfig()/conversation.maybeShowGreeting()
@@ -2060,17 +2219,13 @@ export function init( rawConfig ) {
 	 * FRUEHEREN Klicks in einer frueheren Sitzung, kein Verstoss gegen "kein
 	 * Aufruf vor dem ersten Klick"). ABWEICHUNG vom Original (buildWidget()
 	 * baute dort alles synchron in einem Zug, ehemals Zeilen 1941-2228) -
-	 * direkte, bereits akzeptierte Folge der A17-Entscheidung (siehe
-	 * BERICHT-DT-196.md Abschnitt 3), keine eigene neue Entscheidung dieser
-	 * Portierung.
+	 * direkte Folge von A17.
 	 */
 	function buildWidget( shadow ) {
 		var wrapper = document.createElement( 'div' );
 		wrapper.className = 'kb-widget';
-		// A14 theme.position (Linear-Rueckmeldung Kern-API-Koordination,
-		// 14.11.2026: Shopify/Shopware nutzen das bereits, das WordPress-
-		// Original nicht - deshalb hier kein 1:1-Vorbild zum Portieren,
-		// EIGENE Entscheidung): die Lese-MECHANIK bleibt generisch wie bei
+		// A14 theme.position (im Original nicht vorhanden, deshalb kein
+		// 1:1-Vorbild): die Lese-MECHANIK bleibt generisch wie bei
 		// theme.stages - der Kern setzt nur ein data-Attribut, die konkrete
 		// CSS-Regel (links/rechts positionieren) liegt beim jeweiligen
 		// Adapter-Stylesheet ([data-kb-position="bottom-left"]), nicht hier.
@@ -2108,7 +2263,9 @@ export function init( rawConfig ) {
 
 		// Erzeugen allein loest noch KEINEN Netzwerkaufruf aus (nur Closures) -
 		// unproblematisch fuer A17, siehe Modul-Docstring oben.
-		var kernApiClient = createKernApiClient( { adapter: resolved.adapter, str } );
+		// Pruefbericht v1.7.0 F07: config.chatPath schon hier auf die
+		// Allow-Liste begrenzt (createKernApiClient() prueft zusaetzlich).
+		var kernApiClient = createKernApiClient( { adapter: resolved.adapter, str, chatPath: resolveChatPath( config.chatPath ) } );
 		var storedSession = loadStoredSession();
 
 		var panelBuilt = false;
@@ -2119,10 +2276,9 @@ export function init( rawConfig ) {
 
 		/**
 		 * Gemeinsame Grundlage fuer togglePanel() (echter Klick) UND die
-		 * oeffentliche open()-Methode aus init()s Rueckgabewert (Entscheidung
-		 * DT 14.11.2026, siehe BERICHT-DT-196.md Abschnitt 0e/6: Shopify UND
-		 * Shopwares fruehere Eigenimplementierung laden ihr Widget-Skript
-		 * jeweils erst nach einem eigenen Lade-Klick - der "erste Klick" im
+		 * oeffentliche open()-Methode aus init()s Rueckgabewert (manche
+		 * Adapter laden ihr Widget-Skript erst nach einem eigenen
+		 * Lade-Klick - der "erste Klick" im
 		 * Sinne der Designregel hat zu dem Zeitpunkt, an dem DTPM.init()
 		 * laeuft, bereits stattgefunden). open( true ) baut/oeffnet
 		 * idempotent, open( false ) entspricht einem Schliessen-Klick.
@@ -2131,8 +2287,7 @@ export function init( rawConfig ) {
 			ensurePanelBuilt();
 			panel.hidden = ! open;
 			bubble.setAttribute( 'aria-expanded', String( open ) );
-			// TEIL B (Folgeauftrag "Konfigurierbarer Widget-Titel"): das
-			// Bubble-Label verschwindet, sobald das Panel geoeffnet wird.
+			// Das Bubble-Label verschwindet, sobald das Panel geoeffnet wird.
 			bubbleLabel.hidden = open;
 			storeSession( Object.assign( {}, conversation.getState(), { panelOpen: ! panel.hidden } ) );
 			// PROAKTIVE BEGRUESSUNG MIT THEMENVORSCHLAEGEN: nur wenn das Panel
@@ -2205,8 +2360,7 @@ export function init( rawConfig ) {
 			closeButton.setAttribute( 'aria-label', str.closeLabel );
 			closeButton.textContent = '×';
 
-			// TEIL B (Folgeauftrag "Konfigurierbares Eskalationsziel mit
-			// ehrlicherem Linktext"): Ausgangszustand ist der mailto-Fallback
+			// Eskalationslink: Ausgangszustand ist der mailto-Fallback
 			// (resolved.shopEmail) - aktualisiert sich unten, sobald
 			// fetchTenantConfig() eintrifft, bleibt sonst unveraendert bestehen.
 			var escalationLink = document.createElement( 'a' );
@@ -2269,7 +2423,7 @@ export function init( rawConfig ) {
 			sendButton.innerHTML =
 				'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l-8 8h5v8h6v-8h5z"/></svg>';
 
-			// TEIL C (Folgeauftrag "Eingabefeld vergroessern"): <textarea> loest
+			// <textarea> loest
 			// bei Enter KEIN automatisches Form-Submit aus - hier nachgebildet,
 			// Shift+Enter bleibt bewusst UNBEHANDELT (normaler Zeilenumbruch).
 			input.addEventListener( 'keydown', function ( event ) {
@@ -2328,6 +2482,8 @@ export function init( rawConfig ) {
 				messagesEl: messagesEl,
 				productPageCategoryIds: resolved.productPageCategoryIds,
 				seitenSprache: resolved.pageLanguage,
+				// DT-276 Schritt 3: entscheidet mit, ob anliegen_melden angefordert wird.
+				isLoggedIn: resolved.isLoggedIn,
 				storeSession: storeSession,
 				isPanelOpen: function () {
 					return ! panel.hidden;
@@ -2390,8 +2546,8 @@ export function init( rawConfig ) {
 				conversation.handleSendMessage( text );
 			} );
 
-			// A12 (Linear-Dokument "Umsetzungskonzept Widget-SDK", Abschnitt
-			// "Anforderungen an den Kern"): liefert adapter.getSession() bereits
+			// A12 (Umsetzungskonzept Widget-SDK, "Anforderungen an den
+			// Kern"): liefert adapter.getSession() bereits
 			// ein settings-Feld, macht das GET /tenants/me ueberfluessig - NEU
 			// verdrahtet (14.11.2026, war vorher uebersehen: fetchTenantConfig()
 			// lief bisher IMMER, unabhaengig von einem evtl. vorhandenen
@@ -2402,7 +2558,6 @@ export function init( rawConfig ) {
 					return session && session.settings ? session.settings : kernApiClient.fetchTenantConfig();
 				} )
 				.then( function ( tenant ) {
-					// TEIL B (Folgeauftrag "Konfigurierbares Eskalationsziel..."):
 					// 'url' MIT eskalation_ziel verlinkt direkt dorthin, in einem
 					// NEUEN Tab - jeder andere Fall bleibt/wird ein mailto-Link.
 					if ( tenant.eskalation_typ === 'url' && tenant.eskalation_ziel ) {
@@ -2424,16 +2579,14 @@ export function init( rawConfig ) {
 						escalationLink.hidden = ! zielEmail;
 					}
 
-					// Folgeauftrag "Konfigurierbarer Widget-Titel": ein leerer/
-					// fehlender Wert laesst den bereits gesetzten Standardtitel
+					// Widget-Titel: ein leerer/fehlender Wert laesst den bereits gesetzten Standardtitel
 					// unangetastet, statt ein leeres Label anzuzeigen.
 					if ( tenant.chat_widget_titel ) {
 						title.textContent = tenant.chat_widget_titel;
 						bubbleLabel.textContent = tenant.chat_widget_titel;
 					}
 
-					// Folgeauftrag "Diagnose Chat-Widget/Fragevorschlaege/Cookie-
-					// Banner" TEIL B: 0/fehlend/negativ laesst die CSS-Variable auf
+					// Abstand nach unten: 0/fehlend/negativ laesst die CSS-Variable auf
 					// ihrem Fallback (0px) - kein sichtbarer Unterschied.
 					var bottomOffsetPx = parseInt( tenant.chat_widget_bottom_offset_px, 10 );
 					if ( bottomOffsetPx && bottomOffsetPx > 0 ) {

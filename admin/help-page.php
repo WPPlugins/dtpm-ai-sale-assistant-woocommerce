@@ -1,21 +1,16 @@
 <?php
 /**
- * Hilfe-Seite (Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter + einfache
- * Guided Tour" TEIL A, heute in ARCHITECTURE.md dokumentiert): sechster
+ * Hilfe-Seite: sechster
  * Tab neben Einstellungen/Kategorien-Analyse/Kausalketten/Produktabdeckung,
  * siehe admin/dashboard-page.php.
  *
  * Rein statischer Inhalt, KEIN AJAX, KEIN eigenes JS-Bundle - anders als die
  * uebrigen fuenf admin/*-page.php-Dateien gibt es hier nichts zu laden oder
- * zu speichern. Der Text wurde als Markdown-Entwurf verfasst und dem
- * Haendler zur Durchsicht vorgelegt (siehe Chat-Verlauf), dann EINMALIG von
- * Hand in dieses statische Markup uebertragen - bewusst KEIN
- * Markdown-Parser als neue Laufzeit-Abhaengigkeit (Auftrag: "KEIN
- * Runtime-Markdown-Parser als neue Abhaengigkeit").
+ * zu speichern. Der Text ist von Hand in statisches Markup uebertragen -
+ * bewusst KEIN Markdown-Parser als neue Laufzeit-Abhaengigkeit.
  *
  * Abschnitt "Support" bleibt bewusst ein reiner Platzhalter ("Coming soon")
- * - die eigentliche Support-Loesung wird separat mit dem DT-Consent-Team
- * abgestimmt (Auftrag: hier NICHT vorwegnehmen).
+ * - die eigentliche Support-Loesung wird hier bewusst nicht vorweggenommen.
  *
  * Section-IDs (ki-berater-help-section-*) dienen ausschliesslich dem
  * Playwright-Test (tests-e2e/specs/help.spec.ts) als stabile Anker - keine
@@ -29,7 +24,7 @@
  * admin/settings-page.php, damit der neue Tab sich optisch nicht vom Rest
  * des Dashboards unterscheidet.
  *
- * Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache": alle Texte
+ * Quelltext-Sprache Englisch: alle Texte
  * hier auf Englisch, in esc_html_e()/esc_html__() gewrappt - Deutsch wird
  * zur ersten vollstaendigen Uebersetzung (siehe languages/).
  */
@@ -198,8 +193,8 @@ function ki_berater_render_help_page() {
 			</div>
 		</div>
 
-		<!-- Fund DT (25.10.2026, Plugin 1.4.0 im Testshop): neuer Abschnitt fuer
-		den DT-101/103/108/119-Service-Agent und dessen eigenen Tab
+		<!-- Abschnitt fuer
+		den Service-Agent und dessen eigenen Tab
 		(admin/service-agent-page.php), gleiches Prinzip wie die uebrigen
 		Abschnitte hier (kurze Erklaerung + "Use:"-Absatz mit Verweis auf den
 		zugehoerigen Tab-Namen). -->

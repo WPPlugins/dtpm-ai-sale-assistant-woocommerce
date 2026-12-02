@@ -1,6 +1,6 @@
 <?php
 /**
- * Rendert die Diagnose-Checkliste (ARCHITECTURE.md Abschnitt 4.1 + 5) als
+ * Rendert die Diagnose-Checkliste als
  * HTML-Formular. Enthaelt selbst keine Fachlogik - jede Antwort geht per
  * fetch() in js/diagnosis.js direkt an die Kern-API
  * (POST /diagnosis/{subcategory_id}/answer, GET /diagnosis/{subcategory_id}/result).
@@ -20,9 +20,8 @@ function ki_berater_problem_classes() {
 	// 'key' bleibt UNUEBERSETZT - muss exakt mit PROBLEM_CLASSES_1_8/
 	// PROBLEM_CLASSES_QUERSCHNITT in core/tracking/diagnosis.py
 	// uebereinstimmen (siehe Docblock oben), kein UI-Text. 'label'/'achse'
-	// sind die sichtbaren Spaltenwerte - siehe Auftrag "Umstellung auf
-	// Englisch als Quelltext-Sprache" (Deutsch wird zur ersten
-	// vollstaendigen Uebersetzung, siehe languages/).
+	// sind die sichtbaren Spaltenwerte - Quelltext-Sprache ist Englisch
+	// (Deutsch ist eine Uebersetzung, siehe languages/).
 	return array(
 		array(
 			'key'   => 'fehlende_taxonomie_abdeckung',
@@ -87,7 +86,7 @@ function ki_berater_render_diagnosis_page() {
 		return;
 	}
 
-	// Tenant-Selbstregistrierung (ARCHITECTURE.md Abschnitt 4.7): keine
+	// Tenant-Selbstregistrierung: keine
 	// manuelle Eingabe, ID kommt aus der Aktivierung. Fehlt sie, zeigt
 	// ki_berater_maybe_show_connection_notice() (ki-berater.php) bereits
 	// den Hinweis - die Seite selbst wird dann nicht geladen.
@@ -109,16 +108,12 @@ function ki_berater_render_diagnosis_page() {
 		array(
 			'apiUrl'    => KI_BERATER_API_URL,
 			'tenantId'  => $tenant_id,
-			// Folgeauftrag "Zugriffsschutz fuer die verbleibenden Endpunkte":
 			// GET /subcategories, POST /diagnosis/{id}/answer und
-			// GET /diagnosis/{id}/result verlangen jetzt alle X-Tenant-Secret
+			// GET /diagnosis/{id}/result verlangen alle X-Tenant-Secret
 			// (js/diagnosis.js).
 			'apiSecret' => get_option( 'ki_berater_api_secret' ),
-			// Folgeauftrag "Verbliebene deutsche String-Fragmente": js/diagnosis.js
-			// war die einzige der sechs JS-Dateien, die bei "Umstellung auf Englisch
-			// als Quelltext-Sprache" TEIL B (siehe die anderen fuenf strings-Bloecke)
-			// NICHT erfasst wurde - komplett sichtbare Text-Literale extrahiert,
-			// gleiches Muster wie dort.
+			// Alle sichtbaren Text-Literale aus js/diagnosis.js, gleiches Muster
+			// wie die strings-Bloecke der anderen Admin-Seiten.
 			'strings'   => array(
 				'pleaseSelect'                 => __( 'Please select...', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'subcategoriesLoadFailed'      => __( 'Subcategories could not be loaded (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -143,7 +138,7 @@ function ki_berater_render_diagnosis_page() {
 		<h1><?php echo esc_html__( 'DT-PM AI Sale Assistant — Diagnosis Wizard', 'dtpm-ai-sale-assistant-woocommerce' ); ?></h1>
 		<p>
 			<?php
-			esc_html_e( 'Checklist from ARCHITECTURE.md section 5 (problem classes 1-11). Classes 1-8 determine square/rectangle (section 3.2), classes 9-11 are a second, independent axis (cross-cutting).', 'dtpm-ai-sale-assistant-woocommerce' );
+			esc_html_e( 'Checklist of problem classes 1-11. Classes 1-8 determine square/rectangle, classes 9-11 are a second, independent axis (cross-cutting).', 'dtpm-ai-sale-assistant-woocommerce' );
 			?>
 		</p>
 

@@ -1,4 +1,4 @@
-DT-PM AI Sale Assistant - widget core 1.0.0
+DT-PM AI Sale Assistant - widget core 1.2.0
 
 Human-readable source of ../widget-sdk-bundle.js (the minified file the plugin loads).
 

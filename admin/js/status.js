@@ -1,20 +1,16 @@
 /**
- * Folgeauftrag "Status-Tab (Tarif + Guthaben) und Upgrade-/Nachkauf-
- * Verlinkung" (26.09.2026) - siehe admin/status-page.php Docblock fuer den
- * vollstaendigen Kontext. Eigenstaendiges Bundle (gleiches Prinzip wie
+ * Status-Tab (Tarif + Guthaben, Upgrade-/Nachkauf-Links) - siehe
+ * admin/status-page.php Docblock fuer den Kontext. Eigenstaendiges Bundle (gleiches Prinzip wie
  * js/settings.js/js/content.js - kein gemeinsames JS-Hilfsmodul zwischen
  * admin/js/*.js-Dateien in diesem Plugin), holt GET /tenants/me + (nur bei
  * tarifstufe='free') POST /tenants/guthaben-stand und zeigt beides an.
  *
- * Auftrag "Billing-API-Umstellung fuer Marketplace-konformen Kaufweg"
- * (01.10.2026): die beiden Links sind NICHT mehr fuer JEDEN Mandanten ein
- * einfacher, bei DOMContentLoaded bereits feststehender Link:
+ * Die beiden Kauf-Links verhalten sich je Einkaufskanal unterschiedlich:
  *   - state.einkaufskanal !== 'woocommerce_marketplace' (dt-pm.eu-
- *     Lizenzschluessel-Mandant ODER noch kein Kauf verbunden): UNVERAENDERT
- *     ein normaler <a href> mit der bereits von GET /tenants/me/POST
- *     /tenants/guthaben-stand gelieferten Ziel-URL, oeffnet wie bisher in
- *     einem neuen Tab (target="_blank") - keine Verhaltensaenderung, keine
- *     zusaetzliche Anfrage beim Klick.
+ *     Lizenzschluessel-Mandant ODER noch kein Kauf verbunden): ein normaler
+ *     <a href> mit der von GET /tenants/me bzw. POST /tenants/guthaben-stand
+ *     gelieferten Ziel-URL, oeffnet in einem neuen Tab (target="_blank"),
+ *     keine zusaetzliche Anfrage beim Klick.
  *   - state.einkaufskanal === 'woocommerce_marketplace': der Klick loest
  *     ERST BEIM KLICK (nicht schon beim Laden - ein POST /subscriptions/
  *     {contractID}/POST /charges legt vermutlich bereits einen schwebenden
@@ -28,10 +24,8 @@
  *     WooCommerce-Billing-API leitet den Haendler nach Abschluss ueber
  *     return_url ohnehin automatisch zurueck auf diese Seite).
  *
- * Nachtrag "USD-Preisliste fuer Billing-API-Umstellung" (01.10.2026, Dirk-
- * Entscheidung "Variante B"): "Guthaben aufladen" bietet fuer den
- * Marketplace-Kanal jetzt vier Paketgroessen statt des anfaenglichen einen
- * provisorischen Pakets - siehe admin/status-page.php
+ * "Guthaben aufladen" bietet fuer den Marketplace-Kanal vier
+ * Paketgroessen - siehe admin/status-page.php
  * #ki-berater-status-guthaben-paket-auswahl (nur fuer
  * einkaufskanal='woocommerce_marketplace' sichtbar) und
  * renderGuthabenKarte()/setzeLinkZiel() unten.
@@ -39,7 +33,7 @@
 ( function () {
 	'use strict';
 
-	var config = window.kiBeraterStatusConfig || {};
+	var config = ( typeof window !== 'undefined' && window.kiBeraterStatusConfig ) || {};
 	var apiUrl = config.apiUrl || '';
 	var tenantId = config.tenantId || '';
 	var apiSecret = config.apiSecret || '';
@@ -57,7 +51,7 @@
 	var STR_BILLING_LINK_FAILED_PREFIX =
 		strings.billingLinkFailedPrefix || 'This could not be started right now: ';
 	var STR_BILLING_LINK_LOADING = strings.billingLinkLoading || 'Redirecting you to WooCommerce.com...';
-	// Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026) Teil 1.
+	// Abo kuendigen.
 	var STR_CANCEL_CONFIRM_PROMPT =
 		strings.cancelConfirmPrompt ||
 		'Cancel your subscription? It stays active until the end of the already paid period, then your store falls back to the free tier.';
@@ -129,7 +123,7 @@
 	}
 
 	/**
-	 * Auftrag "Billing-API-Umstellung...": gemeinsamer Klick-Handler fuer
+	 * Gemeinsamer Klick-Handler fuer
 	 * BEIDE Marketplace-Links (tarif-upgrade-link/guthaben-aufladen-link
 	 * haben identische {url: "..."}-Antwortform). Deaktiviert den Button
 	 * waehrend der Anfrage laeuft (verhindert einen versehentlichen
@@ -176,8 +170,7 @@
 	}
 
 	/**
-	 * Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026) Teil 1: eigene,
-	 * dedizierte Anzeige fuer den Kuendigungs-Erfolg/-Fehlschlag (statt des
+	 * Eigene, dedizierte Anzeige fuer den Kuendigungs-Erfolg/-Fehlschlag (statt des
 	 * gemeinsamen Lade-/Fehler-Banners oben) - der Kuendigungs-Button sitzt in
 	 * derselben Karte wie der Upgrade-Button, ein geteiltes Banner wuerde den
 	 * Erfolgstext sonst wieder verdeckt/ueberschrieben sehen, sobald js/status.js
@@ -252,15 +245,9 @@
 	}
 
 	/**
-	 * Vorab-Klaerung im Auftrag (Antwort geprueft, nicht angenommen): es
-	 * gibt HEUTE KEINE serverseitige Durchsetzung der Katalog-Obergrenze bei
-	 * bezahlten Tarifen bei der ersten Umsetzung dieses Tabs (core/tenant/
-	 * pricing.py empfohlene_tarifstufe() wurde an keiner Stelle im
-	 * Anwendungscode aufgerufen). Folgeauftrag "Echte Durchsetzung der
-	 * bezahlten Tarifgrenzen + Downgrade-Moeglichkeit" (26.09.2026): das ist
-	 * jetzt korrigiert (admin/content.py process_all_products() lehnt
-	 * ueberschuessige Produkte tatsaechlich ab) - diese Meldung ist deshalb
-	 * je Tarifstufe unterschiedlich ernst gemeint:
+	 * Die Katalog-Obergrenze wird serverseitig durchgesetzt (admin/content.py
+	 * process_all_products() lehnt ueberschuessige Produkte ab) - die
+	 * Meldung ist je Tarifstufe unterschiedlich ernst gemeint:
 	 *   - Free: KEIN harter Stopp (Ueberschuss wird automatisch zurueckgestellt
 	 *     und nachgeholt, siehe admin/content.py process_deferred_free_tier_products()) -
 	 *     die "Warteschlange"-Meldung dazu erscheint bereits gezielt im
@@ -283,6 +270,13 @@
 		var count = state.verarbeitete_vaterprodukte || 0;
 		var limit = state.vaterprodukt_obergrenze;
 		var tarifstufe = state.tarifstufe || 'free';
+
+		// Ohne verarbeitete Produkte findet der Assistent nichts.
+		// Unabhaengig von Tarif und Grenze, deshalb vor den fruehen return-Zweigen.
+		var noProductsEl = document.getElementById( 'ki-berater-status-no-products-warning' );
+		if ( noProductsEl ) {
+			noProductsEl.style.display = 0 === count ? 'block' : 'none';
+		}
 
 		if ( null === limit || undefined === limit ) {
 			valueEl.textContent = STR_PRODUCTS_PROCESSED_NO_LIMIT.replace( '{count}', count );
@@ -310,9 +304,8 @@
 	}
 
 	/**
-	 * Auftrag "Billing-API-Umstellung...": richtet einen Link entweder als
-	 * gewoehnlichen <a href> (dt-pm.eu/noch kein Kauf verbunden,
-	 * UNVERAENDERTES Verhalten) oder als Marketplace-Klick-Button ein
+	 * Richtet einen Link entweder als gewoehnlichen <a href> (dt-pm.eu/noch
+	 * kein Kauf verbunden) oder als Marketplace-Klick-Button ein
 	 * (eigener Endpunkt pro Klick, siehe handleMarketplaceLinkClick()).
 	 * .onclick statt addEventListener(): ueberschreibt einen vorherigen
 	 * Handler, statt ihn zu duplizieren, falls loadState() je erneut
@@ -322,11 +315,37 @@
 	 * buildRequestBody (optional): Nullargument-Funktion, die ERST BEIM
 	 * KLICK ausgewertet wird (nicht schon hier) - fuer
 	 * guthaben-aufladen-link liest sie die zu DIESEM Zeitpunkt aktuell
-	 * ausgewaehlte Paketgroesse aus dem <select> (Nachtrag "USD-Preisliste
-	 * fuer Billing-API-Umstellung", 01.10.2026), der Haendler koennte die
+	 * ausgewaehlte Paketgroesse aus dem <select>, der Haendler koennte die
 	 * Auswahl sonst noch NACH dem Rendern aendern.
 	 */
-	function setzeLinkZiel( link, einkaufskanal, staticUrl, marketplaceEndpointPfad, buildRequestBody ) {
+	/**
+	 * Feste UTM-Parameter an Kauf-Links auf dt-pm.eu, damit die
+	 * Herkunftserfassung des Shops zeigt, welcher Link zum Kauf gefuehrt hat.
+	 * Nur dt-pm.eu (andere Adressen, z. B. WooCommerce, bleiben unberuehrt),
+	 * vorhandene Parameter bleiben, schon gesetzte utm_* werden nicht
+	 * ueberschrieben. Keine shopbezogenen Daten.
+	 */
+	function mitUtmParametern( url, ort ) {
+		var ziel;
+		try {
+			ziel = new URL( url );
+		} catch ( e ) {
+			return url;
+		}
+		var host = ziel.hostname.toLowerCase();
+		if ( 'dt-pm.eu' !== host && ! /\.dt-pm\.eu$/.test( host ) ) {
+			return url;
+		}
+		var werte = { utm_source: 'plugin', utm_medium: 'backoffice', utm_campaign: ort };
+		Object.keys( werte ).forEach( function ( name ) {
+			if ( ! ziel.searchParams.has( name ) ) {
+				ziel.searchParams.set( name, werte[ name ] );
+			}
+		} );
+		return ziel.toString();
+	}
+
+	function setzeLinkZiel( link, einkaufskanal, staticUrl, marketplaceEndpointPfad, buildRequestBody, ort ) {
 		if ( ! link ) {
 			return;
 		}
@@ -339,7 +358,7 @@
 			link.onclick = null;
 			link.removeAttribute( 'aria-disabled' );
 			if ( staticUrl ) {
-				link.href = staticUrl;
+				link.href = ort ? mitUtmParametern( staticUrl, ort ) : staticUrl;
 			}
 		}
 	}
@@ -351,10 +370,16 @@
 		if ( tarifstufeEl ) {
 			tarifstufeEl.textContent = state.tarifstufe || 'free';
 		}
-		setzeLinkZiel( upgradeLink, state.einkaufskanal, state.tarif_upgrade_url, '/tarif-upgrade-link' );
+		setzeLinkZiel(
+			upgradeLink,
+			state.einkaufskanal,
+			state.tarif_upgrade_url,
+			'/tarif-upgrade-link',
+			null,
+			'status-upgrade'
+		);
 
-		// Auftrag "Drei Billing-API-Entscheidungen..." (01.10.2026) Teil 1: nur
-		// sichtbar, solange ueberhaupt ein laufendes bezahltes Abo existiert
+		// Kuendigen-Link nur sichtbar, solange ueberhaupt ein laufendes bezahltes Abo existiert
 		// (abo_status='aktiv', siehe admin/tenant_registration.py TenantMeResponse) -
 		// ein Free-Mandant ohne Kauf hat nichts zu kuendigen. Marketplace-Zweig
 		// ruft handleCancelClick() auf (eigener DELETE-Endpunkt, KEIN
@@ -393,17 +418,23 @@
 			'{gekauft}',
 			guthabenState.gekauft
 		);
-		// Nachtrag "USD-Preisliste fuer Billing-API-Umstellung" (01.10.2026):
-		// die Paketauswahl ist NUR fuer den Marketplace-Kanal sichtbar - fuer
+		// Die Paketauswahl ist NUR fuer den Marketplace-Kanal sichtbar - fuer
 		// dt-pm.eu/'keiner' waehlt der Haendler die Paketgroesse weiterhin auf
 		// der dt-pm.eu-Seite selbst (dort vier eigene Artikel, siehe
 		// admin/guthaben.py Modul-Docstring).
 		if ( paketAuswahl ) {
 			paketAuswahl.style.display = 'woocommerce_marketplace' === einkaufskanal ? 'inline-block' : 'none';
 		}
-		setzeLinkZiel( topUpLink, einkaufskanal, guthabenState.aufladen_url, '/guthaben-aufladen-link', function () {
-			return { anzahl_gespraeche: paketAuswahl ? parseInt( paketAuswahl.value, 10 ) : 250 };
-		} );
+		setzeLinkZiel(
+			topUpLink,
+			einkaufskanal,
+			guthabenState.aufladen_url,
+			'/guthaben-aufladen-link',
+			function () {
+				return { anzahl_gespraeche: paketAuswahl ? parseInt( paketAuswahl.value, 10 ) : 250 };
+			},
+			'guthaben-aufladen'
+		);
 	}
 
 	function hideGuthabenKarte() {
@@ -437,5 +468,12 @@
 			} );
 	}
 
-	document.addEventListener( 'DOMContentLoaded', loadState );
+	if ( typeof document !== 'undefined' ) {
+		document.addEventListener( 'DOMContentLoaded', loadState );
+	}
+
+	// Fuer Tests (Node, kein Browser), siehe tests/status.test.js.
+	if ( typeof module !== 'undefined' && module.exports ) {
+		module.exports = { mitUtmParametern: mitUtmParametern };
+	}
 } )();

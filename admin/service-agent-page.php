@@ -1,11 +1,9 @@
 <?php
 /**
- * Folgeauftrag "Service-Agent-Einstellungen in einem eigenen Tab" (Fund DT,
- * 25.10.2026, beim Ansehen von Plugin 1.4.0 im Testshop): die drei
- * Service-Agent-Karten (Service-Richtlinien/DT-101, Sendungsnummer-
- * Fallback/DT-108, MCP-Bruecke/DT-119) lagen bisher am Ende der langen
- * Einstellungen-Seite - hierher ausgelagert, eigener Reiter in
- * admin/dashboard-page.php (siehe dortige Tab-Liste).
+ * Service-Agent-Einstellungen in einem eigenen Tab: die drei
+ * Service-Agent-Karten (Service-Richtlinien, Sendungsnummer-Fallback,
+ * MCP-Bruecke) - eigener Reiter in admin/dashboard-page.php (siehe dortige
+ * Tab-Liste), damit die Einstellungen-Seite nicht zu lang wird.
  *
  * Bewusst KEIN eigenes wp_enqueue_script()/wp_localize_script() hier - das
  * bestehende admin/js/settings.js (inkl. aller fuer diese drei Karten
@@ -15,8 +13,7 @@
  * ALLE Tab-Panels werden serverseitig gerendert, nur per CSS/JS
  * ein-/ausgeblendet, siehe admin/js/tabs.js). Die Event-Listener in
  * settings.js finden ihre Elemente ueber document.getElementById()/
- * querySelectorAll() unabhaengig davon, in welchem Tab-Panel sie stehen -
- * eine reine Markup-Verschiebung, keine JS-Aenderung noetig.
+ * querySelectorAll() unabhaengig davon, in welchem Tab-Panel sie stehen.
  *
  * Liefert NUR den Karteninhalt (ohne aeussere wrap/h1-Huelle) - wird von
  * admin/dashboard-page.php innerhalb des Tab-Panels "Service Agent"
@@ -39,7 +36,7 @@ function ki_berater_render_service_agent_page() {
 	?>
 	<div class="grid gap-6 lg:grid-cols-2">
 
-		<!-- Card: Service-Richtlinien (DT-101, lg:col-span-2) - eigener
+		<!-- Card: Service-Richtlinien (lg:col-span-2) - eigener
 		"Richtlinien speichern"-Button, ANDERER Endpunkt als der globale
 		"Speichern"-Button (reines WP-AJAX, siehe
 		ki_berater_ajax_save_richtlinien_seiten() in admin/settings-page.php) -
@@ -82,8 +79,7 @@ function ki_berater_render_service_agent_page() {
 							<?php echo esc_html( $ki_berater_label ); ?>
 						</label>
 						<?php
-						// Plugin-Check-Befund (DT-130, Infrastruktur 25.10.2026,
-						// WordPress.Security.EscapeOutput.OutputNotEscaped):
+						// Plugin Check (WordPress.Security.EscapeOutput.OutputNotEscaped):
 						// wp_dropdown_pages() echot standardmaessig direkt - der
 						// Scanner erkennt das nicht als bereits escaped, obwohl die
 						// Funktion selbst intern escaped. 'echo' => 0 + wp_kses()
@@ -129,7 +125,7 @@ function ki_berater_render_service_agent_page() {
 			</div>
 		</div>
 
-		<!-- Card: Sendungsnummer-Meta-Key (DT-108, lg:col-span-2) - eigener
+		<!-- Card: Sendungsnummer-Meta-Key (lg:col-span-2) - eigener
 		"Speichern"-Button, ANDERER Endpunkt als der globale "Speichern"-
 		Button (reines WP-AJAX, siehe
 		ki_berater_ajax_save_sendungsnummer_meta_key() in
@@ -177,7 +173,7 @@ function ki_berater_render_service_agent_page() {
 			</div>
 		</div>
 
-		<!-- Card: MCP-Bruecke (DT-119, Entscheidung DT 23.10.2026, lg:col-span-2)
+		<!-- Card: MCP-Bruecke (lg:col-span-2)
 		- EIGENER Schluessel je Mandant, direkt gegen die Kern-API
 		(POST/DELETE /tenants/{tenant_id}/mcp-bruecke-schluessel...,
 		admin/mcp_bridge.py), mit X-Tenant-Secret-Header wie

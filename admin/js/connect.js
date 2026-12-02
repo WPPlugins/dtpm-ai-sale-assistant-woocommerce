@@ -1,13 +1,13 @@
 /**
  * "Connect this store"-Button (ki-berater.php ki_berater_maybe_show_connection_notice())
- * - siehe dortigen Docblock und ki_berater_activate() fuer den Anlass
- * (WordPress.org-Review 28.09.2026, Guideline 7). Bewusst eigene,
+ * - siehe dortigen Docblock und ki_berater_activate() (WordPress.org
+ * Guideline 7: Verbindung erst nach ausdruecklicher Zustimmung). Bewusst eigene,
  * eigenstaendige Datei statt Teil von settings.js: settings.js wird nur
  * geladen, wenn bereits eine Tenant-ID existiert (admin/settings-page.php
  * ki_berater_render_settings_page(), frueher Return sonst) - genau der
  * Zustand, den dieser Button erst herstellt.
  *
- * DT-72 (Entscheidung DT/Infrastruktur 11.10.2026): der Button beginnt
+ * AVV-Zustimmung: der Button beginnt
  * serverseitig DEAKTIVIERT (ki-berater.php, "disabled"-Attribut) - der
  * AVV-Haken schaltet ihn erst frei. Fehlte die aktuelle Fassungsnummer
  * beim Rendern (ki_berater_fetch_avv_fassung() dort lieferte null),

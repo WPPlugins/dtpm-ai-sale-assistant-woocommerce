@@ -1,13 +1,11 @@
 <?php
 /**
- * Einstellungen-Seite (ARCHITECTURE.md Abschnitt 4.6 + Punkt 9 der offenen
- * Entscheidungen): Verbindungsstatus (GET /tenants/me), KI-Modell-Verwaltung
- * (Standard vs. BYOK), Support-Kontakt (Eskalationsziel, TEIL B Folgeauftrag
- * "Konfigurierbares Eskalationsziel mit ehrlicherem Linktext") und
- * Wissenspool-Teilnahme (Abschnitt 4.4/7) - alle VIER ueber DENSELBEN
+ * Einstellungen-Seite: Verbindungsstatus (GET /tenants/me), KI-Modell-
+ * Verwaltung (Standard vs. BYOK), Support-Kontakt (Eskalationsziel) und
+ * Wissenspool-Teilnahme - alle VIER ueber DENSELBEN
  * globalen PATCH /tenants/settings-Aufruf gespeichert (EIN "Speichern"-Button,
  * siehe js/settings.js handleSaveButtonClick()). Zusaetzlich die Karte
- * Tonalitaet (TEIL A Folgeauftrag "Konfigurierbare Tonalitaet") - eigener
+ * Tonalitaet - eigener
  * "Tonalität speichern"-Button, ANDERER Endpunkt (POST /tonality/save,
  * admin/tonality.py), siehe dortiger Docblock unten. Holt selbst keine
  * Fachlogik - reines fetch() gegen die Kern-API in js/settings.js
@@ -15,8 +13,8 @@
  * noetig, deshalb anders als causal-chain-page.php OHNE eigenen
  * WP-AJAX-Endpunkt fuer Fachlogik.
  *
- * AUSNAHME - API-ZUGANGSDATEN EINRICHTEN (Folgeauftrag "Nachtraegliche
- * Geheimnis-Erzeugung fuer Bestandsmandanten" TEIL B): EIN WP-AJAX-Handler
+ * AUSNAHME - API-ZUGANGSDATEN EINRICHTEN (nachtraegliche Geheimnis-
+ * Erzeugung fuer Bestandsmandanten): EIN WP-AJAX-Handler
  * (ki_berater_ajax_save_api_secret() unten) ist hier trotzdem noetig -
  * NICHT fuer Fachlogik, sondern weil wp_options NUR serverseitig per PHP
  * beschreibbar ist, js/settings.js also unmoeglich direkt update_option()
@@ -28,31 +26,27 @@
  * der ersten Einrichtung existiert noch keiner), reicht das zurueckgegebene
  * Geheimnis dann per POST-Body (NICHT $_GET wie die uebrigen AJAX-Handler
  * in diesem Plugin - ein echtes Geheimnis gehoert nicht in eine URL-Query,
- * siehe Server-/Access-Logs, Browser-Verlauf) an diesen neuen Handler
+ * siehe Server-/Access-Logs, Browser-Verlauf) an diesen Handler
  * weiter, der es in ki_berater_api_secret schreibt - identischer
  * Speicherort wie beim urspruenglichen Aktivierungsfluss (siehe
  * ki-berater.php ki_berater_activate()).
  *
- * BYOK-Schluesselfeld (Folgeauftrag "Sichere Schluesselspeicherung", loest
- * den vorherigen dauerhaft deaktivierten Zustand ab): AKTIVES Passwortfeld,
+ * BYOK-Schluesselfeld: AKTIVES Passwortfeld,
  * speichert per PATCH /tenants/settings, serverseitig sofort verschluesselt
  * (siehe admin/tenant_registration.py, core/tenant/encryption.py). Zeigt
  * NACH dem Laden nur den Status ("Eigener Schluessel hinterlegt ✓"/"Kein
  * eigener Schluessel hinterlegt") an, NIE den tatsaechlichen Wert.
  *
- * KAUF VERBINDEN (Konzept "Vom Kauf zum korrekt eingerichteten Mandanten"
- * TEIL D): eigene Karte mit NUR EINEM Feld - der Vertragsnummer. Korrektur
- * "manuelle Tarifstufen-Auswahl VOLLSTAENDIG entfernt - keine
- * Kundenauswahl, unter keinen Umstaenden": das urspruengliche
- * Tarifstufen-Dropdown (erst primaer, dann Fallback) ist komplett entfernt
- * (inkl. des zugehoerigen JS-Codes, siehe js/settings.js). Die Tarifstufe
+ * KAUF VERBINDEN: eigene Karte mit NUR EINEM Feld - der Vertragsnummer.
+ * Bewusst KEINE manuelle Tarifstufen-Auswahl durch den Kunden, unter
+ * keinen Umstaenden. Die Tarifstufe
  * wird AUSSCHLIESSLICH per exaktem Betragsabgleich bestimmt (siehe
  * admin/tenant_registration.py _tarifstufe_aus_betrag()) - findet sich
  * kein exakter Treffer, liefert POST /tenants/kauf-verbinden einen 422
  * ("bitte kontaktieren Sie den Support"), OHNE dass ein Mandant
  * eingerichtet oder die Vertrags-ID als beansprucht markiert wird (siehe
  * js/settings.js handleKaufVerbindenClick()). Der WooCommerce-Contract-
- * Check selbst bestaetigt weiterhin nur "ist er echt und aktiv" + eigener
+ * Check selbst bestaetigt nur "ist er echt und aktiv" + eigener
  * "Kauf verbinden"-Button, ANDERER Endpunkt (POST /tenants/kauf-verbinden)
  * als der globale "Speichern"-Button, gleiches Prinzip wie die
  * Tonalitaets-Karte oben. Verbindungsstatus-Karte zeigt zusaetzlich die
@@ -71,12 +65,10 @@
  *
  * Liefert NUR den Karteninhalt (ohne die aeussere wrap/h1-Seitenhuelle) - wird von
  * admin/dashboard-page.php als EIN Tab-Panel eingebunden, zusammen mit den
- * drei anderen Seiten (siehe dort). admin/partials/tab-nav.php (separate,
- * verlinkte wp-admin-Unterseiten) ist damit ueberholt und nicht mehr
- * eingebunden - echtes clientseitiges Tab-Umschalten uebernimmt jetzt
- * admin/js/tabs.js.
+ * anderen Seiten (siehe dort). Das clientseitige Tab-Umschalten
+ * uebernimmt admin/js/tabs.js.
  *
- * Bewusste Abweichungen vom v0-Markup (siehe Zusammenfassung im Chat):
+ * Bewusste Abweichungen vom v0-Markup:
  * - Keine lucide-Icons (kein Icon-Set in reinem PHP verfuegbar) - die
  *   Icon-Slots aus SectionTitle/ActionButton/Badge entfallen ersatzlos,
  *   statt leerer/kaputter Platzhalter-Boxen.
@@ -84,8 +76,8 @@
  *   aus radio-group.tsx/checkbox.tsx: diese sind auf Base-UI-Custom-
  *   Komponenten zugeschnitten (verstecktes echtes Input-Element + separates
  *   Indicator-Element, per data-state/data-checked von React gesteuert) -
- *   auf ein natives <input> uebertragen saehen sie kaputt aus, ohne JS-
- *   Aenderungen (die laut Auftrag ausgeschlossen sind). Die umgebende
+ *   auf ein natives <input> uebertragen saehen sie ohne zusaetzliche
+ *   JS-Steuerung kaputt aus. Die umgebende
  *   Label-/Abstands-Klassen (rein Flexbox/Spacing, kompatibel mit JEDEM
  *   Kindelement) werden dagegen wie im Original uebernommen.
  * - #ki-berater-settings-status-message bleibt EIN Element ohne
@@ -94,8 +86,8 @@
  *   jeder Statusmeldung sofort wieder ueberschrieben. Die Alert-
  *   Basisklassen sitzen trotzdem direkt auf dem Element.
  *
- * KARTE "SERVICE ASSISTANT POLICIES" (DT-101, Schreibpfad fuer
- * haendler_richtlinien, KEIN Teil des urspruenglichen v0-Mockups - eigene,
+ * KARTE "SERVICE ASSISTANT POLICIES" (Schreibpfad fuer
+ * haendler_richtlinien, KEIN Teil des v0-Mockups - eigene,
  * daran angelehnte Markup-Struktur): fuenf wp_dropdown_pages()-Dropdowns
  * (Versand/Retoure/Widerruf/Zahlung/FAQ), speichert NUR die Seite-je-Rolle-
  * Zuordnung als wp_option (ki_berater_richtlinien_seiten) per EIGENEM
@@ -114,8 +106,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 add_action( 'wp_ajax_ki_berater_save_api_secret', 'ki_berater_ajax_save_api_secret' );
 
 /**
- * Folgeauftrag "Nachtraegliche Geheimnis-Erzeugung fuer Bestandsmandanten"
- * TEIL B - siehe Docblock oben. Nimmt das von POST
+ * Siehe Docblock oben. Nimmt das von POST
  * /tenants/{tenant_id}/api-secret-erzeugen (admin/tenant_registration.py)
  * zurueckgegebene Geheimnis entgegen (js/settings.js
  * handleApiSecretSetupClick()) und speichert es dauerhaft in
@@ -142,9 +133,8 @@ function ki_berater_ajax_save_api_secret() {
 add_action( 'wp_ajax_ki_berater_dismiss_willkommen', 'ki_berater_ajax_dismiss_willkommen' );
 
 /**
- * Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter + einfache Guided Tour"
- * TEIL B (siehe admin/dashboard-page.php Docblock fuer den Hinweisblock
- * selbst): merkt sich EINMALIG und dauerhaft, dass der Willkommens-Hinweis
+ * Siehe admin/dashboard-page.php Docblock fuer den Hinweisblock
+ * selbst: merkt sich EINMALIG und dauerhaft, dass der Willkommens-Hinweis
  * geschlossen wurde - analog zu ki_berater_ajax_save_api_secret() oben
  * (gleicher Grund: wp_options ist nur serverseitig per PHP beschreibbar,
  * js/settings.js kann update_option() nicht direkt aufrufen). Aufgerufen
@@ -166,7 +156,7 @@ function ki_berater_ajax_dismiss_willkommen() {
 add_action( 'wp_ajax_ki_berater_save_richtlinien_seiten', 'ki_berater_ajax_save_richtlinien_seiten' );
 
 /**
- * DT-101 (Service-Richtlinien, Card "Service Assistant Policies" unten) -
+ * Service-Richtlinien (Card "Service Assistant Policies" unten) -
  * analog zu ki_berater_ajax_save_api_secret()/ki_berater_ajax_dismiss_willkommen()
  * oben (gleicher Grund: wp_options ist nur serverseitig per PHP
  * beschreibbar). Speichert NUR die Seite-je-Rolle-Zuordnung
@@ -194,7 +184,7 @@ function ki_berater_ajax_save_richtlinien_seiten() {
 	}
 	update_option( 'ki_berater_richtlinien_seiten', $seiten );
 
-	// DT-101-NACHTRAG (Entscheidung DT 21.10.2026 - Loeschpfad): fuer JEDE
+	// Loeschpfad: fuer JEDE
 	// Rolle, deren neuer Wert 0 ist, zusaetzlich die Kern-API-Zeile
 	// entfernen - UNABHAENGIG davon, ob sie VORHER zugeordnet war
 	// (idempotent auf Kern-API-Seite, siehe
@@ -214,8 +204,7 @@ function ki_berater_ajax_save_richtlinien_seiten() {
 add_action( 'wp_ajax_ki_berater_save_sendungsnummer_meta_key', 'ki_berater_ajax_save_sendungsnummer_meta_key' );
 
 /**
- * DT-108 (Entscheidung DT 23.10.2026, "wir muessen hier flexibel bleiben...
- * der Anwender bestimmt ein Feld") - analog zu den uebrigen lokalen
+ * Sendungsnummer-Feld, vom Haendler selbst bestimmt - analog zu den uebrigen lokalen
  * AJAX-Handlern in dieser Datei (wp_options ist nur serverseitig per PHP
  * beschreibbar). Speichert den vom Haendler selbst benannten
  * WooCommerce-Order-Meta-Key, den frontend/chat-widget.php
@@ -243,7 +232,7 @@ function ki_berater_render_settings_page() {
 		return;
 	}
 
-	// Tenant-Selbstregistrierung (ARCHITECTURE.md Abschnitt 4.7): keine
+	// Tenant-Selbstregistrierung: keine
 	// manuelle Eingabe, ID kommt aus der Aktivierung - siehe auch
 	// admin/causal-chain-page.php fuer dasselbe Muster.
 	$tenant_id = get_option( 'ki_berater_tenant_id' );
@@ -265,24 +254,22 @@ function ki_berater_render_settings_page() {
 		array(
 			'apiUrl'              => KI_BERATER_API_URL,
 			'tenantId'            => $tenant_id,
-			// Folgeauftrag "Zugriffsschutz" TEIL A: wird von settings.js als
+			// Wird von settings.js als
 			// X-Tenant-Secret-Header bei jedem Kern-API-Aufruf mitgeschickt
 			// (siehe ki-berater.php ki_berater_auth_headers() fuer dasselbe
 			// Prinzip serverseitig) - liegt server-seitig in der WordPress-
 			// Options-Tabelle, NICHT im Klartext im JS-Quelltext eingebettet.
 			'apiSecret'           => get_option( 'ki_berater_api_secret' ),
-			// Folgeauftrag "Sprachweitergabe an admin-seitige Claude-Aufrufe" -
+			// Sprachweitergabe an admin-seitige KI-Aufrufe -
 			// siehe admin/causal-chain-page.php fuer dieselbe Begruendung
 			// (get_bloginfo('language') statt get_locale()). Fuer
 			// admin/js/settings.js analyzeTonality() (POST /tonality/analyze).
 			'sprache'             => get_bloginfo( 'language' ),
-			// Folgeauftrag "Nachtraegliche Geheimnis-Erzeugung fuer
-			// Bestandsmandanten" TEIL B - siehe Docblock oben.
+			// API-Zugangsdaten einrichten - siehe Docblock oben.
 			'ajaxUrl'             => admin_url( 'admin-ajax.php' ),
 			'saveApiSecretAction' => 'ki_berater_save_api_secret',
 			'saveApiSecretNonce'  => wp_create_nonce( 'ki_berater_save_api_secret' ),
-			// Folgeauftrag "Onboarding-Funktionen: Hilfe-Reiter + einfache
-			// Guided Tour" TEIL B - siehe admin/dashboard-page.php Docblock
+			// Willkommens-Hinweis - siehe admin/dashboard-page.php Docblock
 			// fuer den Hinweisblock selbst und ki_berater_ajax_dismiss_willkommen()
 			// oben fuer den Speicherpfad. willkommenGezeigt spiegelt exakt den
 			// Options-Wert, den auch admin/dashboard-page.php beim
@@ -290,26 +277,24 @@ function ki_berater_render_settings_page() {
 			'dismissWillkommenAction' => 'ki_berater_dismiss_willkommen',
 			'dismissWillkommenNonce'  => wp_create_nonce( 'ki_berater_dismiss_willkommen' ),
 			'willkommenGezeigt'       => (bool) get_option( 'ki_berater_willkommen_gezeigt' ),
-			// DT-101 - siehe ki_berater_ajax_save_richtlinien_seiten() oben.
+			// Siehe ki_berater_ajax_save_richtlinien_seiten() oben.
 			'saveRichtlinienSeitenAction' => 'ki_berater_save_richtlinien_seiten',
 			'saveRichtlinienSeitenNonce'  => wp_create_nonce( 'ki_berater_save_richtlinien_seiten' ),
-			// DT-108 - siehe ki_berater_ajax_save_sendungsnummer_meta_key() oben.
+			// Siehe ki_berater_ajax_save_sendungsnummer_meta_key() oben.
 			'saveSendungsnummerMetaKeyAction' => 'ki_berater_save_sendungsnummer_meta_key',
 			'saveSendungsnummerMetaKeyNonce'  => wp_create_nonce( 'ki_berater_save_sendungsnummer_meta_key' ),
 			'sendungsnummerMetaKey'           => get_option( 'ki_berater_sendungsnummer_meta_key', '' ),
-			// Folgeauftrag "Umstellung auf Englisch als Quelltext-Sprache"
-			// TEIL B: ALLE sichtbaren Text-Literale aus admin/js/settings.js
-			// extrahiert (siehe frontend/chat-widget.php Docblock fuer dieselbe
-			// Begruendung) - JS liest NUR noch aus diesem strings-Objekt.
+			// ALLE sichtbaren Text-Literale von admin/js/settings.js (siehe
+			// frontend/chat-widget.php fuer dieselbe Begruendung) - JS liest
+			// NUR aus diesem strings-Objekt.
 			// BEWUSST AUSGENOMMEN: der Default-Wert fuer das Widget-Titel-
-			// Feld (admin/js/settings.js sendSettings(), 'Frag Nori' seit
-			// DT-124, 26.10.2026) bleibt unveraendert hartcodiertes Deutsch,
+			// Feld (admin/js/settings.js sendSettings(), 'Frag Nori') bleibt
+			// hartcodiertes Deutsch,
 			// NICHT ueber dieses strings-Objekt uebersetzt - der gespeicherte
 			// Wert landet direkt, ohne jede .po-Uebersetzung, auf der
 			// Storefront (anders als der Frontend-Fallback in
 			// frontend/chat-widget.php defaultWidgetTitle, der ueber die
-			// eigene .po/.mo-Uebersetzung laeuft). Bestehende Einschraenkung,
-			// nicht neu durch DT-124.
+			// eigene .po/.mo-Uebersetzung laeuft).
 			'strings'                 => array(
 				'tonalityPresetFactualLabel'       => __( 'Factual and knowledgeable', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'tonalityPresetFactualDesc'        => __( 'Describe products precisely and with technical terms, avoid marketing fluff, and address customers formally.', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -322,21 +307,18 @@ function ki_berater_render_settings_page() {
 				'amountNoTierMatch'                => __( 'The amount paid could not be clearly matched to a pricing tier - please contact support.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'connectPurchaseFailed'            => __( 'Connecting purchase failed (HTTP ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'pleaseEnterContractNumber'        => __( 'Please enter a contract number or license key.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Zweiter Kauf verbinden-Pfad fuer dt-pm.eu-
-				// Lizenzschluessel" TEIL B Punkt 4: eigene, unterscheidbare
-				// Fehlermeldungen fuer die vier dokumentierten Fehlerkennungen
-				// des Lizenzdienstes (SCHNITTSTELLE-lizenzdienst-v1.md Abschnitt
-				// 4) - siehe js/settings.js lizenzVerbinden().
+				// Kauf verbinden per dt-pm.eu-Lizenzschluessel: eigene,
+				// unterscheidbare Fehlermeldungen fuer die dokumentierten
+				// Fehlerkennungen des Lizenzdienstes - siehe js/settings.js
+				// lizenzVerbinden().
 				'licenseKeyInvalid'                => __( 'This license key is not valid - please check for typos.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'licenseKeyUnknown'                => __( 'This license key is not known to us - please check for typos or contact support.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'licenseKeyWrongProduct'            => __( 'This license key belongs to a different product.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'licenseKeyNoSeatsLeft'             => __( 'This license key has no free seats left for another shop.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'licenseKeyNotCurrentlyValid'       => __( 'This license key exists, but is not currently valid.', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'licenseServiceUnreachable'         => __( 'The license service is currently unreachable - please try again later.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Testmonat im Backoffice erreichbar machen":
-				// POST /tenants/testmonat-starten existierte bereits
-				// vollstaendig, war aber von keiner Stelle im Plugin aus
-				// erreichbar - siehe js/settings.js handleStartTestmonatClick().
+				// Testmonat starten (POST /tenants/testmonat-starten) - siehe
+				// js/settings.js handleStartTestmonatClick().
 				'startTrialMonth'                  => __( 'Start trial month', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'startingTrialMonth'                => __( 'Starting...', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'trialMonthStarted'                 => __( 'Trial month started - pricing tier upgraded for 30 days.', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -344,7 +326,7 @@ function ki_berater_render_settings_page() {
 				'trialMonthStartFailedPrefix'       => __( 'Starting trial month failed: ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'trialMonthAlreadyUsed'             => __( "You've already used your one-time trial month.", 'dtpm-ai-sale-assistant-woocommerce' ),
 				'trialDaysRemainingLabel'           => __( 'Trial days remaining', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5: Platzhalter
+				// Gespraechsguthaben: Platzhalter
 				// {uebrig}/{gekauft} statt sprintf-Stil (%1$s/%2$s), damit
 				// js/settings.js renderGuthabenStatus() einfach per String-
 				// Ersetzung arbeiten kann - Wortstellung bleibt trotzdem pro
@@ -380,7 +362,7 @@ function ki_berater_render_settings_page() {
 				'loadingSavedState'                => __( 'Loading saved status...', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'connectionStatusLoadFailedPrefix' => __( 'Connection status could not be loaded: ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'settingsSaved'                    => __( 'Settings saved.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// DT-72 (admin/dashboard-page.php #ki-berater-avv-banner):
+				// AVV-Hinweis (admin/dashboard-page.php #ki-berater-avv-banner):
 				// Praefix/Suffix statt eines einzelnen Platzhalter-Strings -
 				// die Fassungsnummer wird erst nach GET /tenants/me bekannt,
 				// gleiches Zusammensetzungs-Prinzip wie ueberall sonst in
@@ -388,15 +370,15 @@ function ki_berater_render_settings_page() {
 				'avvBannerTextPrefix'              => __( 'Please accept the current Data Processing Agreement (version ', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'avvBannerTextSuffix'              => __( ').', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'avvBannerFailedPrefix'            => __( 'Saving failed: ', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// DT-101 - siehe js/settings.js handleSaveRichtlinienSeitenClick().
+				// Siehe js/settings.js handleSaveRichtlinienSeitenClick().
 				'richtlinienSeitenSaved'           => __( 'Page selection saved.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// DT-108 - siehe js/settings.js handleSaveSendungsnummerMetaKeyClick().
+				// Siehe js/settings.js handleSaveSendungsnummerMetaKeyClick().
 				'sendungsnummerMetaKeySaved'        => __( 'Tracking key saved.', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// DT-112 (BYOK-Modellwahl) - siehe js/settings.js
+				// BYOK-Modellwahl - siehe js/settings.js
 				// populateByokModellDropdown()/ladeUndBefuelleByokModellDropdowns().
 				'byokModellPlatformDefault'         => __( '— Use default —', 'dtpm-ai-sale-assistant-woocommerce' ),
 				'byokModellLoadFailed'              => __( '— Could not load models —', 'dtpm-ai-sale-assistant-woocommerce' ),
-				// DT-119 (MCP-Bruecke) - siehe js/settings.js
+				// MCP-Bruecke - siehe js/settings.js
 				// erzeugeMcpBrueckeSchluessel()/widerrufeMcpBrueckeSchluessel()/
 				// renderMcpBrueckeStatus().
 				'mcpBrueckeAktiv'                   => __( 'Key active ✓', 'dtpm-ai-sale-assistant-woocommerce' ),
@@ -463,8 +445,7 @@ function ki_berater_render_settings_page() {
 								<span id="ki-berater-settings-shop-url" class="font-mono text-xs"></span>
 							</div>
 
-							<!-- Konzept "Vom Kauf zum korrekt eingerichteten Mandanten" TEIL D:
-							zeigt die AKTUELLE Tarifstufe/den Abo-Status an (GET /tenants/me,
+							<!-- Zeigt die AKTUELLE Tarifstufe/den Abo-Status an (GET /tenants/me,
 							siehe js/settings.js renderConnectionStatus()) - aktualisiert sich
 							nach einem erfolgreichen "Kauf verbinden" automatisch mit (dort
 							wird GET /tenants/me erneut geladen, gleiches Prinzip wie bei
@@ -473,10 +454,8 @@ function ki_berater_render_settings_page() {
 								<span class="text-muted-foreground"><?php esc_html_e( 'Pricing Tier', 'dtpm-ai-sale-assistant-woocommerce' ); ?></span>
 								<span id="ki-berater-settings-tarifstufe-value" class="font-mono text-xs"></span>
 							</div>
-							<!-- Folgeauftrag "Testmonat im Backoffice erreichbar machen":
-							POST /tenants/testmonat-starten existierte bereits vollstaendig
-							serverseitig (admin/tenant_registration.py), war aber von KEINER
-							Stelle im Plugin aus erreichbar. Nur sichtbar bei tarifstufe='free'
+							<!-- Testmonat starten (POST /tenants/testmonat-starten,
+							admin/tenant_registration.py). Nur sichtbar bei tarifstufe='free'
 							(js/settings.js renderConnectionStatus()) - unabhaengig davon, ob
 							der Testmonat schon einmal genutzt wurde, das faengt der 409-Zweig
 							in startTestmonat() mit einer eigenen Meldung ab. -->
@@ -507,7 +486,7 @@ function ki_berater_render_settings_page() {
 								<span class="text-muted-foreground"><?php esc_html_e( 'Trial days remaining', 'dtpm-ai-sale-assistant-woocommerce' ); ?></span>
 								<span id="ki-berater-settings-testmonat-remaining-value" class="font-mono text-xs"></span>
 							</div>
-							<!-- Folgeauftrag "Gespraechsguthaben" TEIL C Punkt 5: POST
+							<!-- Gespraechsguthaben: POST
 							/tenants/guthaben-stand (admin/guthaben.py) wird zusaetzlich zu GET
 							/tenants/me geladen (siehe js/settings.js loadState()), NUR bei
 							tarifstufe='free' - Guthaben wirkt ausschliesslich als Verlaengerung
@@ -546,23 +525,17 @@ function ki_berater_render_settings_page() {
 								<span id="ki-berater-settings-abo-status-value" class="font-mono text-xs"></span>
 							</div>
 
-							<!-- Folgeauftrag "Nachtraegliche Geheimnis-Erzeugung fuer
-							Bestandsmandanten" TEIL B - siehe Docblock oben. EINMALIG
+							<!-- API-Zugangsdaten - siehe Docblock oben. EINMALIG
 							befuellbar: solange KEIN Secret lokal gespeichert ist, zeigt
 							diese Zeile den Einrichten-Button; ist bereits eines
 							hinterlegt, zeigt sie nur noch den Status - gleiches
 							Anzeige-Prinzip wie beim BYOK-Schluesselfeld unten
 							(js/settings.js renderApiSecretStatus()), NIE der
 							tatsaechliche Wert.
-							FRUEHER gab es hier zusaetzlich einen "Geheimnis erneuern"-
-							Button (TEIL C, rief POST /tenants/{id}/api-secret-erneuern
-							auf) - per explizitem Auftrag ("endgueltig aus dem Haendler-
-							Backoffice entfernen") entfernt: NUR die sichtbare
-							Oberflaeche (dieser Button + die zugehoerigen JS-Funktionen
-							renewApiSecret()/handleApiSecretRenewClick() in js/settings.js)
-							- der Endpunkt selbst (admin/tenant_registration.py
-							erneuere_api_secret()) bleibt im Backend unveraendert
-							bestehen, wird hier nicht geloescht. -->
+							Bewusst KEIN "Geheimnis erneuern"-Button im Haendler-Backoffice
+							(der Endpunkt POST /tenants/{id}/api-secret-erneuern,
+							admin/tenant_registration.py erneuere_api_secret(), existiert
+							nur im Backend). -->
 							<div class="flex items-center justify-between gap-4 text-sm last:border-0 last:pb-0" id="ki-berater-settings-api-secret-row">
 								<span class="text-muted-foreground"><?php esc_html_e( 'API Credentials', 'dtpm-ai-sale-assistant-woocommerce' ); ?></span>
 								<span class="flex items-center gap-2">
@@ -580,9 +553,7 @@ function ki_berater_render_settings_page() {
 						</div>
 					</div>
 
-					<!-- Infra-Notiz "Wenn ein Domainplatz geloest wird" (24.09.2026, siehe
-					SCHNITTSTELLE-lizenzdienst-v1.md Abschnitt 2.7, wird von der
-					Infrastruktur selbst gepflegt): admin/tenant_registration.py
+					<!-- Wenn ein Domainplatz geloest wird: admin/tenant_registration.py
 					pruefe_lizenz() setzt tenants.domain_platz_hinweis_aktiv, sobald der
 					Lizenzdienst domain_belegt=false fuer DIESE Domain meldet (der
 					Schluessel gilt zwar weiter, aber nicht mehr fuer diesen Shop) -
@@ -599,29 +570,25 @@ function ki_berater_render_settings_page() {
 						<?php esc_html_e( 'This shop is no longer connected to your license. The domain slot was released in your customer account. Enter your license key again below to reconnect this shop - as long as a slot is available.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 					</div>
 
-					<!-- Card: Kauf verbinden (Konzept "Vom Kauf zum korrekt eingerichteten
-					Mandanten" TEIL D) - eigener "Kauf verbinden"-Button, ANDERER
+					<!-- Card: Kauf verbinden - eigener "Kauf verbinden"-Button, ANDERER
 					Endpunkt (POST /tenants/kauf-verbinden) als der globale
 					"Speichern"-Button unten, gleiches Prinzip wie die Tonalitaets-Karte
 					(eigener Speicherpfad, eigene Statusmeldung/Fehlerbehandlung, siehe
-					js/settings.js handleKaufVerbindenClick()). Korrektur "manuelle
-					Tarifstufen-Auswahl VOLLSTAENDIG entfernt - keine Kundenauswahl,
-					unter keinen Umstaenden": die Tarifstufe wird AUSSCHLIESSLICH per
-					exaktem Betragsabgleich bestimmt (siehe admin/tenant_registration.py
-					_tarifstufe_aus_betrag()) - kein Dropdown, kein Fallback mehr, nur
-					noch die Vertragsnummer-Eingabe. Findet sich kein exakter Treffer,
-					liefert der Endpunkt 422 (siehe handleKaufVerbindenClick()).
+					js/settings.js handleKaufVerbindenClick()). Bewusst KEINE manuelle
+					Tarifstufen-Auswahl durch den Kunden, unter keinen Umstaenden: die
+					Tarifstufe wird AUSSCHLIESSLICH per exaktem Betragsabgleich bestimmt
+					(siehe admin/tenant_registration.py _tarifstufe_aus_betrag()) - kein
+					Dropdown, kein Fallback, nur die Vertragsnummer-Eingabe. Findet sich
+					kein exakter Treffer, liefert der Endpunkt 422 (siehe
+					handleKaufVerbindenClick()).
 
-					Folgeauftrag "Zweiter Kauf verbinden-Pfad fuer dt-pm.eu-
-					Lizenzschluessel" TEIL A: EIN Feld fuer BEIDE Formate (WooCommerce-
-					Vertrags-ID ODER dt-pm.eu-Lizenzschluessel) - js/settings.js
+					EIN Feld fuer BEIDE Formate (WooCommerce-Vertrags-ID ODER
+					dt-pm.eu-Lizenzschluessel) - js/settings.js
 					detectKaufVerbindenEingabeTyp() erkennt automatisch am Format,
-					KEIN zusaetzliches Auswahlfeld. Feld-ID/Platzhalter/Hilfetext
-					bewusst UNVERAENDERT gegenueber dem bestehenden WooCommerce-Pfad
-					(nur die Beschriftung + der Hilfetext erwaehnen jetzt beide
-					Quellen) - siehe handleKaufVerbindenClick() fuer die eigentliche
-					Verzweigung auf POST /tenants/kauf-verbinden (WooCommerce,
-					UNVERAENDERT) vs. POST /tenants/lizenz-verbinden (neu). -->
+					KEIN zusaetzliches Auswahlfeld. Die Feld-ID ist fuer beide Pfade
+					dieselbe - siehe handleKaufVerbindenClick() fuer die eigentliche
+					Verzweigung auf POST /tenants/kauf-verbinden (WooCommerce) vs.
+					POST /tenants/lizenz-verbinden (dt-pm.eu). -->
 					<div
 						data-slot="card"
 						class="group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl"
@@ -696,15 +663,14 @@ function ki_berater_render_settings_page() {
 										id="ki-berater-settings-llm-byok"
 										value="byok"
 										class="mt-0.5"
-										<?php // Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": das Tooltip-Icon unten steht INNERHALB dieses <label> - ohne explizites aria-label wuerde der Tooltip-Text die Barrierefreiheits-Bezeichnung dieses Radios verfaelschen (und Playwright getByLabel(..., {exact:true}) bricht). ?>
+										<?php // Das Tooltip-Icon unten steht INNERHALB dieses <label> - ohne explizites aria-label wuerde der Tooltip-Text die Barrierefreiheits-Bezeichnung dieses Radios verfaelschen (und Playwright getByLabel(..., {exact:true}) bricht). ?>
 										aria-label="<?php echo esc_attr__( 'Own API key (BYOK)', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 									/>
 									<span>
 										<span class="block text-sm font-medium">
 											<?php esc_html_e( 'Own API key (BYOK)', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 											<?php
-											// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder"
-											// TEIL A Punkt 1: Kosten-/Kontroll-Unterschied zum Standard-
+											// Kosten-/Kontroll-Unterschied zum Standard-
 											// Modus oben - siehe ki-berater.php ki_berater_render_tooltip_icon().
 											ki_berater_render_tooltip_icon(
 												__( 'Standard: usage is billed through us. With your own key, you pay your AI provider directly and keep full control over usage and cost.', 'dtpm-ai-sale-assistant-woocommerce' )
@@ -715,17 +681,15 @@ function ki_berater_render_settings_page() {
 								</label>
 							</div>
 
-							<!-- DT-100 (Entscheidung DT 19.10.2026): der fruehere Hinweis
-							"Only available on paid pricing tiers" ist entfallen - BYOK ist jetzt
-							auch in der Gratis-Stufe waehlbar, siehe admin/tenant_registration.py
+							<!-- BYOK ist auch in der Gratis-Stufe waehlbar, siehe admin/tenant_registration.py
 							update_tenant_settings() und core/tracking/agent.py
 							run_agent_turn_stream() (50-Gespraeche-Grenze gilt dort unabhaengig von
 							llm_sourcing). -->
 
 							<!--
-							Folgeauftrag "Mistral-Adapter" TEIL C: Anbieter-Auswahl, NUR
+							Anbieter-Auswahl, NUR
 							sichtbar wenn BYOK ausgewaehlt ist (siehe js/settings.js,
-							updateByokRowVisibility()) - bestimmt, welches der beiden
+							updateByokRowVisibility()) - bestimmt, welches der
 							Schluesselfelder unten gespeichert wird UND auf welchen
 							Anbieter sich #ki-berater-settings-byok-key-status (weiterhin
 							EIN gemeinsamer Status, siehe dort) bezieht. Gleiches
@@ -742,15 +706,14 @@ function ki_berater_render_settings_page() {
 										id="ki-berater-settings-byok-anbieter-anthropic"
 										value="anthropic"
 										class="mt-0.5"
-										<?php // Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben fuer die Begruendung. ?>
+										<?php // Siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben fuer die Begruendung. ?>
 										aria-label="<?php echo esc_attr__( 'Anthropic (Claude)', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 									/>
 									<span>
 										<span class="block text-sm font-medium">
 											<?php esc_html_e( 'Anthropic (Claude)', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 											<?php
-											// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder"
-											// TEIL A Punkt 2.
+											// Tooltip, siehe ki-berater.php ki_berater_render_tooltip_icon().
 											ki_berater_render_tooltip_icon(
 												__( 'Get an API key directly from Anthropic at console.anthropic.com.', 'dtpm-ai-sale-assistant-woocommerce' )
 											);
@@ -765,7 +728,7 @@ function ki_berater_render_settings_page() {
 										id="ki-berater-settings-byok-anbieter-mistral"
 										value="mistral"
 										class="mt-0.5"
-										<?php // Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben fuer die Begruendung. ?>
+										<?php // Siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben fuer die Begruendung. ?>
 										aria-label="<?php echo esc_attr__( 'Mistral', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 									/>
 									<span>
@@ -780,10 +743,8 @@ function ki_berater_render_settings_page() {
 									</span>
 								</label>
 								<!--
-								BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT
-								23.10.2026): dritter Anbieter OpenAI - fehlte hier
-								bisher komplett, obwohl byok_anbieter='openai' bereits
-								db/schema.sql-seitig moeglich ist (DT-101).
+								Dritter Anbieter OpenAI (byok_anbieter='openai',
+								db/schema.sql).
 								-->
 								<label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3">
 									<input
@@ -810,8 +771,7 @@ function ki_berater_render_settings_page() {
 							<!--
 							Nur sichtbar, wenn BYOK ausgewaehlt UND Anthropic als Anbieter
 							gewaehlt ist (siehe js/settings.js, updateByokRowVisibility()).
-							Folgeauftrag "Sichere Schluesselspeicherung": AKTIVES
-							Passwortfeld (type="password", damit der Wert nicht im
+							AKTIVES Passwortfeld (type="password", damit der Wert nicht im
 							Klartext auf dem Bildschirm steht) - speichert per PATCH
 							/tenants/settings (js/settings.js handleSaveButtonClick()),
 							verschluesselt serverseitig (siehe admin/tenant_registration.py).
@@ -825,8 +785,7 @@ function ki_berater_render_settings_page() {
 								<label for="ki-berater-settings-byok-key-input" class="mb-1.5 block text-sm font-medium">
 									<?php esc_html_e( 'Anthropic API key', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 									<?php
-									// Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder"
-									// TEIL A Punkt 3.
+									// Tooltip, siehe ki-berater.php ki_berater_render_tooltip_icon().
 									ki_berater_render_tooltip_icon(
 										__( 'Your own key, created directly with Anthropic - not the credentials that connect this plugin to our service.', 'dtpm-ai-sale-assistant-woocommerce' )
 									);
@@ -838,12 +797,12 @@ function ki_berater_render_settings_page() {
 									class="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none placeholder:text-muted-foreground md:text-sm"
 									placeholder="sk-ant-..."
 									autocomplete="off"
-									<?php // Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben fuer die Begruendung (hier: das <label for> traegt jetzt zusaetzlich den Tooltip-Text). ?>
+									<?php // Siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben fuer die Begruendung (hier: das <label for> traegt zusaetzlich den Tooltip-Text). ?>
 									aria-label="<?php echo esc_attr__( 'Anthropic API key', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 								/>
 								<?php
 								/**
-								 * DT-112 (BYOK-Modellwahl, Entscheidung DT 23.10.2026): leer
+								 * BYOK-Modellwahl: leer
 								 * beim Rendern (admin/js/settings.js ladeUndBefuelleByokModellDropdowns()
 								 * befuellt es per GET /tenants/byok-modelle) - js/settings.js
 								 * updateByokRowVisibility() blendet es zusammen mit der Zeile
@@ -861,7 +820,7 @@ function ki_berater_render_settings_page() {
 							</p>
 
 							<!--
-							Folgeauftrag "Mistral-Adapter" TEIL C: Mistral-Gegenstueck zur
+							Mistral-Gegenstueck zur
 							Anthropic-Zeile oben - nur sichtbar, wenn BYOK ausgewaehlt UND
 							Mistral als Anbieter gewaehlt ist.
 							-->
@@ -880,10 +839,10 @@ function ki_berater_render_settings_page() {
 									class="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none placeholder:text-muted-foreground md:text-sm"
 									placeholder="..."
 									autocomplete="off"
-									<?php // Folgeauftrag "Tooltips fuer erklaerungsbeduerftige Felder": siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben. ?>
+									<?php // Siehe aria-label-Kommentar bei ki-berater-settings-llm-byok oben. ?>
 									aria-label="<?php echo esc_attr__( 'Mistral API key', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 								/>
-								<?php // DT-112 (BYOK-Modellwahl) - siehe Kommentar bei der Anthropic-Zeile oben. ?>
+								<?php // BYOK-Modellwahl - siehe Kommentar bei der Anthropic-Zeile oben. ?>
 								<label for="ki-berater-settings-byok-modell-mistral" class="mt-3 mb-1.5 block text-sm font-medium">
 									<?php esc_html_e( 'Model', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 								</label>
@@ -895,8 +854,7 @@ function ki_berater_render_settings_page() {
 							</p>
 
 							<!--
-							BUGFIX (Infrastruktur-Befund DT-117, Entscheidung DT
-							23.10.2026): OpenAI-Gegenstueck zur Anthropic-/Mistral-Zeile
+							OpenAI-Gegenstueck zur Anthropic-/Mistral-Zeile
 							oben - nur sichtbar, wenn BYOK ausgewaehlt UND OpenAI als
 							Anbieter gewaehlt ist.
 							-->
@@ -917,7 +875,7 @@ function ki_berater_render_settings_page() {
 									autocomplete="off"
 									aria-label="<?php echo esc_attr__( 'OpenAI API key', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 								/>
-								<?php // DT-112 (BYOK-Modellwahl) - siehe Kommentar bei der Anthropic-Zeile oben. ?>
+								<?php // BYOK-Modellwahl - siehe Kommentar bei der Anthropic-Zeile oben. ?>
 								<label for="ki-berater-settings-byok-modell-openai" class="mt-3 mb-1.5 block text-sm font-medium">
 									<?php esc_html_e( 'Model', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 								</label>
@@ -929,12 +887,11 @@ function ki_berater_render_settings_page() {
 							</p>
 
 							<!--
-							Folgeauftrag "Mistral-Adapter" TEIL C (KORRIGIERT gegenueber der
-							urspruenglich Anthropic-only-Fassung): aus der Anthropic-Zeile
-							oben HERAUSGELOEST - EIN gemeinsamer Status fuer den jeweils
+							Bewusst NICHT Teil der Anthropic-Zeile oben - EIN gemeinsamer
+							Status fuer den jeweils
 							AKTUELL AUSGEWAEHLTEN Anbieter (admin/tenant_registration.py
 							_hat_eigenen_schluessel() liefert bereits den zum ausgewaehlten
-							byok_anbieter passenden Wert) - waere er weiterhin Teil NUR der
+							byok_anbieter passenden Wert) - waere er Teil NUR der
 							Anthropic-Zeile, wuerde er beim Umschalten auf Mistral mit
 							verschwinden, obwohl er dort genauso gilt. Sichtbar, sobald
 							BYOK ausgewaehlt ist, UNABHAENGIG vom Anbieter (siehe
@@ -946,13 +903,11 @@ function ki_berater_render_settings_page() {
 						</div>
 					</div>
 
-					<!-- Card: Support-Kontakt / Eskalationsziel (TEIL B, Folgeauftrag
-					"Konfigurierbares Eskalationsziel mit ehrlicherem Linktext") -
-					eskalation_typ/eskalation_ziel gehen ueber DENSELBEN globalen
+					<!-- Card: Support-Kontakt / Eskalationsziel - eskalation_typ/eskalation_ziel gehen ueber DENSELBEN globalen
 					"Speichern"-Button wie KI-Modell-Verwaltung/Wissenspool-Teilnahme
 					(EIN gemeinsamer PATCH /tenants/settings-Aufruf, siehe js/settings.js
 					handleSaveButtonClick() - kein eigener Button hier, gleiches Prinzip
-					wie bei den beiden bestehenden Karten). -->
+					wie bei den anderen Karten). -->
 					<div
 						data-slot="card"
 						class="group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl"
@@ -1021,7 +976,7 @@ function ki_berater_render_settings_page() {
 						</div>
 					</div>
 
-					<!-- Card: Chat-Widget (Folgeauftrag "Konfigurierbarer Widget-Titel") -
+					<!-- Card: Chat-Widget -
 					eigenes Kartenfeld, aber TEIL des globalen "Speichern"-Buttons wie
 					KI-Modell-Verwaltung/Support-Kontakt oben (EIN gemeinsamer PATCH
 					/tenants/settings-Aufruf, siehe js/settings.js
@@ -1043,12 +998,8 @@ function ki_berater_render_settings_page() {
 								<label for="ki-berater-settings-widget-titel-input" class="mb-1.5 block text-sm font-medium">
 									<?php esc_html_e( 'Advisory widget title', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 								</label>
-								<!-- DT-124 (26.10.2026): Platzhalter zeigte bisher "Start
-								consultation" - ein noch aelterer Wortlaut, der schon bei der
-								Umbenennung auf "Start assistant" (Auftrag "Widget Phase 1
-								Teil 1", 06.10.2026) uebersehen wurde. Jetzt "Ask Nori",
-								konsistent mit dem neuen Standardnamen (frontend/chat-widget.php
-								defaultWidgetTitle). -->
+								<!-- Platzhalter konsistent mit dem Standardnamen
+								(frontend/chat-widget.php defaultWidgetTitle). -->
 								<input
 									type="text"
 									id="ki-berater-settings-widget-titel-input"
@@ -1059,9 +1010,8 @@ function ki_berater_render_settings_page() {
 									<?php esc_html_e( 'Appears as a small label next to the closed chat button and as a heading in the opened consultation window.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 								</p>
 							</div>
-							<!-- Folgeauftrag "Diagnose Chat-Widget/Fragevorschlaege/Cookie-
-							Banner" TEIL B: zusaetzlicher Sicherheitsabstand vom unteren
-							Bildschirmrand, ADDIERT zum bisherigen festen Basisabstand
+							<!-- Zusaetzlicher Sicherheitsabstand vom unteren
+							Bildschirmrand, ADDIERT zum festen Basisabstand
 							(siehe frontend/css/chat-widget.css) - fuer Shops, deren
 							eigenes Cookie-Consent-Banner ebenfalls die untere rechte
 							Ecke nutzt und sonst vom Chat-Widget ueberlappt wuerde. Keine
@@ -1091,8 +1041,7 @@ function ki_berater_render_settings_page() {
 						</div>
 					</div>
 
-					<!-- Card: Fragevorschlaege im Chat-Widget (Folgeauftrag "Fragevorschlaege
-					im Chat-Widget an-/abschaltbar", TEIL A) - TEIL des globalen
+					<!-- Card: Fragevorschlaege im Chat-Widget (an-/abschaltbar) - TEIL des globalen
 					"Speichern"-Buttons wie die uebrigen Karten oben, kein eigener Button
 					hier. Native Checkbox statt eines eigenen Schalter-Bauteils - gleiches
 					Prinzip/gleiche Begruendung wie bei der Wissenspool-Teilnahme-Karte
@@ -1120,10 +1069,9 @@ function ki_berater_render_settings_page() {
 						</div>
 					</div>
 
-					<!-- Card: Tonalitaet (lg:col-span-2, TEIL A, Folgeauftrag
-					"Konfigurierbare Tonalitaet") - eigener "Tonalitaet speichern"-Button
+					<!-- Card: Tonalitaet (lg:col-span-2) - eigener "Tonalitaet speichern"-Button
 					(POST /tonality/save), ANDERER Endpunkt als der globale
-					"Speichern"-Button unten, siehe Auftrag Punkt 4. -->
+					"Speichern"-Button unten. -->
 					<div
 						data-slot="card"
 						class="group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl lg:col-span-2"
@@ -1137,7 +1085,7 @@ function ki_berater_render_settings_page() {
 							</h2>
 						</div>
 						<div data-slot="card-content" class="px-(--card-spacing) space-y-5">
-							<!-- FIX 2 (Folgeauftrag): zeigt IMMER den tatsaechlich aktiven,
+							<!-- Zeigt IMMER den tatsaechlich aktiven,
 							gespeicherten Zustand (aus GET /tonality, siehe js/settings.js
 							renderTonalityCurrent()) - UNABHAENGIG vom Freitextfeld weiter
 							unten, das nur fuer eine NEUE manuelle Eingabe gedacht ist, keine
@@ -1161,11 +1109,9 @@ function ki_berater_render_settings_page() {
 									class="flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground"
 									placeholder="<?php echo esc_attr__( 'https://your-shop.com/about-us', 'dtpm-ai-sale-assistant-woocommerce' ); ?>&#10;<?php echo esc_attr__( 'https://your-shop.com/blog/example-article', 'dtpm-ai-sale-assistant-woocommerce' ); ?>"
 								></textarea>
-								<!-- FIX 1 (Folgeauftrag): "button button-primary" (WordPress-
-								eigene Admin-Button-Klassen) ergaenzt - fehlten hier, obwohl die
-								analoge primaere Aktion auf einer anderen Registerkarte
-								(admin/causal-chain-page.php, "Entwurf erstellen") sie traegt,
-								siehe dort fuer den 1:1-Vergleich. -->
+								<!-- "button button-primary" (WordPress-eigene Admin-Button-
+								Klassen) wie bei der analogen primaeren Aktion auf einer anderen
+								Registerkarte (admin/causal-chain-page.php, "Entwurf erstellen"). -->
 								<button
 									type="button"
 									id="ki-berater-settings-tonality-analyze-button"
@@ -1231,7 +1177,7 @@ function ki_berater_render_settings_page() {
 									?>
 								</span>
 							</label>
-							<!-- TEIL C (Folgeauftrag "Wissenspool als echter Moat"): NUR sichtbar,
+							<!-- NUR sichtbar,
 							solange tarifstufe === 'free' ist (js/settings.js renderSettingsForm()) -
 							erklaert, warum die Checkbox oben dort zusaetzlich deaktiviert ist. -->
 							<p id="ki-berater-settings-wissenspool-free-hint" class="text-xs text-muted-foreground mt-2" style="display:none;">
@@ -1242,42 +1188,26 @@ function ki_berater_render_settings_page() {
 
 				</div>
 
-				<!-- Nutzer-Feedback (Screenshot der KI-Modell-Verwaltung-Karte):
-				"ich wuerde einen Speichern-Knopf erwarten" - der globale
-				"Speichern"-Button (s.o., speichert KI-Modell-Verwaltung +
-				Support-Kontakt + Wissenspool-Teilnahme gemeinsam) sass bisher
-				NUR im Fusszeilenbereich der Wissenspool-Teilnahme-Karte, ganz
-				unten auf der Seite - beim Betrachten der KI-Modell-Verwaltung-
-				oder Support-Kontakt-Karte (weiter oben) war kein Speichern-
-				Button sichtbar, kein erkennbarer Zusammenhang zur Wissenspool-
-				Karte. Entscheidung (Rueckfrage im Chat): statt einen zweiten,
-				redundanten Button direkt unter KI-Modell-Verwaltung zu
-				ergaenzen, wird der EINE bestehende Button in eine sticky
-				Fussleiste verschoben, die beim Scrollen am unteren Viewport-
-				Rand kleben bleibt - gleiche ID/Klassen/Verhalten wie zuvor,
-				js/settings.js handleSaveButtonClick() unveraendert.
-				ERSTER VERSUCH war "position: fixed" ueber die VOLLE
-				Viewport-Breite mit manuell zentriertem Innenbereich - das
-				zentrierte die Leiste bezogen auf die GESAMTE Bildschirmbreite
-				statt auf den tatsaechlichen (durch WordPress' linke
-				Adminleiste #adminmenuwrap nach rechts versetzten)
-				Inhaltsbereich, wodurch der Button teilweise UNTER der
-				Adminleiste landete - dort fing #adminmenuwrap alle Klicks ab
-				(siehe realer Playwright-Fehlschlag "Test timeout ...
-				#adminmenuwrap ... intercepts pointer events" beim BYOK-Save-
-				Test). "position: sticky" (siehe .kb-save-bar,
-				ki-berater-design.css) vermeidet das Problem strukturell: die
-				Leiste bleibt ein normales Kindelement dieses bereits korrekt
-				eingerueckten Containers (erbt dessen Position/Breite/
-				Padding aus dem normalen Dokumentfluss, statt sie manuell
-				nachzubilden) und nimmt dabei weiterhin echten Platz im Fluss
-				ein - deshalb auch KEIN separater Platzhalter-Div mehr noetig
-				(im Unterschied zu "position: fixed", das Elemente aus dem
-				Fluss herausnimmt). -->
+				<!-- Der EINE globale "Speichern"-Button (speichert
+				KI-Modell-Verwaltung + Support-Kontakt + Wissenspool-Teilnahme
+				gemeinsam) sitzt in einer sticky Fussleiste, die beim Scrollen am
+				unteren Viewport-Rand kleben bleibt - so ist er von jeder Karte
+				aus sichtbar, ohne einen zweiten, redundanten Button.
+				Bewusst "position: sticky" (siehe .kb-save-bar,
+				ki-berater-design.css) statt "position: fixed": eine fixe Leiste
+				ueber die VOLLE Viewport-Breite zentriert sich bezogen auf die
+				GESAMTE Bildschirmbreite statt auf den tatsaechlichen (durch
+				WordPress' linke Adminleiste #adminmenuwrap nach rechts
+				versetzten) Inhaltsbereich, wodurch der Button teilweise UNTER
+				der Adminleiste landet - dort faengt #adminmenuwrap alle Klicks
+				ab. Die sticky Leiste bleibt ein normales Kindelement dieses
+				bereits korrekt eingerueckten Containers (erbt dessen Position/
+				Breite/Padding aus dem normalen Dokumentfluss) und nimmt dabei
+				echten Platz im Fluss ein - deshalb KEIN separater
+				Platzhalter-Div noetig. -->
 				<div class="kb-save-bar">
-					<!-- FIX (gleiches Problem wie FIX 1 bei den Tonalitaets-Buttons
-					oben): "button button-primary" (WordPress-eigene Admin-Button-
-					Klassen) fehlten hier - ohne sie greift WordPress' eigenes
+					<!-- "button button-primary" (WordPress-eigene Admin-Button-
+					Klassen) - ohne sie greift WordPress' eigenes
 					.button-Grundstyling (schwarzer Hintergrund, kaum lesbarer Text)
 					und ueberschreibt/kollidiert mit den bg-primary/text-primary-
 					foreground-Tailwind-Klassen weiter unten in derselben Kette. -->
