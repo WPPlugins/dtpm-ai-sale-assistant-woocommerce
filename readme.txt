@@ -7,7 +7,7 @@ Requires PHP: 7.4
 WC requires at least: 8.0
 WC tested up to: 11.3
 Requires Plugins: woocommerce
-Stable tag: 1.6.0
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -63,6 +63,8 @@ This plugin relies on our own hosted backend service ("DT-PM AI Sale Assistant s
 9. **When a logged-in customer asks to report a request about one of their own orders (cancellation, change of delivery address, return, or other) and confirms it ("Yes, send") in the chat:** as with a handover (point 8), the request and the customer's account email are not sent to our service - your own WordPress installation emails them directly to your configured support contact, together with the order number. The plugin first checks that the order belongs to the logged-in customer and confirms with our service that the request was genuinely offered in that conversation (only your store's account identifier and an internal conversation reference are sent for that check). The plugin never changes the order itself - your shop decides on the request.
 
 10. **If you generate a key in the "MCP Bridge" section of the Service Agent tab:** an MCP-capable AI client holding that key (entered there as a Bearer token) can read this store's current backoffice settings (e.g. AI provider/model choice, escalation target, widget title, knowledge-pool participation) from our service, and change most of them the same way the Settings page itself would - never your AI provider API keys, which stay in the browser-based Settings form only and are not exposed through this bridge. This only works while a key exists; revoking it stops it immediately.
+
+11. **On WordPress 6.9 or later, if you install an MCP adapter (e.g. the official MCP Adapter plugin) and a client runs one of this plugin's WordPress abilities as an administrator of your site:** your WordPress server sends that one request to our service with your store's account identifier and returns the answer to the client. The abilities cover the same tools as the MCP Bridge (point 10): reading and changing the assistant settings, store policy texts and tone of voice, and reading the conversation credit. The tone of voice analysis sends the page addresses given by the client to our service, which loads those pages and has their text analyzed by Mistral AI. AI provider API keys can neither be read nor changed this way, and nothing is sent unless an administrator's client runs an ability.
 
 By using this plugin you agree to our [Terms of Service](https://dt-pm.eu/en/agb/).
 
@@ -120,6 +122,18 @@ The storefront chat widget loads `frontend/js/widget-sdk-bundle.js`, a minified 
 8. A conversation in the chat widget: the assistant asks about budget and taste, then recommends matching products with an add-to-cart button.
 
 == Changelog ==
+
+= 1.8.0 =
+Requires Kern-API >= v1.12.1 for recommendation cards that appear one by one, and >= v1.10.0 for answer text that appears while it is being written (unchanged from 1.7.0).
+* Added: on WordPress 6.9 and later, the nine management tools of the MCP bridge are also available as WordPress abilities (settings, policy texts, tone of voice, credit balance). AI clients can use them through the separate MCP Adapter plugin, signed in as a WordPress administrator. Provider API keys can neither be read nor set this way.
+* Fixed: the chat no longer shows a status such as "checking current prices" once the answer or the first product card is visible.
+* Fixed: while a form for forwarding a request is open, the chat no longer shows a progress indicator, and the following answer appears below the form instead of above it.
+* 23 new strings, translated in the bundled German files.
+
+= 1.7.0 =
+Requires Kern-API >= v1.12.1 for recommendation cards that appear one by one, and >= v1.10.0 for answer text that appears while it is being written. With an older Kern-API the chat works as before and shows the answer and the cards when they are complete.
+* Changed: widget core 1.4.0 - the answer text appears while it is being written, and recommendation cards appear one by one as soon as each is ready, instead of everything at the end. The final cards replace the provisional ones without a visible jump.
+* No new strings.
 
 = 1.6.0 =
 Requires Kern-API >= v1.9.0 for the batch features below; with an older Kern-API the causal chain page works as before, without the batch functions. Order tracking links and the "report an issue" handover need Kern-API >= v1.7.6.

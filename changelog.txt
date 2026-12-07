@@ -1,5 +1,18 @@
 *** DT-PM AI Sale Assistant for WooCommerce Changelog ***
 
+2026-12-06 - version 1.8.0
+Requires Kern-API >= v1.12.1 for live recommendation cards and >= v1.10.0 for live answer text (unchanged from 1.7.0). The new abilities use existing endpoints (Kern-API >= v1.4.0).
+* Added - `admin/abilities.php`: the nine MCP bridge tools as WordPress abilities (Abilities API, WordPress 6.9 and later; nothing is registered below). Requires `manage_options`; exposed to the MCP Adapter plugin, not to the REST API; input schemas reject provider API keys and foreign tenant IDs.
+* Added - hint on the abilities in the "MCP Bridge" card; readme.txt describes the data flow under External services.
+* Fixed - widget core 1.4.1 (frontend/js/widget-sdk-bundle.js, source in frontend/js/widget-sdk-src/): the status text is cleared with the first text_delta or empfehlung_karte; the progress indicator is hidden while the handover or issue form is open, and the following answer is placed below the form.
+* Changed - explicit character list for two trim() calls, because the PHP default changes with PHP 8.6; behaviour unchanged.
+* Translations - 23 new strings in the .pot and the bundled de_DE, de_DE_formal, de_AT and de_CH files.
+
+2026-12-04 - version 1.7.0
+Requires Kern-API >= v1.12.1 for live recommendation cards (SSE event empfehlung_karte) and >= v1.10.0 for live answer text (text_delta/text_verwerfen); older Kern-API: unchanged behaviour, answer and cards at fertig.
+* Changed - widget core 1.4.0 (bundled in frontend/js/widget-sdk-bundle.js, readable source in frontend/js/widget-sdk-src/): live answer text (core 1.3.0) and provisional recommendation cards that are replaced by the final ones at fertig and removed on text_verwerfen or error (core 1.4.0).
+* Changed - adapter docblock lists the optional sendAnliegenAction/sendAnliegenNonce config fields (comment only).
+
 2026-12-02 - version 1.6.0
 Requires Kern-API >= v1.9.0 for the batch functions (POST /causal-chains/draft-batch, GET/DELETE /causal-chains/entwuerfe); with an older Kern-API the causal chain page works unchanged without them. Shipment tracking links and anliegen_melden need Kern-API >= v1.7.6.
 * Added - Causal Chain page: batch draft for all open subcategories, generated in the background by the Kern-API; review list with status per subcategory, individual approval via "Save", discard draft, next finished draft.

@@ -92,7 +92,8 @@ function ki_berater_richtlinien_seitentext( $post_id ) {
 		return null;
 	}
 	$text = wp_strip_all_tags( apply_filters( 'the_content', $post->post_content ) );
-	$text = trim( preg_replace( '/\s+/', ' ', $text ) );
+	// Zeichenliste ausdruecklich: der Standardwert von trim() aendert sich mit PHP 8.6.
+	$text = trim( preg_replace( '/\s+/', ' ', $text ), " \n\r\t\v\0" );
 	return '' !== $text ? $text : null;
 }
 

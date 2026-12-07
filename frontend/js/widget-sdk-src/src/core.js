@@ -1708,6 +1708,18 @@ export function createConversation( deps ) {
 		} );
 	}
 
+	// Solange ein Formular auf den Kunden wartet, arbeitet niemand im
+	// Hintergrund: die Warteanzeige wird ausgeblendet und erst nach Absenden
+	// oder Abbrechen wieder gezeigt. Die beiden Ereignisse sind rein intern
+	// (siehe handleStreamEvent()), die Kern-API schickt sie nicht.
+	function mitPausierterWarteanzeige( onEvent, formularZeigen ) {
+		onEvent( { event: 'formular_offen' } );
+		return formularZeigen().then( function ( ergebnis ) {
+			onEvent( { event: 'formular_fertig' } );
+			return ergebnis;
+		} );
+	}
+
 	function continueAgentLoopForUebergabe( result, round, onEvent ) {
 		if ( round >= MAX_ORDER_LOOKUP_ROUNDS ) {
 			throw new Error( str.genericErrorRetry );
@@ -1731,7 +1743,9 @@ export function createConversation( deps ) {
 
 		var ergebnisPromise = bereitsGesendet
 			? Promise.resolve( { versendet: false, hinweis: str.uebergabeLimitReachedHint } )
-			: renderers.renderUebergabeBestaetigung( result.zusammenfassung, state.konversationId );
+			: mitPausierterWarteanzeige( onEvent, function () {
+					return renderers.renderUebergabeBestaetigung( result.zusammenfassung, state.konversationId );
+			  } );
 
 		return ergebnisPromise.then( function ( ergebnis ) {
 			if ( ergebnis.versendet ) {
@@ -1767,11 +1781,13 @@ export function createConversation( deps ) {
 
 		var ergebnisPromise =
 			typeof adapter.sendAnliegen === 'function'
-				? renderers.renderUebergabeBestaetigung( result.zusammenfassung, konversationId, {
-						intro: str.anliegenSummaryIntro.replace( '%s', bestellnummer ),
-						send: function ( text ) {
-							return adapter.sendAnliegen( result.anliegen_typ, bestellnummer, text, konversationId );
-						},
+				? mitPausierterWarteanzeige( onEvent, function () {
+						return renderers.renderUebergabeBestaetigung( result.zusammenfassung, konversationId, {
+							intro: str.anliegenSummaryIntro.replace( '%s', bestellnummer ),
+							send: function ( text ) {
+								return adapter.sendAnliegen( result.anliegen_typ, bestellnummer, text, konversationId );
+							},
+						} );
 				  } )
 				: Promise.resolve( { versendet: false, hinweis: str.genericErrorRetry } );
 
@@ -1785,6 +1801,24 @@ export function createConversation( deps ) {
 		} );
 	}
 
+	// Kern-API-Empfehlung (fertig.empfehlungen bzw. empfehlung_karte) plus
+	// die Shopdaten aus der Live-Daten-Pause -> Daten fuer renderProductCard.
+	function produktFuerAnzeige( empfehlung ) {
+		var context = productContextBySku[ empfehlung.sku ];
+		return {
+			sku: empfehlung.sku,
+			vaterprodukt_id: empfehlung.vaterprodukt_id,
+			name: empfehlung.name,
+			preis: empfehlung.preis,
+			kurzbegruendung: empfehlung.kurzbegruendung,
+			image_url: context && context.image_url ? context.image_url : null,
+			ist_variation: !! ( context && context.ist_variation ),
+			variation_id: context && context.variation_id ? context.variation_id : null,
+			product_permalink: context && context.product_permalink ? context.product_permalink : null,
+			ist_variabler_vaterartikel: !! ( context && context.ist_variabler_vaterartikel ),
+		};
+	}
+
 	function handleSendMessage( text ) {
 		if ( typeof deps.onBeforeSend === 'function' ) {
 			deps.onBeforeSend();
@@ -1796,15 +1830,116 @@ export function createConversation( deps ) {
 
 		var streamingBotEl = null;
 		var streamingText = '';
+		// Live-Text (Kern-API ab v1.10.0): text_delta kommt sofort waehrend
+		// des Streamens. Der Text erscheint vorlaeufig ueber der
+		// Warteanzeige; folgt doch ein Werkzeugaufruf, schickt die Kern-API
+		// text_verwerfen und der Text verschwindet wieder. Die danach noch
+		// kommenden text_chunk-Ereignisse (fuer aeltere Widgets) enthalten
+		// denselben Text und werden dann nur noch zum Abschliessen genutzt.
+		var liveTextGezeigt = false;
+		// Empfehlung live (Kern-API ab v1.12.0, Widget-Kern 1.4.0): fertige
+		// Produktkarten kommen schon waehrend des Schreibens als
+		// empfehlung_karte. Sie stehen vorlaeufig ueber der Warteanzeige und
+		// werden beim fertig-Ergebnis (oder bei text_verwerfen/Fehler) wieder
+		// entfernt - die endgueltige Darstellung baut wie bisher das
+		// fertig-Ergebnis.
+		var vorschauKarten = [];
+
+		function vorschauKartenEntfernen() {
+			vorschauKarten.forEach( function ( karte ) {
+				if ( karte.parentNode ) {
+					karte.parentNode.removeChild( karte );
+				}
+			} );
+			vorschauKarten = [];
+		}
 
 		function handleStreamEvent( event ) {
 			if ( event.event === 'status' ) {
 				renderers.updateTypingStatus( typingEl, event.data.message );
 				return;
 			}
+			if ( event.event === 'formular_offen' ) {
+				typingEl.style.display = 'none';
+				return;
+			}
+			if ( event.event === 'formular_fertig' ) {
+				renderers.updateTypingStatus( typingEl, '' );
+				typingEl.style.display = '';
+				// Unter das Formular ruecken, sonst erschiene auch der folgende
+				// Live-Text darueber (er wird vor der Warteanzeige eingefuegt).
+				if ( typingEl.parentNode === deps.messagesEl ) {
+					deps.messagesEl.appendChild( typingEl );
+					renderers.scrollMessagesToEnd();
+				}
+				return;
+			}
 			if ( event.event === 'treffer' ) {
 				if ( event.data && typeof event.data.anzahl === 'number' ) {
 					renderers.updateTypingStatus( typingEl, deps.formatSearchHitsLabel( event.data.anzahl ) );
+				}
+				return;
+			}
+			if ( event.event === 'text_delta' ) {
+				if ( ! event.data || typeof event.data.text !== 'string' ) {
+					return;
+				}
+				if ( ! streamingBotEl ) {
+					streamingBotEl = document.createElement( 'div' );
+					streamingBotEl.className = 'kb-message kb-message-bot';
+					if ( typingEl.parentNode === deps.messagesEl ) {
+						deps.messagesEl.insertBefore( streamingBotEl, typingEl );
+					} else {
+						deps.messagesEl.appendChild( streamingBotEl );
+					}
+				}
+				liveTextGezeigt = true;
+				// Der letzte Status ("Ich pruefe aktuelle Preise ...") stimmt nicht
+				// mehr, sobald die Antwort erscheint (DT-440). Der Kreis bleibt,
+				// bis die Antwort fertig ist; ein neues status-Ereignis setzt den
+				// Text wieder.
+				renderers.updateTypingStatus( typingEl, '' );
+				streamingText += event.data.text;
+				// Sicher gegen eingeschleustes HTML: markdownToHtml() escaped den
+				// gesamten Text mit escapeHtml(), BEVOR es die wenigen eigenen
+				// Tags (p, ul, li, strong, em, a nur fuer https) erzeugt -
+				// derselbe Weg wie bei text_chunk. Rohes HTML aus dem
+				// Modelltext erreicht innerHTML nie (Test in
+				// test/conversation.test.mjs).
+				streamingBotEl.innerHTML = markdownToHtml( streamingText );
+				renderers.scrollMessagesToEnd();
+				return;
+			}
+			if ( event.event === 'empfehlung_karte' ) {
+				if ( ! event.data || ! event.data.empfehlung || typeof event.data.empfehlung !== 'object' ) {
+					return;
+				}
+				renderers.updateTypingStatus( typingEl, '' ); // siehe text_delta
+				var vorher = deps.messagesEl.lastChild;
+				renderers.renderProductCard( produktFuerAnzeige( event.data.empfehlung ) );
+				var karte = deps.messagesEl.lastChild;
+				if ( karte && karte !== vorher ) {
+					if ( typingEl.parentNode === deps.messagesEl && karte !== typingEl ) {
+						deps.messagesEl.insertBefore( karte, typingEl );
+					}
+					vorschauKarten.push( karte );
+				}
+				renderers.scrollMessagesToEnd();
+				return;
+			}
+			if ( event.event === 'text_verwerfen' ) {
+				vorschauKartenEntfernen();
+				if ( streamingBotEl && streamingBotEl.parentNode ) {
+					streamingBotEl.parentNode.removeChild( streamingBotEl );
+				}
+				streamingBotEl = null;
+				streamingText = '';
+				liveTextGezeigt = false;
+				return;
+			}
+			if ( event.event === 'text_chunk' && liveTextGezeigt ) {
+				if ( typingEl.classList.contains( 'kb-typing' ) ) {
+					renderers.finalizeTypingIndicator( typingEl );
 				}
 				return;
 			}
@@ -1841,21 +1976,8 @@ export function createConversation( deps ) {
 				state.konversationId = result.konversation_id;
 				state.letzterAgent = result.agent;
 
-				var produkte = ( result.empfehlungen || [] ).map( function ( empfehlung ) {
-					var context = productContextBySku[ empfehlung.sku ];
-					return {
-						sku: empfehlung.sku,
-						vaterprodukt_id: empfehlung.vaterprodukt_id,
-						name: empfehlung.name,
-						preis: empfehlung.preis,
-						kurzbegruendung: empfehlung.kurzbegruendung,
-						image_url: context && context.image_url ? context.image_url : null,
-						ist_variation: !! ( context && context.ist_variation ),
-						variation_id: context && context.variation_id ? context.variation_id : null,
-						product_permalink: context && context.product_permalink ? context.product_permalink : null,
-						ist_variabler_vaterartikel: !! ( context && context.ist_variabler_vaterartikel ),
-					};
-				} );
+				vorschauKartenEntfernen();
+				var produkte = ( result.empfehlungen || [] ).map( produktFuerAnzeige );
 
 				var introEl = appendBotMessage( result.antwort_text, produkte, streamingBotEl, result.erkannte_wuensche );
 				renderers.renderWishesBox( result.erkannte_wuensche );
@@ -1879,6 +2001,7 @@ export function createConversation( deps ) {
 				}
 			} )
 			.catch( function ( error ) {
+				vorschauKartenEntfernen();
 				// A7: 429 mit Retry-After wird angezeigt statt des generischen
 				// Fehlertexts - und ausdruecklich ohne Wiederholungsschleife (hier
 				// endet die Promise-Kette, es folgt kein erneuter Aufruf).

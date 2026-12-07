@@ -2558,3 +2558,97 @@ msgstr ""
 #: admin/verarbeitung-warteschlange.php
 msgid "There are no subcategories with an approved causal chain yet."
 msgstr ""
+
+#: admin/abilities.php
+msgid "DT-PM AI Sale Assistant"
+msgstr ""
+
+#: admin/abilities.php
+msgid "Read and change the settings of the DT-PM AI Sale Assistant."
+msgstr ""
+
+#: admin/abilities.php
+msgid "Read settings"
+msgstr ""
+
+#: admin/abilities.php
+msgid "Reads the current assistant settings of this store (AI provider and model, escalation contact, widget title, knowledge pool participation and more)."
+msgstr ""
+
+#: admin/abilities.php
+msgid "Change settings"
+msgstr ""
+
+#: admin/abilities.php
+msgid "Changes assistant settings of this store. Fields that are not provided stay unchanged. AI provider API keys cannot be set here."
+msgstr ""
+
+#: admin/abilities.php
+msgid "Read store policies"
+msgstr ""
+
+#: admin/abilities.php
+msgid "Reads the stored policy texts the service assistant answers from (shipping, returns, withdrawal, payment, FAQ)."
+msgstr ""
+
+#: admin/abilities.php
+msgid "Change store policies"
+msgstr ""
+
+#: admin/abilities.php
+msgid "Replaces the policy text of one or more roles (versand = shipping, retoure = returns, widerruf = withdrawal, zahlung = payment, faq). If a page is assigned to a role, the text of that page replaces this text again as soon as the page changes. For a lasting change, edit the page itself."
+msgstr ""
+
+#: admin/abilities.php
+msgid "Remove a store policy"
+msgstr ""
+
+#: admin/abilities.php
+msgid "Removes the stored policy text of one role (versand = shipping, retoure = returns, widerruf = withdrawal, zahlung = payment, faq). A page assigned to the role stays assigned and is sent again as soon as it changes."
+msgstr ""
+
+#: admin/abilities.php
+msgid "Read tone of voice"
+msgstr ""
+
+#: admin/abilities.php
+msgid "Reads the stored tone of voice of the assistant and where it came from."
+msgstr ""
+
+#: admin/abilities.php
+msgid "Change tone of voice"
+msgstr ""
+
+#: admin/abilities.php
+msgid "Sets the tone of voice of the assistant and replaces the previous description completely."
+msgstr ""
+
+#: admin/abilities.php
+msgid "Analyzes the given store pages with AI and returns suggestions for the tone of voice. Nothing is saved."
+msgstr ""
+
+#: admin/abilities.php
+msgid "Read conversation credit"
+msgstr ""
+
+#: admin/abilities.php
+msgid "Reads the conversation credit of this store (purchased, used, remaining, next expiry date). Nothing can be purchased here."
+msgstr ""
+
+#: admin/abilities.php
+msgid "This store is not connected to the DT-PM AI Sale Assistant service yet."
+msgstr ""
+
+#: admin/abilities.php
+msgid "The DT-PM AI Sale Assistant service could not be reached - please try again in a moment."
+msgstr ""
+
+#. translators: %d: HTTP status code
+#: admin/abilities.php
+#, php-format
+msgid "The DT-PM AI Sale Assistant service rejected the request (HTTP %d)."
+msgstr ""
+
+#: admin/service-agent-page.php
+msgid "On WordPress 6.9 or later, the same tools are also available as WordPress abilities: with the official MCP Adapter plugin, an MCP client can log in as an administrator of this site instead of using this key."
+msgstr ""

@@ -18,6 +18,7 @@
  *   fetchOrderAction, fetchOrderNonce,
  *   fetchBestellhistorieAction, fetchBestellhistorieNonce,
  *   sendUebergabeAction, sendUebergabeNonce,
+ *   sendAnliegenAction, sendAnliegenNonce (optional, nur dann anliegen_melden),
  *   currencySymbol, currencyPosition, currencyDecimalSeparator,
  *   currencyThousandSeparator, currencyDecimals }
  */

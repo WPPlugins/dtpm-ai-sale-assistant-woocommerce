@@ -767,7 +767,8 @@ function ki_berater_bestellung_sendungsnummern( $order ) {
 	}
 
 	if ( ! $sendungsnummern ) {
-		$eigener_meta_key = trim( (string) get_option( 'ki_berater_sendungsnummer_meta_key', '' ) );
+		// Zeichenliste ausdruecklich: der Standardwert von trim() aendert sich mit PHP 8.6.
+		$eigener_meta_key = trim( (string) get_option( 'ki_berater_sendungsnummer_meta_key', '' ), " \n\r\t\v\0" );
 		if ( '' !== $eigener_meta_key ) {
 			$wert = $order->get_meta( $eigener_meta_key );
 			if ( is_array( $wert ) ) {

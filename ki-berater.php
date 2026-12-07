@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DT-PM AI Sale Assistant for WooCommerce
  * Description: AI-powered WooCommerce assistant using a merchant-reviewed decision model per category - not keyword search or generic AI chat.
- * Version: 1.6.0
+ * Version: 1.8.0
  * Author: DT PM GmbH
  * Author URI: https://dt-pm.eu
  * License: GPLv2 or later
@@ -60,7 +60,7 @@ define( 'KI_BERATER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 // ein veralteter Wert liesse den Browser stillschweigend alte JS-Bundles
 // weiterservieren. Synchron mit dem Header oben halten, bei jeder Aenderung
 // an admin/js/*.js ODER admin/css/*.css BEIDE hochzaehlen.
-define( 'KI_BERATER_VERSION', '1.6.0' );
+define( 'KI_BERATER_VERSION', '1.8.0' );
 
 // Bewusst KEIN load_plugin_textdomain()-Aufruf: seit WordPress 4.6 fuer im
 // Verzeichnis gelistete Plugins ueberfluessig - WordPress laedt die
@@ -131,6 +131,10 @@ require_once KI_BERATER_PLUGIN_DIR . 'admin/verarbeitung-warteschlange.php';
 // kein UI, eigener admin_init-Hook (siehe Docblock dort fuer die
 // Begruendung, warum kein Cron).
 require_once KI_BERATER_PLUGIN_DIR . 'admin/storefront-token-rotation.php';
+// Die Werkzeuge der MCP-Bruecke zusaetzlich als WordPress-Abilities (ab
+// WordPress 6.9, darunter wirkungslos) - siehe Docblock dort. Braucht
+// KI_BERATER_RICHTLINIEN_SEITEN_TYPEN aus admin/richtlinien-sync.php oben.
+require_once KI_BERATER_PLUGIN_DIR . 'admin/abilities.php';
 // Chat-Widget: Shop-FRONTEND, kein
 // wp-admin - komplett getrennt von den obigen admin/*.php-Dateien (siehe
 // Docblock dort), eigener wp_enqueue_scripts()/wp_footer()-Hook statt

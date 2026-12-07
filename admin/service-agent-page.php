@@ -201,6 +201,9 @@ function ki_berater_render_service_agent_page() {
 				<p data-slot="card-description" class="text-sm text-muted-foreground">
 					<?php esc_html_e( 'Let an MCP-capable AI client (e.g. Claude) read and change these settings on your behalf. Generate a key below and enter it as a Bearer token in your MCP client.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
 				</p>
+				<p class="text-sm text-muted-foreground">
+					<?php esc_html_e( 'On WordPress 6.9 or later, the same tools are also available as WordPress abilities: with the official MCP Adapter plugin, an MCP client can log in as an administrator of this site instead of using this key.', 'dtpm-ai-sale-assistant-woocommerce' ); ?>
+				</p>
 			</div>
 			<div data-slot="card-content" class="px-(--card-spacing) space-y-3">
 				<div class="flex items-center justify-between gap-4 text-sm">
