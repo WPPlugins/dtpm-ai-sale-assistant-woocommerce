@@ -187,7 +187,7 @@ function ki_berater_render_help_page() {
 			<div data-slot="card-content" class="px-(--card-spacing) space-y-4">
 				<p>
 					<?php
-					esc_html_e( 'Once product coverage is sufficient for a subcategory, the chat widget automatically appears across your storefront (product pages, homepage, cart, checkout, and more). Customers can ask the assistant questions and receive matching product suggestions, including direct "Add to cart" buttons. Recommendations can be rated - negative feedback is summarized for you so you can improve the causal chain in a targeted way. If the assistant cannot help, it points to the support contact configured in the settings.', 'dtpm-ai-sale-assistant-woocommerce' );
+					esc_html_e( 'Once product coverage is sufficient for a subcategory, the chat widget automatically appears across your storefront (product pages, homepage, cart, and more, except the checkout page). Customers can ask the assistant questions and receive matching product suggestions, including direct "Add to cart" buttons. Recommendations can be rated - negative feedback is summarized for you so you can improve the causal chain in a targeted way. If the assistant cannot help, it points to the support contact configured in the settings.', 'dtpm-ai-sale-assistant-woocommerce' );
 					?>
 				</p>
 			</div>

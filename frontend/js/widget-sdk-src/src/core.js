@@ -297,23 +297,70 @@ function escapeHtml( text ) {
 
 // DT-276 Schritt 2: https-Adressen in Antworten (Verfolgungslinks aus der
 // Bestellauskunft) werden klickbar. Arbeitet auf dem BEREITS escapten Text:
-// die Adresse endet vor Leerzeichen, '<' und vor den Entitaeten fuer
-// Anfuehrungszeichen und spitze Klammern, ein Satzzeichen am Ende gehoert
-// nicht zur Adresse. Nur https - http, javascript: usw. bleiben reiner Text.
+// die Adresse endet vor Leerzeichen, '<', den Entitaeten fuer
+// Anfuehrungszeichen und spitze Klammern, typografischen Anfuehrungszeichen,
+// Backticks und dem "](" eines Markdown-Links. Nur https - http, javascript:
+// usw. bleiben reiner Text.
 // Die Kern-API laesst fuer sendungen.link ohnehin nur https ohne
 // HTML-Sonderzeichen durch (admin/agent.py SendungIn), das hier ist die
 // zweite Linie fuer jede Adresse, die das Modell selbst schreibt.
-var HTTPS_ADRESSE = /https:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<])+/g;
+var HTTPS_ADRESSE = /https:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;|\]\()[^\s<`\u201c-\u201e\u00ab\u00bb])+/g;
+
+// Gehoert am Ende einer Adresse zum Satz: . , ; : ! ? * sowie einfache
+// typografische Anfuehrungszeichen, Gedankenstriche und Auslassungspunkte.
+var SATZZEICHEN_AM_ENDE = /[.,;:!?*\u2018-\u201a\u2039\u203a\u2013\u2014\u2026]/;
+
+// Eine schliessende Klammer gehoert nur zum Satz, wenn ihr in der Adresse die
+// oeffnende fehlt: "(https://a.de/x)", aber "https://a.de/A_(B)".
+function ohneSatzzeichenAmEnde( adresse ) {
+	var ueberzaehlig = {
+		')': adresse.split( ')' ).length - adresse.split( '(' ).length,
+		']': adresse.split( ']' ).length - adresse.split( '[' ).length,
+	};
+	var ende = adresse.length;
+	while ( ende > 0 ) {
+		var zeichen = adresse.charAt( ende - 1 );
+		if ( ueberzaehlig[ zeichen ] > 0 ) {
+			ueberzaehlig[ zeichen ] -= 1;
+		} else if ( ! SATZZEICHEN_AM_ENDE.test( zeichen ) ) {
+			break;
+		}
+		ende -= 1;
+	}
+	return adresse.slice( 0, ende );
+}
+
+// DT-446: zusaetzlich muss der Browser die Adresse selbst als https lesen.
+// new URL() wirft bei ungueltigen Zeichen im Host (WHATWG "forbidden host
+// code point", z. B. "|", "<", Leerzeichen, auch prozentkodiert) - solche
+// Adressen bleiben Text. Zugangsdaten vor dem Host ("https://bekannt.de@anderer.de") taeuschen ein
+// anderes Ziel vor und werden deshalb nicht verlinkt.
+function istGueltigeHttpsAdresse( adresse ) {
+	try {
+		var url = new URL( adresse );
+		return url.protocol === 'https:' && ! url.username && ! url.password;
+	} catch ( error ) {
+		return false;
+	}
+}
 
 function verlinkeHttpsAdressen( escapedText ) {
 	return escapedText.replace( HTTPS_ADRESSE, function ( treffer ) {
-		var adresse = treffer.replace( /[.,;:!?)\]]+$/, '' );
-		var rest = treffer.slice( adresse.length );
-		if ( adresse.length <= 'https://'.length ) {
+		// Entmaskiert begrenzen und pruefen, sonst verliert ein "&amp;" am Ende
+		// sein Semikolon. HTTPS_ADRESSE laesst nur diese eine Entitaet durch.
+		var klartext = treffer.replace( /&amp;/g, '&' );
+		var adresse = ohneSatzzeichenAmEnde( klartext );
+		if ( ! istGueltigeHttpsAdresse( adresse ) ) {
 			return treffer;
 		}
+		var escapedAdresse = escapeHtml( adresse );
 		return (
-			'<a href="' + adresse + '" target="_blank" rel="noopener noreferrer nofollow">' + adresse + '</a>' + rest
+			'<a href="' +
+			escapedAdresse +
+			'" target="_blank" rel="noopener noreferrer nofollow">' +
+			escapedAdresse +
+			'</a>' +
+			escapeHtml( klartext.slice( adresse.length ) )
 		);
 	} );
 }

@@ -7,7 +7,7 @@ Requires PHP: 7.4
 WC requires at least: 8.0
 WC tested up to: 11.3
 Requires Plugins: woocommerce
-Stable tag: 1.8.0
+Stable tag: 1.8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,7 +74,7 @@ By using this plugin you agree to our [Terms of Service](https://dt-pm.eu/en/agb
 2. Upload the plugin files to `/wp-content/plugins/dtpm-ai-sale-assistant-woocommerce`, or install the plugin through the WordPress plugins screen directly.
 3. Activate the plugin through the "Plugins" screen in WordPress.
 4. Go to the new "DT-PM AI Sale Assistant" menu item in your WordPress admin and click "Connect this store" - this registers your store with our backend service (see "External services" above). You can then review your connection status, run the Category Analysis, and set up your first Causal Chain.
-5. Once you're happy with the setup, place the chat widget on your storefront by completing the Product Coverage step - the widget then appears automatically across your storefront (product pages, homepage, cart, checkout, and more).
+5. Once you're happy with the setup, place the chat widget on your storefront by completing the Product Coverage step - the widget then appears automatically across your storefront (product pages, homepage, cart, and more, except the checkout page).
 
 == Frequently Asked Questions ==
 
@@ -122,6 +122,16 @@ The storefront chat widget loads `frontend/js/widget-sdk-bundle.js`, a minified 
 8. A conversation in the chat widget: the assistant asks about budget and taste, then recommends matching products with an add-to-cart button.
 
 == Changelog ==
+
+= 1.8.2 =
+Requires Kern-API >= v1.12.1 for recommendation cards that appear one by one, and >= v1.10.0 for answer text that appears while it is being written (unchanged from 1.8.1).
+* Changed: the chat widget no longer appears on the checkout page (classic checkout, block checkout and "pay for order"), where its button could cover error messages above the order button on phones. It stays available in the cart, on the order confirmation and on all other pages.
+* 1 changed string (help page), translated in the bundled German files.
+
+= 1.8.1 =
+Requires Kern-API >= v1.12.1 for recommendation cards that appear one by one, and >= v1.10.0 for answer text that appears while it is being written (unchanged from 1.8.0).
+* Fixed: widget core 1.4.2 - web addresses in chat answers become links only if the browser reads them as valid https addresses without user name or password. Quotation marks, backticks and closing punctuation are no longer part of the link, and a Markdown link no longer swallows the following text.
+* No new strings.
 
 = 1.8.0 =
 Requires Kern-API >= v1.12.1 for recommendation cards that appear one by one, and >= v1.10.0 for answer text that appears while it is being written (unchanged from 1.7.0).

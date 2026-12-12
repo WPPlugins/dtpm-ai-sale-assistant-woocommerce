@@ -1,5 +1,14 @@
 *** DT-PM AI Sale Assistant for WooCommerce Changelog ***
 
+2026-12-12 - version 1.8.2
+Requires Kern-API >= v1.12.1 for live recommendation cards and >= v1.10.0 for live answer text (unchanged from 1.8.1).
+* Changed - `frontend/chat-widget.php`: the chat widget is neither enqueued nor rendered where is_checkout() is true (classic checkout, block checkout, "pay for order"), because its button could cover error messages above the order button on phones. The order confirmation, the cart and all other pages keep it.
+* Translations - 1 changed string on the help page, in the .pot and the bundled de_DE, de_DE_formal, de_AT and de_CH files.
+
+2026-12-10 - version 1.8.1
+Requires Kern-API >= v1.12.1 for live recommendation cards and >= v1.10.0 for live answer text (unchanged from 1.8.0). Works with Kern-API v1.14.0, which accepts only the storefront token on the chat endpoints; the plugin already sends it.
+* Fixed - widget core 1.4.2 (frontend/js/widget-sdk-bundle.js, source in frontend/js/widget-sdk-src/): https addresses in answers are linked only if new URL() reads them as https without credentials; quotes, backticks, Markdown link syntax and trailing punctuation are no longer part of the link; the bundle is pure ASCII.
+
 2026-12-06 - version 1.8.0
 Requires Kern-API >= v1.12.1 for live recommendation cards and >= v1.10.0 for live answer text (unchanged from 1.7.0). The new abilities use existing endpoints (Kern-API >= v1.4.0).
 * Added - `admin/abilities.php`: the nine MCP bridge tools as WordPress abilities (Abilities API, WordPress 6.9 and later; nothing is registered below). Requires `manage_options`; exposed to the MCP Adapter plugin, not to the REST API; input schemas reject provider API keys and foreign tenant IDs.

@@ -85,6 +85,27 @@ function ki_berater_chat_widget_is_active() {
 }
 
 /**
+ * DT-518: In der Kasse erscheint das Widget nicht. Der Chat-Button haengt
+ * fest unten rechts und verdeckte am Telefon den Bereich direkt ueber
+ * "Zahlungspflichtig bestellen", z. B. die Fehlermeldung zur
+ * Altersbestaetigung (Fund in DT-515). In der Kasse soll nichts den
+ * Abschluss stoeren. Das gilt fuer die klassische und die Block-Kasse und
+ * fuer "Bestellung bezahlen" (is_checkout() deckt alle ab).
+ * Die Bestellbestaetigung gehoert fuer WooCommerce ebenfalls zur Kasse,
+ * behaelt das Widget aber: dort steht kein Formular, und Fragen zur
+ * gerade aufgegebenen Bestellung sind dort sinnvoll.
+ */
+function ki_berater_chat_widget_auf_kassenseite() {
+	if ( ! function_exists( 'is_checkout' ) || ! is_checkout() ) {
+		return false;
+	}
+	if ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) {
+		return false;
+	}
+	return true;
+}
+
+/**
  * Siehe core/tracking/agent.py Modul-Docstring: liefert die WooCommerce-
  * Kategorie-IDs des Produkts, auf dessen Seite sich der Kunde GERADE
  * befindet - is_product() ist WooCommerce's eigene, zuverlaessige Pruefung
@@ -136,7 +157,7 @@ function ki_berater_produktseiten_kategorie_ids() {
  */
 function ki_berater_enqueue_chat_widget() {
 	$tenant_id = get_option( 'ki_berater_tenant_id' );
-	if ( ! $tenant_id ) {
+	if ( ! $tenant_id || ki_berater_chat_widget_auf_kassenseite() ) {
 		return;
 	}
 
@@ -1397,7 +1418,7 @@ function ki_berater_ajax_fetch_storefront_token() {
  * gesamte Chat wird client-seitig hineingebaut (siehe Docblock oben).
  */
 function ki_berater_render_chat_widget_root() {
-	if ( ! ki_berater_chat_widget_is_active() ) {
+	if ( ! ki_berater_chat_widget_is_active() || ki_berater_chat_widget_auf_kassenseite() ) {
 		return;
 	}
 	?>

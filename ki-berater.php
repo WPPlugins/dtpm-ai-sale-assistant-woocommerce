@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DT-PM AI Sale Assistant for WooCommerce
  * Description: AI-powered WooCommerce assistant using a merchant-reviewed decision model per category - not keyword search or generic AI chat.
- * Version: 1.8.0
+ * Version: 1.8.2
  * Author: DT PM GmbH
  * Author URI: https://dt-pm.eu
  * License: GPLv2 or later
@@ -60,7 +60,7 @@ define( 'KI_BERATER_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 // ein veralteter Wert liesse den Browser stillschweigend alte JS-Bundles
 // weiterservieren. Synchron mit dem Header oben halten, bei jeder Aenderung
 // an admin/js/*.js ODER admin/css/*.css BEIDE hochzaehlen.
-define( 'KI_BERATER_VERSION', '1.8.0' );
+define( 'KI_BERATER_VERSION', '1.8.2' );
 
 // Bewusst KEIN load_plugin_textdomain()-Aufruf: seit WordPress 4.6 fuer im
 // Verzeichnis gelistete Plugins ueberfluessig - WordPress laedt die
