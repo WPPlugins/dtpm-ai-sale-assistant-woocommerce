@@ -557,6 +557,18 @@ function storeSession( state ) {
 // mechanisch mit demselben Namen/derselben Bedeutung uebernommen.
 // ---------------------------------------------------------------------------
 
+/**
+ * DT-485: Adresse eines Partnerlinks - nur https, alles andere (auch
+ * "javascript:" oder eine kaputte Adresse) gilt als nicht vorhanden.
+ */
+function httpsAdresse( wert ) {
+	try {
+		return new URL( wert ).protocol === 'https:' ? wert : null;
+	} catch ( error ) {
+		return null;
+	}
+}
+
 export function createRenderers( deps ) {
 	const messagesEl = deps.messagesEl;
 	const str = deps.str;
@@ -661,7 +673,79 @@ export function createRenderers( deps ) {
 			} );
 	}
 
+	// DT-485: Partnerprodukte (product.produkttyp === 'extern') werden nicht
+	// in diesem Shop verkauft. Ohne eindeutige Einwilligung gilt "nein", dann
+	// fuehrt der Knopf zur Adresse ohne Tracking.
+	const partnerHinweisEl = deps.partnerHinweisEl || null;
+	const partnerAktualisierungen = [];
+
+	function hatPartnerEinwilligung() {
+		try {
+			return typeof adapter.hatPartnerEinwilligung === 'function' && adapter.hatPartnerEinwilligung() === true;
+		} catch ( error ) {
+			return false;
+		}
+	}
+
+	function partnerHinweisText() {
+		return hatPartnerEinwilligung() ? str.partnerHinweisMitProvision : str.partnerHinweisOhneProvision;
+	}
+
+	function aktualisierePartner() {
+		if ( ! partnerAktualisierungen.length ) {
+			return;
+		}
+		if ( partnerHinweisEl ) {
+			partnerHinweisEl.textContent = partnerHinweisText();
+			partnerHinweisEl.hidden = ! partnerHinweisEl.textContent;
+		}
+		partnerAktualisierungen.forEach( function ( aktualisieren ) {
+			aktualisieren();
+		} );
+	}
+
+	if ( typeof adapter.beiPartnerEinwilligungAenderung === 'function' ) {
+		adapter.beiPartnerEinwilligungAenderung( aktualisierePartner );
+	}
+
+	function createPartnerLink( product ) {
+		var link = document.createElement( 'a' );
+		link.className = 'kb-add-to-cart kb-product-details-link kb-partner-link';
+		link.textContent = str.partnerKnopf;
+		link.target = '_blank';
+		// Bewusst ohne noreferrer, der Partner muss die Herkunft sehen.
+		link.rel = 'sponsored nofollow noopener';
+
+		// Kein Knopf ohne Adresse und nie ohne sichtbare Kennzeichnung.
+		function aktualisieren() {
+			var adresse = httpsAdresse( hatPartnerEinwilligung() ? product.ziel_url : product.ziel_url_direkt );
+			link.hidden = ! ( adresse && str.partnerKnopf && partnerHinweisEl && partnerHinweisText() );
+			if ( link.hidden ) {
+				link.removeAttribute( 'href' );
+			} else {
+				link.href = adresse;
+			}
+		}
+		partnerAktualisierungen.push( aktualisieren );
+
+		// Vor jedem Oeffnen neu pruefen. pointerdown deckt auch die mittlere
+		// Maustaste und das Kontextmenue ab, click die Tastatur.
+		link.addEventListener( 'pointerdown', aktualisierePartner );
+		link.addEventListener( 'click', function ( event ) {
+			aktualisierePartner();
+			if ( link.hidden ) {
+				event.preventDefault();
+			}
+		} );
+		return link;
+	}
+
 	function renderProductCard( product ) {
+		var istExtern = product.produkttyp === 'extern';
+		// DT-552: Ohne Shopdaten ist unklar, welche Variante gemeint ist und ob
+		// es das Produkt noch gibt - dann nur die Empfehlung zeigen, ohne Link,
+		// Lagerangabe und Warenkorb-Knopf.
+		var ohneShopdaten = !! product.ohne_shopdaten;
 		var card = document.createElement( 'div' );
 		card.className = 'kb-product-card';
 
@@ -679,12 +763,14 @@ export function createRenderers( deps ) {
 		var info = document.createElement( 'div' );
 		info.className = 'kb-product-info';
 
-		var name = document.createElement( 'a' );
+		var name = document.createElement( istExtern || ohneShopdaten ? 'span' : 'a' );
 		name.className = 'kb-product-name';
 		name.textContent = product.name;
-		name.href = product.product_permalink || '#';
-		name.target = '_blank';
-		name.rel = 'noopener noreferrer';
+		if ( ! istExtern && ! ohneShopdaten ) {
+			name.href = product.product_permalink || '#';
+			name.target = '_blank';
+			name.rel = 'noopener noreferrer';
+		}
 
 		var price = document.createElement( 'p' );
 		price.className = 'kb-product-price';
@@ -700,9 +786,28 @@ export function createRenderers( deps ) {
 
 		info.appendChild( name );
 		info.appendChild( price );
-		info.appendChild( availability );
+		if ( ! istExtern && ! ohneShopdaten ) {
+			// Ob der Partner liefern kann, weiss dieser Shop nicht.
+			info.appendChild( availability );
+		}
 		info.appendChild( reasoning );
 		main.appendChild( info );
+
+		if ( ohneShopdaten ) {
+			card.appendChild( main );
+			messagesEl.appendChild( card );
+			scrollMessagesToEnd();
+			return;
+		}
+
+		if ( istExtern ) {
+			card.appendChild( main );
+			card.appendChild( createPartnerLink( product ) );
+			messagesEl.appendChild( card );
+			aktualisierePartner();
+			scrollMessagesToEnd();
+			return;
+		}
 
 		if ( product.ist_variabler_vaterartikel ) {
 			var detailsLink = document.createElement( 'a' );
@@ -1565,6 +1670,8 @@ export function createConversation( deps ) {
 
 	const MAX_LIVE_DATA_ROUNDS = 5;
 	const MAX_ORDER_LOOKUP_ROUNDS = 5;
+	// Die Antwort steht beim Nachladen schon fest und soll nicht lange warten.
+	const NACHLADEN_HOECHSTENS_MS = 5000;
 
 	var state = { messages: [], renderedTurns: [], konversationId: null, letzterAgent: null };
 	// DT-276 Schritt 3: anliegen_melden nur anfordern, wenn der Kunde
@@ -1572,6 +1679,11 @@ export function createConversation( deps ) {
 	// Kern-API das Werkzeug gar nicht an.
 	var faehigkeiten =
 		deps.isLoggedIn && typeof adapter.sendAnliegen === 'function' ? [ 'anliegen_melden' ] : [];
+	// DT-511: Faehigkeiten, die nur der Adapter kennt (heute
+	// "weiterleitung_statt_warenkorb" beim internen Affiliate-Plugin).
+	if ( Array.isArray( adapter.faehigkeiten ) ) {
+		faehigkeiten = faehigkeiten.concat( adapter.faehigkeiten );
+	}
 	var productContextBySku = {};
 	var greetingRequested = false;
 
@@ -1587,7 +1699,9 @@ export function createConversation( deps ) {
 			}
 			if ( turn.rolle === 'bot' && Array.isArray( turn.empfehlungen ) ) {
 				turn.empfehlungen.forEach( function ( produkt ) {
-					productContextBySku[ produkt.sku ] = produkt;
+					if ( ! produkt.ohne_shopdaten ) {
+						productContextBySku[ produkt.sku ] = produkt;
+					}
 				} );
 				turn.empfehlungen.forEach( renderers.renderProductCard );
 			}
@@ -1848,6 +1962,42 @@ export function createConversation( deps ) {
 		} );
 	}
 
+	// DT-552: Nach einem Seitenwechsel sind nur die Shopdaten der gezeigten
+	// Karten noch da. Empfiehlt der Assistent dann ein Produkt, das er frueher
+	// nur geladen hatte, werden dessen Daten hier geholt. Schlaegt nie fehl:
+	// Was fehlt, zeigt renderProductCard() ohne Warenkorb-Knopf.
+	function ladeFehlendeShopdaten( empfehlungen ) {
+		var fehlend = empfehlungen
+			.map( function ( empfehlung ) {
+				return empfehlung.sku;
+			} )
+			.filter( function ( sku ) {
+				return sku && ! productContextBySku[ sku ];
+			} );
+		if ( ! fehlend.length ) {
+			return Promise.resolve();
+		}
+
+		var zeitgrenze;
+		return Promise.race( [
+			Promise.resolve().then( function () {
+				return adapter.getProductsBySkus( fehlend );
+			} ),
+			new Promise( function ( resolve ) {
+				zeitgrenze = setTimeout( resolve, NACHLADEN_HOECHSTENS_MS );
+			} ),
+		] )
+			.then( function ( products ) {
+				( products || [] ).forEach( function ( product ) {
+					productContextBySku[ product.sku ] = product;
+				} );
+			} )
+			.catch( function () {} )
+			.finally( function () {
+				clearTimeout( zeitgrenze );
+			} );
+	}
+
 	// Kern-API-Empfehlung (fertig.empfehlungen bzw. empfehlung_karte) plus
 	// die Shopdaten aus der Live-Daten-Pause -> Daten fuer renderProductCard.
 	function produktFuerAnzeige( empfehlung ) {
@@ -1857,12 +2007,18 @@ export function createConversation( deps ) {
 			vaterprodukt_id: empfehlung.vaterprodukt_id,
 			name: empfehlung.name,
 			preis: empfehlung.preis,
+			ohne_shopdaten: ! context,
 			kurzbegruendung: empfehlung.kurzbegruendung,
 			image_url: context && context.image_url ? context.image_url : null,
 			ist_variation: !! ( context && context.ist_variation ),
 			variation_id: context && context.variation_id ? context.variation_id : null,
 			product_permalink: context && context.product_permalink ? context.product_permalink : null,
 			ist_variabler_vaterartikel: !! ( context && context.ist_variabler_vaterartikel ),
+			// DT-485: nur fuer die Karte, nie Teil der Live-Daten an die
+			// Kern-API (siehe buildLiveProduktdaten()).
+			produkttyp: context && context.produkttyp ? context.produkttyp : null,
+			ziel_url: context && context.ziel_url ? context.ziel_url : null,
+			ziel_url_direkt: context && context.ziel_url_direkt ? context.ziel_url_direkt : null,
 		};
 	}
 
@@ -2007,6 +2163,11 @@ export function createConversation( deps ) {
 			.callAgentTurn( buildContext(), handleStreamEvent )
 			.then( function ( result ) {
 				return continueAgentLoop( result, 0, handleStreamEvent );
+			} )
+			.then( function ( result ) {
+				return ladeFehlendeShopdaten( result.empfehlungen || [] ).then( function () {
+					return result;
+				} );
 			} )
 			.then( function ( result ) {
 				// chat-widget.js setzt an GENAU dieser Stelle
@@ -2223,6 +2384,12 @@ export function init( rawConfig ) {
 		priceFrom: strings.priceFrom || 'from %s',
 		priceBetween: strings.priceBetween || '%1$s–%2$s',
 	};
+	// DT-485: nicht Teil der Sprachpakete, diese Texte liefert nur ein Adapter
+	// mit Partnerprodukten. Bewusst ohne Ersatztext - ohne Kennzeichnung gibt
+	// es keinen Partnerknopf.
+	[ 'partnerKnopf', 'partnerHinweisMitProvision', 'partnerHinweisOhneProvision' ].forEach( function ( key ) {
+		str[ key ] = strings[ key ] || '';
+	} );
 
 	const currency = config.currency || { code: 'EUR', locale: config.locale || 'en' };
 
@@ -2615,11 +2782,17 @@ export function init( rawConfig ) {
 			footer.className = 'kb-footer';
 			footer.textContent = str.footerAiDisclosure;
 
+			// DT-485: Werbekennzeichnung, sichtbar ab der ersten Partnerkarte.
+			var partnerHinweisEl = document.createElement( 'div' );
+			partnerHinweisEl.className = 'kb-footer kb-partner-hinweis';
+			partnerHinweisEl.hidden = true;
+
 			panel.appendChild( panelGrip );
 			panel.appendChild( header );
 			panel.appendChild( consent );
 			panel.appendChild( messagesEl );
 			panel.appendChild( inputRow );
+			panel.appendChild( partnerHinweisEl );
 			panel.appendChild( footer );
 
 			// Einwilligungs-Ausgangszustand: OHNE gespeicherte Einwilligung
@@ -2632,6 +2805,7 @@ export function init( rawConfig ) {
 
 			var renderers = createRenderers( {
 				messagesEl: messagesEl,
+				partnerHinweisEl: partnerHinweisEl,
 				str: str,
 				formatPrice: resolved.formatPrice,
 				buildWishesChipTexte: resolved.buildWishesChipTexte,

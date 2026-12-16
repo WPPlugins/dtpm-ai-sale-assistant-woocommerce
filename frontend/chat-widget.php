@@ -520,11 +520,7 @@ function ki_berater_ajax_fetch_products_by_skus() {
 	$products = array();
 	foreach ( $skus as $sku ) {
 		$product_id = wc_get_product_id_by_sku( $sku );
-		if ( ! $product_id ) {
-			continue;
-		}
-
-		$product = wc_get_product( $product_id );
+		$product    = $product_id ? wc_get_product( $product_id ) : ki_berater_produkt_ohne_sku_laden( $sku );
 		if ( ! $product || 'publish' !== $product->get_status() || ! $product->is_in_stock() ) {
 			continue;
 		}
@@ -589,11 +585,49 @@ function ki_berater_ajax_fetch_products_by_skus() {
 			// variation_id) - chat-widget.js zeigt in diesem Fall
 			// stattdessen einen "Produktdetails ansehen"-Link auf
 			// product_permalink oben (siehe renderProductCard()).
-			'ist_variabler_vaterartikel' => $product->is_type( 'variable' ),
+			//
+			// Dasselbe gilt fuer eine Variante, bei der ein Merkmal auf
+			// "Beliebig" steht (leerer Wert): WooCommerce verlangt dafuer die
+			// Auswahl des Kunden, die es nur auf der Produktseite gibt (DT-560).
+			'ist_variabler_vaterartikel' => $product->is_type( 'variable' )
+				|| ( $is_variation && in_array( '', $product->get_variation_attributes(), true ) ),
 		);
 	}
 
 	wp_send_json_success( array( 'products' => $products ) );
+}
+
+/**
+ * Produkte ohne SKU: die Produktabdeckung speichert fuer sie die Produkt-ID
+ * als Schluessel (ki_berater_build_content_product_row(), admin/content-page.php).
+ * Diese Funktion loest genau solche Schluessel wieder auf, nachdem die
+ * SKU-Suche nichts gefunden hat (DT-544).
+ *
+ * Zwei Bedingungen, weil IDs sich anders als SKUs einfach durchzaehlen lassen:
+ * - Das Produkt hat wirklich keine SKU. get_sku() liefert bei Variationen die
+ *   SKU des Elternprodukts mit, genau wie beim Bilden des Schluessels.
+ * - Bei Variationen ist auch das Elternprodukt veroeffentlicht. Eine Variation
+ *   behaelt den Status "publish", wenn das Elternprodukt zum Entwurf wird.
+ * Status und Verfuegbarkeit des Produkts selbst prueft der Aufrufer.
+ *
+ * @param string $schluessel Angefragter Schluessel aus der Produktabdeckung.
+ * @return WC_Product|null
+ */
+function ki_berater_produkt_ohne_sku_laden( $schluessel ) {
+	if ( ! is_string( $schluessel ) || ! ctype_digit( $schluessel ) ) {
+		return null;
+	}
+
+	$product = wc_get_product( (int) $schluessel );
+	if ( ! $product || '' !== (string) $product->get_sku() ) {
+		return null;
+	}
+
+	if ( $product->is_type( 'variation' ) && 'publish' !== get_post_status( $product->get_parent_id() ) ) {
+		return null;
+	}
+
+	return $product;
 }
 
 // Fenster/Obergrenzen der

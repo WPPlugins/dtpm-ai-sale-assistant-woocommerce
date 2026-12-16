@@ -631,6 +631,11 @@
 	text-decoration: none;
 }
 
+.kb-partner-link[hidden],
+.kb-partner-hinweis[hidden] {
+	display: none;
+}
+
 /*
  * KVP Mechanismus 2 "Kunden-Feedback im Chat-Widget" - seit Auftrag
  * "Widget Phase 2" als kleine umrandete Kreis-Buttons (siehe Mockup)
@@ -747,6 +752,11 @@
 	font-size: 11px;
 	text-align: center;
 	flex: none;
+}
+
+/* Werbekennzeichnung, groesser als der KI-Hinweis (DT-485, Entscheidung DT). */
+.kb-partner-hinweis {
+	font-size: 13px;
 }
 
 /*

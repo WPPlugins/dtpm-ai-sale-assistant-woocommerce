@@ -117,17 +117,14 @@ export function createWordPressAdapter( config ) {
 
 	/**
 	 * D7 - WooCommerce's eigener wc-ajax=add_to_cart-Endpunkt, keine
-	 * Plugin-eigene AJAX-Aktion (chat-widget.js addToCart(), 1:1
-	 * uebernommen). variationId optional - WooCommerce braucht sie zwingend
-	 * fuer ein Variationsprodukt, siehe dortiger Kommentar.
+	 * Plugin-eigene AJAX-Aktion. Eine Variante gehoert dort in product_id:
+	 * WC_AJAX::add_to_cart() liest ein Feld variation_id nicht, Hauptprodukt
+	 * und Merkmale ermittelt es selbst (DT-560).
 	 */
 	function addToCart( productId, variationId ) {
 		var body = new URLSearchParams();
-		body.set( 'product_id', productId );
+		body.set( 'product_id', variationId || productId );
 		body.set( 'quantity', '1' );
-		if ( variationId ) {
-			body.set( 'variation_id', variationId );
-		}
 
 		return fetch( '/?wc-ajax=add_to_cart', {
 			method: 'POST',

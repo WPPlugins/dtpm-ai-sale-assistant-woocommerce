@@ -7,7 +7,7 @@ Requires PHP: 7.4
 WC requires at least: 8.0
 WC tested up to: 11.3
 Requires Plugins: woocommerce
-Stable tag: 1.8.2
+Stable tag: 1.8.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,13 @@ The storefront chat widget loads `frontend/js/widget-sdk-bundle.js`, a minified 
 8. A conversation in the chat widget: the assistant asks about budget and taste, then recommends matching products with an add-to-cart button.
 
 == Changelog ==
+
+= 1.8.3 =
+Requires Kern-API >= v1.12.1 for recommendation cards that appear one by one, and >= v1.10.0 for answer text that appears while it is being written (unchanged from 1.8.2).
+* Fixed: the cart button in the chat now works for product variations. Until now it failed with "Error - try again". If an option of the variation is set to "Any", the card links to the product page instead, because the customer has to choose there.
+* Fixed: products without an SKU can now be recommended with a product card. Until now the widget looked them up by SKU only and never found them. Nothing has to be processed again.
+* Fixed: after a page change, a recommended product could appear without picture and link, and its cart button could send the wrong product. The widget now loads the missing shop data first. If that fails, the card shows the recommendation only, without link and cart button.
+* No new strings. Added later for 1.8.2: that version also contained neutral wording for three German texts in the handover and request forms.
 
 = 1.8.2 =
 Requires Kern-API >= v1.12.1 for recommendation cards that appear one by one, and >= v1.10.0 for answer text that appears while it is being written (unchanged from 1.8.1).

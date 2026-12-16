@@ -1,5 +1,13 @@
 *** DT-PM AI Sale Assistant for WooCommerce Changelog ***
 
+2026-12-13 - version 1.8.3
+Requires Kern-API >= v1.12.1 for live recommendation cards and >= v1.10.0 for live answer text (unchanged from 1.8.2).
+* Fixed - `frontend/chat-widget.php`: ki_berater_ajax_fetch_products_by_skus() also resolves the product ID that product coverage stores as key for products without an SKU. Only products that really have no SKU; a variation is only returned if its parent product is published.
+* Fixed - widget core 1.5.2: addToCart() of the WordPress adapter sends the variation ID as product_id, because WooCommerce ignores variation_id in wc-ajax=add_to_cart. `frontend/chat-widget.php`: variations with an attribute set to "Any" are marked so that the card links to the product page.
+* Fixed - widget core 1.5.1 (frontend/js/widget-sdk-bundle.js, source in frontend/js/widget-sdk-src/): missing shop data of a recommended product is loaded through the adapter before the final card is shown (at most 5 seconds); if that fails, the card has no link, no stock note and no cart button.
+* Changed - widget core 1.5.0 and frontend/css/chat-widget.css: support for partner products of other adapters; no effect in this plugin.
+* Translations - no new strings. Not listed in 1.8.2: the bundled German files contain neutral wording for three texts of the handover and request forms.
+
 2026-12-12 - version 1.8.2
 Requires Kern-API >= v1.12.1 for live recommendation cards and >= v1.10.0 for live answer text (unchanged from 1.8.1).
 * Changed - `frontend/chat-widget.php`: the chat widget is neither enqueued nor rendered where is_checkout() is true (classic checkout, block checkout, "pay for order"), because its button could cover error messages above the order button on phones. The order confirmation, the cart and all other pages keep it.
